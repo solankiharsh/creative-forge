@@ -1,6 +1,14 @@
-node_modules/
+# Environments
+.env
+.env.*
+.venv
+env/
 venv/
-.venv/
+ENV/
+env.bak/
+venv.bak/
+
+node_modules/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -19,8 +27,6 @@ build
 user_data/
 
 .continue
-
-.env
 
 # Configuration files (may contain sensitive data)
 server/user_data/config.toml
