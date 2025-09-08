@@ -1,0 +1,80 @@
+name: Build and deploy to development environment
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+    paths-ignore:
+      - deployment/**
+
+env:
+  SERVICE_NAME: ${{ vars.SERVICE_NAME }}
+  ENVIRONMENT: dev
+
+permissions:
+  id-token: write # Necessary to authenticate to AWS using OIDC
+  contents: write # Necessary to push tags
+
+jobs:
+  build_and_tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0 # Fetches all history for all tags
+
+      - name: Generate tag name
+        id: generate-tag
+        uses: "deriv-ai/shared-pipelines/.github/actions/generate_tag@6871e9fc665bbef9765dc2afdf84eb1b9a80a2bc"
+        with:
+          ENVIRONMENT: ${{ env.ENVIRONMENT }}
+
+      - name: Configure AWS Credentials
+        uses: "deriv-ai/shared-pipelines/.github/actions/configure_aws_credentials@6871e9fc665bbef9765dc2afdf84eb1b9a80a2bc"
+
+      - name: Retrieve secrets
+        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+        continue-on-error: true
+        with:
+          parse-json-secrets: true
+          secret-ids: |
+            deriv-ai/${{ env.ENVIRONMENT }}/${{ env.SERVICE_NAME }}
+
+      - name: Unprefix secrets
+        run: |
+          secret_name_lower="DERIV_AI_DEV_${{ vars.SERVICE_NAME }}"
+          secret_name_upper="${secret_name_lower^^}"
+          secret_name="${secret_name_upper//-/_}"
+          echo $secret_name
+          for variable in $(env | grep "^${secret_name}_" | cut -d= -f1); do
+            value=$(eval echo \${$variable})
+            echo "${variable#${secret_name}_}=${value}" >> $GITHUB_ENV
+          done
+
+      - name: Build and push image
+        id: build-and-push-image
+        uses: "deriv-ai/shared-pipelines/.github/actions/build_and_push_multi_image@6871e9fc665bbef9765dc2afdf84eb1b9a80a2bc"
+        with:
+          ENVIRONMENT: ${{ env.ENVIRONMENT }}
+          TAG: ${{ steps.generate-tag.outputs.tag }}
+          SERVICE_NAME: ${{ env.SERVICE_NAME }}
+
+      - name: Deploy to ECS
+        id: deploy-ecs
+        uses: "deriv-ai/shared-pipelines/.github/actions/deploy_multi_ecs@6871e9fc665bbef9765dc2afdf84eb1b9a80a2bc"
+        timeout-minutes: 15 # when the ECS deployment takes too long, this will fail the job
+        with:
+          ENVIRONMENT: ${{ env.ENVIRONMENT }}
+          IMAGES: ${{ steps.build-and-push-image.outputs.images }}
+          SERVICE_NAME: ${{ env.SERVICE_NAME }}
+
+      - name: Create and push tag
+        env:
+          TAG: ${{ steps.generate-tag.outputs.tag }}
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git tag $TAG
+          git push origin $TAG
