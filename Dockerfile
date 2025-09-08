@@ -43,8 +43,8 @@ RUN pip install poetry
 # Configure Poetry
 RUN poetry config virtualenvs.create false
 
-# Install Python dependencies
-RUN poetry install --no-dev
+# Install Python dependencies (Poetry 2.x uses --only=main instead of --no-dev)
+RUN poetry install --only=main
 
 # Copy server source code
 COPY server/ ./
