@@ -1,15 +1,12 @@
-version: '3'
-
 services:
   app:
     container_name: app
     # must same with service name
     image: app
     build:
-      context: app
+      context: .
       args:
-        VITE_API_URL: ${VITE_API_URL} # These are injected and configured from AWS Secrets Manager
-        VITE_API_KEY: ${VITE_API_KEY}  # These are injected and configured from AWS Secrets Manager
+        VITE_BASE_API_URL: ${VITE_BASE_API_URL:-http://localhost:8080} # API URL for the backend
       dockerfile: Dockerfile
     ports:
       - "8080:8080" # Expose backend API port
