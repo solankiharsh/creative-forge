@@ -7,8 +7,8 @@ WORKDIR /app/frontend
 # Copy frontend package files
 COPY react/package*.json ./
 
-# Install frontend dependencies
-RUN npm ci --only=production
+# Install frontend dependencies with legacy peer deps to resolve React 19 conflicts
+RUN npm ci --legacy-peer-deps
 
 # Copy frontend source code
 COPY react/ ./
