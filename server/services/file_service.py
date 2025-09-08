@@ -1,0 +1,336 @@
+"""
+File Service for Creative Forge
+Handles file operations, validation, security checks, and business logic.
+"""
+
+import logging
+import hashlib
+import time
+from pathlib import Path
+from typing import Optional, Dict, List, Union
+from fastapi import HTTPException
+from fastapi.responses import FileResponse
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+class FileService:
+    """Service class for handling file operations and validation"""
+
+    def __init__(self, user_data_dir: Optional[str] = None):
+        """Initialize the file service"""
+        if user_data_dir:
+            self.user_data_dir = Path(user_data_dir)
+        else:
+            # Default to server/user_data/files
+            self.user_data_dir = Path(__file__).parent.parent / "user_data" / "files"
+
+        # Ensure the directory exists
+        self.user_data_dir.mkdir(parents=True, exist_ok=True)
+
+        # File cache for metadata (in-memory cache)
+        self._file_cache: Dict[
+            str, Dict[str, Union[Dict[str, Union[str, int, float]], float]]
+        ] = {}
+        self._cache_ttl = 300  # 5 minutes cache TTL
+        self._last_cache_cleanup = time.time()
+
+        # Supported file types and their MIME types
+        self.supported_extensions = {
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.gif': 'image/gif',
+            '.webp': 'image/webp',
+            '.mp4': 'video/mp4',
+            '.webm': 'video/webm',
+            '.pdf': 'application/pdf',
+            '.svg': 'image/svg+xml',
+        }
+
+        # Placeholder mapping for non-existing files
+        self.placeholder_mapping = {
+            'draw-pose-to-video.jpg': '0QAYByiTie.png',
+            'zimomo-remix.jpg': '10w_W4Tuc4.png',
+            'draw-to-video.jpg': '1jHy8S8eUA.png',
+            'fashion-poster.jpg': '2Bracqojw-.png',
+            'moodboards.jpg': '2Mfv2d3RnH.png',
+            'rednote-poster.jpg': '2rC1iLmXfD.png',
+            'rick-morty.jpg': '2Zd-Onpjfz.png',
+            'gta-style.jpg': '36lBovaTfk.png',
+        }
+
+        logger.info(f"FileService initialized with directory: {self.user_data_dir}")
+
+    def _cleanup_cache(self) -> None:
+        """Clean up expired cache entries"""
+        current_time = time.time()
+        if current_time - self._last_cache_cleanup > 60:  # Clean up every minute
+            expired_keys = [
+                key
+                for key, data in self._file_cache.items()
+                if current_time - data.get('cached_at', 0) > self._cache_ttl
+            ]
+            for key in expired_keys:
+                del self._file_cache[key]
+            self._last_cache_cleanup = current_time
+            if expired_keys:
+                logger.debug(f"Cleaned up {len(expired_keys)} expired cache entries")
+
+    def _get_cache_key(self, filename: str) -> str:
+        """Generate cache key for a file"""
+        return hashlib.md5(filename.encode()).hexdigest()
+
+    def _get_cached_metadata(self, filename: str) -> Optional[Dict]:
+        """Get cached metadata for a file"""
+        self._cleanup_cache()
+        cache_key = self._get_cache_key(filename)
+        cached_data = self._file_cache.get(cache_key)
+
+        if (
+            cached_data
+            and time.time() - cached_data.get('cached_at', 0) < self._cache_ttl
+        ):
+            logger.debug(f"Cache hit for {filename}")
+            return cached_data.get('metadata')
+
+        return None
+
+    def _cache_metadata(self, filename: str, metadata: Dict) -> None:
+        """Cache metadata for a file"""
+        cache_key = self._get_cache_key(filename)
+        self._file_cache[cache_key] = {'metadata': metadata, 'cached_at': time.time()}
+        logger.debug(f"Cached metadata for {filename}")
+
+    def get_content_type(self, filename: str) -> Optional[str]:
+        """Determine content type based on file extension"""
+        ext = Path(filename).suffix.lower()
+        return self.supported_extensions.get(ext)
+
+    def validate_file_path(self, filename: str) -> Path:
+        """Validate file path and prevent directory traversal attacks"""
+        # Check if this is a placeholder request
+        if filename in self.placeholder_mapping:
+            filename = self.placeholder_mapping[filename]
+            logger.info(f"Placeholder mapping: {Path(filename).name} -> {filename}")
+
+        # Normalize the filename to prevent path manipulation
+        safe_filename = Path(filename).name
+
+        # Construct the full file path
+        file_path = self.user_data_dir / safe_filename
+
+        # Security check: ensure the file is within the user_data/files directory
+        try:
+            file_path = file_path.resolve()
+            if not file_path.is_relative_to(self.user_data_dir.resolve()):
+                raise HTTPException(
+                    status_code=403, detail="Access denied: Invalid file path"
+                )
+        except (ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=403, detail="Access denied: Invalid file path"
+            )
+
+        return file_path
+
+    def serve_file(self, filename: str) -> FileResponse:
+        """
+        Serve a file with proper validation and security checks
+
+        Args:
+            filename: The name of the file to serve
+
+        Returns:
+            FileResponse with the requested file
+
+        Raises:
+            HTTPException: If file not found or access denied
+        """
+        try:
+            # Validate and get the file path
+            file_path = self.validate_file_path(filename)
+
+            # Check if file exists
+            if not file_path.exists():
+                logger.warning(f"File not found: {filename}")
+                raise HTTPException(status_code=404, detail="File not found")
+
+            # Get content type
+            content_type = self.get_content_type(filename)
+
+            # Create file response
+            response = FileResponse(
+                file_path, media_type=content_type, filename=filename
+            )
+
+            # Add security and caching headers
+            response.headers.update(
+                {
+                    "Cache-Control": "public, max-age=3600",  # Cache for 1 hour
+                    "ETag": f'"{hashlib.md5(str(file_path.stat().st_mtime).encode()).hexdigest()}"',
+                    "Last-Modified": time.strftime(
+                        '%a, %d %b %Y %H:%M:%S GMT',
+                        time.gmtime(file_path.stat().st_mtime),
+                    ),
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Frame-Options": "DENY",
+                }
+            )
+
+            logger.info(f"Successfully served file: {filename}")
+            return response
+
+        except HTTPException:
+            # Re-raise HTTP exceptions
+            raise
+        except Exception as e:
+            # Log unexpected errors and return generic error
+            logger.error(f"Error serving file {filename}: {str(e)}")
+            raise HTTPException(status_code=500, detail="Internal server error")
+
+    def handle_serve_file_request(self, file_path: str) -> FileResponse:
+        """
+        Handle /api/serve_file?file_path=... requests
+        Maps placeholder names to actual files
+
+        Args:
+            file_path: The file path from the query parameter
+
+        Returns:
+            FileResponse with the requested file
+        """
+        # Extract filename from file_path
+        filename = Path(file_path).name
+        logger.info(f"Handling serve_file request: {file_path} -> {filename}")
+
+        # Check if this is a placeholder request and map it
+        if filename in self.placeholder_mapping:
+            mapped_filename = self.placeholder_mapping[filename]
+            logger.info(f"Placeholder mapping: {filename} -> {mapped_filename}")
+            filename = mapped_filename
+
+        # Serve the file
+        return self.serve_file(filename)
+
+    def list_available_files(self) -> List[Dict[str, Union[str, int, float]]]:
+        """
+        List all available files with metadata
+
+        Returns:
+            List of file information dictionaries
+        """
+        try:
+            files: List[Dict[str, Union[str, int, float]]] = []
+            for file_path in self.user_data_dir.iterdir():
+                if file_path.is_file():
+                    # Check cache first
+                    cached_metadata = self._get_cached_metadata(file_path.name)
+                    if cached_metadata:
+                        files.append(cached_metadata)
+                        continue
+
+                    # Generate metadata
+                    stat = file_path.stat()
+                    metadata = {
+                        'name': file_path.name,
+                        'size': stat.st_size,
+                        'size_human': self._format_file_size(stat.st_size),
+                        'modified': stat.st_mtime,
+                        'modified_human': time.strftime(
+                            '%Y-%m-%d %H:%M:%S', time.localtime(stat.st_mtime)
+                        ),
+                        'type': self.get_content_type(file_path.name) or 'unknown',
+                        'extension': file_path.suffix.lower(),
+                        'hash': self._calculate_file_hash(file_path),
+                    }
+
+                    # Cache the metadata
+                    self._cache_metadata(file_path.name, metadata)
+                    files.append(metadata)
+
+            # Sort by modification time (newest first)
+            files.sort(key=lambda x: x['modified'], reverse=True)
+            return files
+
+        except Exception as e:
+            logger.error(f"Error listing files: {str(e)}")
+            return []
+
+    def get_file_info(
+        self, filename: str
+    ) -> Optional[Dict[str, Union[str, int, float]]]:
+        """
+        Get information about a specific file
+
+        Args:
+            filename: The name of the file
+
+        Returns:
+            File information dictionary or None if not found
+        """
+        try:
+            # Check cache first
+            cached_metadata = self._get_cached_metadata(filename)
+            if cached_metadata:
+                return cached_metadata
+
+            file_path = self.validate_file_path(filename)
+
+            if not file_path.exists():
+                return None
+
+            # Generate metadata
+            stat = file_path.stat()
+            metadata = {
+                'name': file_path.name,
+                'size': stat.st_size,
+                'size_human': self._format_file_size(stat.st_size),
+                'modified': stat.st_mtime,
+                'modified_human': time.strftime(
+                    '%Y-%m-%d %H:%M:%S', time.localtime(stat.st_mtime)
+                ),
+                'type': self.get_content_type(file_path.name) or 'unknown',
+                'extension': file_path.suffix.lower(),
+                'path': str(file_path),
+                'hash': self._calculate_file_hash(file_path),
+            }
+
+            # Cache the metadata
+            self._cache_metadata(filename, metadata)
+            return metadata
+
+        except Exception as e:
+            logger.error(f"Error getting file info for {filename}: {str(e)}")
+            return None
+
+    def _format_file_size(self, size_bytes: int) -> str:
+        """Format file size in human-readable format"""
+        if size_bytes == 0:
+            return "0B"
+
+        size_names = ["B", "KB", "MB", "GB", "TB"]
+        i = 0
+        while size_bytes >= 1024 and i < len(size_names) - 1:
+            size_bytes /= 1024.0
+            i += 1
+
+        return f"{size_bytes:.1f}{size_names[i]}"
+
+    def _calculate_file_hash(self, file_path: Path) -> str:
+        """Calculate MD5 hash of a file"""
+        try:
+            hash_md5 = hashlib.md5()
+            with open(file_path, "rb") as f:
+                for chunk in iter(lambda: f.read(4096), b""):
+                    hash_md5.update(chunk)
+            return hash_md5.hexdigest()
+        except Exception as e:
+            logger.warning(f"Could not calculate hash for {file_path}: {e}")
+            return ""
+
+
+# Create a global instance
+file_service = FileService()

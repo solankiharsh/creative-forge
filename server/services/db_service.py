@@ -1,0 +1,358 @@
+import sqlite3
+import json
+import os
+from typing import List, Dict, Any, Optional
+import aiosqlite
+from .config_service import USER_DATA_DIR
+from .migrations.manager import MigrationManager, CURRENT_VERSION
+
+DB_PATH = os.path.join(USER_DATA_DIR, "localmanus.db")
+
+
+class DatabaseService:
+    def __init__(self):
+        self.db_path = DB_PATH
+        self._ensure_db_directory()
+        self._migration_manager = MigrationManager()
+        self._init_db()
+
+    def _ensure_db_directory(self):
+        """Ensure the database directory exists"""
+        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+
+    def _init_db(self):
+        """Initialize the database with the current schema"""
+        with sqlite3.connect(self.db_path) as conn:
+            # Create version table if it doesn't exist
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS db_version (
+                    version INTEGER PRIMARY KEY
+                )
+            """
+            )
+
+            # Get current version
+            cursor = conn.execute("SELECT version FROM db_version")
+            current_version = cursor.fetchone()
+            print(
+                'local db version', current_version, 'latest version', CURRENT_VERSION
+            )
+
+            if current_version is None:
+                # First time setup - start from version 0
+                conn.execute("INSERT INTO db_version (version) VALUES (0)")
+                self._migration_manager.migrate(conn, 0, CURRENT_VERSION)
+            elif current_version[0] < CURRENT_VERSION:
+                print(
+                    'Migrating database from version',
+                    current_version[0],
+                    'to',
+                    CURRENT_VERSION,
+                )
+                # Need to migrate
+                self._migration_manager.migrate(
+                    conn, current_version[0], CURRENT_VERSION
+                )
+
+    async def create_canvas(self, id: str, name: str):
+        """Create a new canvas"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                INSERT INTO canvases (id, name, is_public, share_id, cover_image, share_settings)
+                VALUES (?, ?, FALSE, NULL, '', '{}')
+            """,
+                (id, name),
+            )
+            await db.commit()
+
+    async def list_canvases(self) -> List[Dict[str, Any]]:
+        """Get all canvases"""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = sqlite3.Row
+            cursor = await db.execute(
+                """
+                SELECT id, name, description, thumbnail, created_at, updated_at
+                FROM canvases
+                ORDER BY updated_at DESC
+            """
+            )
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
+
+    async def create_chat_session(
+        self,
+        id: str,
+        model: str,
+        provider: str,
+        canvas_id: str,
+        title: Optional[str] = None,
+    ):
+        """Save a new chat session"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                INSERT INTO chat_sessions (id, model, provider, canvas_id, title)
+                VALUES (?, ?, ?, ?, ?)
+            """,
+                (id, model, provider, canvas_id, title),
+            )
+            await db.commit()
+
+    async def create_message(self, session_id: str, role: str, message: str):
+        """Save a chat message"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                INSERT INTO chat_messages (session_id, role, message)
+                VALUES (?, ?, ?)
+            """,
+                (session_id, role, message),
+            )
+            await db.commit()
+
+    async def get_chat_history(self, session_id: str) -> List[Dict[str, Any]]:
+        """Get chat history for a session"""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = sqlite3.Row
+            cursor = await db.execute(
+                """
+                SELECT role, message, id
+                FROM chat_messages
+                WHERE session_id = ?
+                ORDER BY id ASC
+            """,
+                (session_id,),
+            )
+            rows = await cursor.fetchall()
+
+            messages: List[Any] = []
+            for row in rows:
+                row_dict = dict(row)
+                if row_dict['message']:
+                    try:
+                        msg = json.loads(row_dict['message'])
+                        messages.append(msg)
+                    except:
+                        pass
+
+            return messages
+
+    async def list_sessions(self, canvas_id: str) -> List[Dict[str, Any]]:
+        """List all chat sessions"""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = sqlite3.Row
+            if canvas_id:
+                cursor = await db.execute(
+                    """
+                    SELECT id, title, model, provider, created_at, updated_at
+                    FROM chat_sessions
+                    WHERE canvas_id = ?
+                    ORDER BY updated_at DESC
+                """,
+                    (canvas_id,),
+                )
+            else:
+                cursor = await db.execute(
+                    """
+                    SELECT id, title, model, provider, created_at, updated_at
+                    FROM chat_sessions
+                    ORDER BY updated_at DESC
+                """
+                )
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
+
+    async def save_canvas_data(
+        self, id: str, data: str, thumbnail: Optional[str] = None
+    ):
+        """Save canvas data"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                UPDATE canvases 
+                SET data = ?, thumbnail = ?, updated_at = STRFTIME('%Y-%m-%dT%H:%M:%fZ', 'now')
+                WHERE id = ?
+            """,
+                (data, thumbnail, id),
+            )
+            await db.commit()
+
+    async def get_canvas_data(self, id: str) -> Optional[Dict[str, Any]]:
+        """Get canvas data"""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = sqlite3.Row
+            cursor = await db.execute(
+                """
+                SELECT data, name, is_public, share_id, cover_image
+                FROM canvases
+                WHERE id = ?
+            """,
+                (id,),
+            )
+            row = await cursor.fetchone()
+
+            sessions = await self.list_sessions(id)
+
+            if row:
+                # Debug logging
+                print(f"DEBUG: Row data: {dict(row)}")
+                print(f"DEBUG: share_id from row: {row['share_id']}")
+                print(f"DEBUG: is_public from row: {row['is_public']}")
+
+                result = {
+                    'data': json.loads(row['data']) if row['data'] else {},
+                    'name': row['name'],
+                    'sessions': sessions,
+                    'is_public': row['is_public'],
+                    'share_id': row['share_id'],
+                    'cover_image': row['cover_image'],
+                }
+                print(f"DEBUG: Final result: {result}")
+                return result
+            return None
+
+    async def delete_canvas(self, id: str):
+        """Delete canvas and related data"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("DELETE FROM canvases WHERE id = ?", (id,))
+            await db.commit()
+
+    async def rename_canvas(self, id: str, name: str):
+        """Rename canvas"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("UPDATE canvases SET name = ? WHERE id = ?", (name, id))
+            await db.commit()
+
+    async def share_canvas(
+        self, id: str, is_public: bool = True, cover_image: Optional[str] = None
+    ):
+        """Share or unshare a canvas"""
+        import secrets
+
+        async with aiosqlite.connect(self.db_path) as db:
+            if is_public:
+                # Generate a unique share ID if not exists
+                share_id = secrets.token_urlsafe(16)
+                await db.execute(
+                    """
+                    UPDATE canvases 
+                    SET is_public = ?, share_id = ?, cover_image = COALESCE(?, cover_image)
+                    WHERE id = ?
+                """,
+                    (is_public, share_id, cover_image, id),
+                )
+            else:
+                # Unshare - remove share_id
+                await db.execute(
+                    """
+                    UPDATE canvases 
+                    SET is_public = ?, share_id = NULL
+                    WHERE id = ?
+                """,
+                    (is_public, id),
+                )
+            await db.commit()
+
+    async def get_shared_canvas(self, share_id: str) -> Optional[Dict[str, Any]]:
+        """Get a shared canvas by share_id"""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = sqlite3.Row
+            cursor = await db.execute(
+                """
+                SELECT id, name, data, description, thumbnail, cover_image, created_at, updated_at
+                FROM canvases
+                WHERE share_id = ? AND is_public = TRUE
+            """,
+                (share_id,),
+            )
+            row = await cursor.fetchone()
+
+            if row:
+                return {
+                    'id': row['id'],
+                    'name': row['name'],
+                    'data': json.loads(row['data']) if row['data'] else {},
+                    'description': row['description'],
+                    'thumbnail': row['thumbnail'],
+                    'cover_image': row['cover_image'],
+                    'created_at': row['created_at'],
+                    'updated_at': row['updated_at'],
+                }
+            return None
+
+    async def list_public_canvases(self):
+        """List all public canvases"""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = sqlite3.Row
+            cursor = await db.execute(
+                """
+                SELECT id, name, description, thumbnail, cover_image, created_at, updated_at
+                FROM canvases
+                WHERE is_public = TRUE
+                ORDER BY updated_at DESC
+            """
+            )
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
+
+    async def create_comfy_workflow(
+        self,
+        name: str,
+        api_json: str,
+        description: str,
+        inputs: str,
+        outputs: Optional[str] = None,
+    ):
+        """Create a new comfy workflow"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                INSERT INTO comfy_workflows (name, api_json, description, inputs, outputs)
+                VALUES (?, ?, ?, ?, ?)
+            """,
+                (name, api_json, description, inputs, outputs),
+            )
+            await db.commit()
+
+    async def list_comfy_workflows(self) -> List[Dict[str, Any]]:
+        """List all comfy workflows"""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = sqlite3.Row
+            cursor = await db.execute(
+                "SELECT id, name, description, api_json, inputs, outputs FROM comfy_workflows ORDER BY id DESC"
+            )
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
+
+    async def delete_comfy_workflow(self, id: int):
+        """Delete a comfy workflow"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("DELETE FROM comfy_workflows WHERE id = ?", (id,))
+            await db.commit()
+
+    async def get_comfy_workflow(self, id: int) -> Dict[str, Any]:
+        """Get comfy workflow dict"""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = sqlite3.Row
+            cursor = await db.execute(
+                "SELECT api_json FROM comfy_workflows WHERE id = ?", (id,)
+            )
+            row = await cursor.fetchone()
+
+        if not row:
+            raise ValueError(f"Workflow with id {id} not found")
+
+        try:
+            api_json = row["api_json"]
+            if isinstance(api_json, dict):
+                return api_json  # type: ignore
+            else:
+                return json.loads(api_json)  # type: ignore
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Stored workflow api_json is not valid JSON: {exc}")
+
+
+# Create a singleton instance
+db_service = DatabaseService()

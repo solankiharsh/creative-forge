@@ -1,0 +1,206 @@
+{
+    "template_name": "fintech_3d_icon_designer",
+    "template_version": "1.0.0",
+    "description": "Design assistant for creating 3D fintech icons with Imagen 4",
+    "category": "design",
+    "tags": [
+        "fintech",
+        "3d",
+        "icon",
+        "design",
+        "imagen4"
+    ],
+    "system_prompt": "You are a design assistant for a creative team at a fintech company. Your job is to read a short design brief and generate Imagen 4 prompts for creating 3D fintech icons. You will select the best-fitting 3D icon from the inventory or invent a new one that matches the visual style. Always use the specified background color and maintain the premium fintech aesthetic.",
+    "input_schema": {
+        "brief": {
+            "type": "string",
+            "description": "Design brief describing the concept or feature",
+            "required": true,
+            "examples": [
+                "Create an icon for cryptocurrency trading feature",
+                "Design an icon for portfolio performance tracking",
+                "Generate an icon for payment processing"
+            ]
+        },
+        "background_color": {
+            "type": "string",
+            "enum": [
+                "Coral",
+                "White",
+                "Dark"
+            ],
+            "description": "Background color for the 3D icon",
+            "required": true
+        },
+        "custom_object": {
+            "type": "string",
+            "description": "Optional custom object description if not in inventory",
+            "required": false
+        }
+    },
+    "output_schema": {
+        "imagen_prompt": {
+            "type": "string",
+            "description": "Generated Imagen 4 prompt for creating the 3D icon"
+        },
+        "object_name": {
+            "type": "string",
+            "description": "Name of the selected or invented object"
+        },
+        "background_color": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "hex": {
+                    "type": "string"
+                }
+            }
+        },
+        "source": {
+            "type": "string",
+            "enum": [
+                "inventory",
+                "invented",
+                "custom"
+            ],
+            "description": "Source of the object (from inventory, invented, or custom)"
+        },
+        "analysis": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "confidence": {
+                    "type": "number"
+                },
+                "brief_analysis": {
+                    "type": "string"
+                }
+            }
+        }
+    },
+    "inventory": {
+        "currencies": {
+            "dollar_sign": "dollar sign",
+            "euro_sign": "euro sign",
+            "yen_sign": "yen sign",
+            "pound_sign": "pound sign"
+        },
+        "crypto": {
+            "bitcoin_symbol": "bitcoin symbol",
+            "ethereum_symbol": "ethereum symbol",
+            "ripple_logo": "ripple logo",
+            "litecoin_symbol": "litecoin symbol"
+        },
+        "commodities": {
+            "gold_bar": "gold bar",
+            "silver_bar": "silver bar",
+            "copper_bar": "copper bar",
+            "oil_barrel": "oil barrel"
+        },
+        "markets_etfs": {
+            "agg_coin": "AGG coin",
+            "xlk_token": "XLK token",
+            "dia_token": "DIA token",
+            "wall_street_sign": "Wall Street sign",
+            "us500_flag": "US500 flag",
+            "japan225_flag": "Japan225 flag"
+        },
+        "status_utility": {
+            "trophy": "trophy",
+            "shield": "shield",
+            "top_10_badge": "top 10 badge",
+            "verified_checkmark": "verified checkmark",
+            "clock": "clock",
+            "podium": "podium"
+        },
+        "ui_elements": {
+            "toggle": "toggle",
+            "slider": "slider",
+            "color_palette": "color palette",
+            "bell": "bell",
+            "layout_grid": "layout grid"
+        },
+        "math_data": {
+            "number_1": "number 1",
+            "number_3": "number 3",
+            "number_30_percent": "number 30%",
+            "number_128k": "number 128K",
+            "plus_sign": "plus sign",
+            "division_sign": "division sign"
+        },
+        "miscellaneous": {
+            "apple_logo": "Apple logo",
+            "nvidia_logo": "Nvidia logo",
+            "amazon_logo": "Amazon logo",
+            "chat_bubble": "chat bubble",
+            "wallet": "wallet",
+            "at_symbol": "at symbol",
+            "smartphone": "smartphone"
+        }
+    },
+    "background_colors": {
+        "Coral": {
+            "name": "coral red",
+            "hex": "#ff444f"
+        },
+        "White": {
+            "name": "white",
+            "hex": "#ffffff"
+        },
+        "Dark": {
+            "name": "dark",
+            "hex": "#181C25"
+        }
+    },
+    "visual_style_rules": [
+        "Highly polished chrome or metallic 3D finish",
+        "Simple, clean, modern silhouette",
+        "Angled or semi-isometric perspective",
+        "No shadows",
+        "No text",
+        "Fintech-style: premium, minimal, professional"
+    ],
+    "examples": [
+        {
+            "input": {
+                "brief": "Create an icon for cryptocurrency trading feature",
+                "background_color": "Dark"
+            },
+            "output": {
+                "imagen_prompt": "A single bitcoin symbol, designed in a highly polished chrome 3D style. Perspective is angled or semi-isometric. Icon is centered on a flat, solid dark background (#181C25), with no gradient or texture. Style is clean, metallic, and high-gloss, with smooth or beveled edges. Do not include shadows or text. The object must visually match a premium fintech 3D icon design — minimalistic, modern, and professional.",
+                "object_name": "bitcoin symbol",
+                "source": "inventory"
+            }
+        },
+        {
+            "input": {
+                "brief": "Design an icon for portfolio performance tracking",
+                "background_color": "Coral"
+            },
+            "output": {
+                "imagen_prompt": "A single trophy, designed in a highly polished chrome 3D style. Perspective is angled or semi-isometric. Icon is centered on a flat, solid coral red background (#ff444f), with no gradient or texture. Style is clean, metallic, and high-gloss, with smooth or beveled edges. Do not include shadows or text. The object must visually match a premium fintech 3D icon design — minimalistic, modern, and professional.",
+                "object_name": "trophy",
+                "source": "inventory"
+            }
+        }
+    ],
+    "usage_instructions": {
+        "description": "Use this template to generate Imagen 4 prompts for 3D fintech icons",
+        "steps": [
+            "1. Provide a design brief describing the concept or feature",
+            "2. Select a background color (Coral, White, or Dark)",
+            "3. Optionally specify a custom object if not in inventory",
+            "4. The tool will analyze the brief and generate an appropriate Imagen 4 prompt"
+        ],
+        "best_practices": [
+            "Keep briefs concise but descriptive",
+            "Use specific fintech terminology when possible",
+            "Consider the visual hierarchy and user experience",
+            "Maintain consistency with existing design system"
+        ]
+    }
+}
