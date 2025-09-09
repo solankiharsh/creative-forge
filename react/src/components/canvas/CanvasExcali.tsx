@@ -13,6 +13,7 @@ import {
   Theme,
   NonDeleted,
 } from '@excalidraw/excalidraw/element/types'
+import '@excalidraw/excalidraw/index.css'
 import {
   AppState,
   BinaryFileData,
@@ -46,15 +47,6 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
 
   const { i18n } = useTranslation()
 
-  // Debug logging for initialData
-  useEffect(() => {
-    console.log('🎨 CanvasExcali mounted with initialData:', initialData)
-    console.log('🎨 Canvas ID:', canvasId)
-    if (initialData?.elements) {
-      console.log('🎨 Number of elements:', initialData.elements.length)
-      console.log('🎨 Elements:', initialData.elements)
-    }
-  }, [initialData, canvasId])
 
   // Immediate handler for UI updates (no debounce)
   const handleSelectionChange = (
@@ -415,7 +407,17 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
         setExcalidrawAPI(api)
       }}
       onChange={handleChange}
-      initialData={initialData || undefined}
+      initialData={() => {
+        const data = initialData
+        console.log('👇initialData', data)
+        if (data?.appState) {
+          data.appState = {
+            ...data.appState,
+            collaborators: undefined!,
+          }
+        }
+        return data || null
+      }}
       renderEmbeddable={renderEmbeddable}
       // Allow all URLs for embeddable content
       validateEmbeddable={(url: string) => {
