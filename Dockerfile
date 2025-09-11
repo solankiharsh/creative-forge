@@ -59,5 +59,5 @@ ENV PYTHONPATH=/app
 # Expose port
 EXPOSE 8080
 
-# Run the application
-CMD ["python", "main.py", "--port", "8080"]
+# Run the application using production uvicorn command (like ad-generator)
+CMD ["uvicorn", "main:socket_app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
