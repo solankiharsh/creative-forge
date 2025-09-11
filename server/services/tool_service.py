@@ -235,7 +235,8 @@ class ToolService:
                             self.register_tool(tool_id, tool_info)
             # Register ComfyUI workflow tools
             if config_service.app_config.get("comfyui", {}).get("url", ""):
-                await register_comfy_tools()
+                # await register_comfy_tools()  # Temporarily disabled
+                pass
         except Exception as e:
             print(f"❌ Failed to initialize tool service: {e}")
             traceback.print_stack()
