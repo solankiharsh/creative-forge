@@ -164,4 +164,5 @@ if __name__ == "__main__":
 
     print("🌟Starting server, UI_DIST_DIR:", os.environ.get('UI_DIST_DIR'))
 
-    uvicorn.run(socket_app, host="127.0.0.1", port=args.port)
+    host = os.environ.get('HOST', '127.0.0.1')
+    uvicorn.run(socket_app, host=host, port=args.port)
