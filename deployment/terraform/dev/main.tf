@@ -49,7 +49,7 @@ module "dev_service" {
   environment              = "dev"
   service_count            = 1
   cpu                      = "2048"
-  memory                   = "2048"
+  memory                   = "4096"
   task_role_arn            = "arn:aws:iam::058264144981:role/deriv-ai-ecs-task-role"
   should_expose            = var.should_expose
   container_definitions    = [
