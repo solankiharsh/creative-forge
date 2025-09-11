@@ -109,6 +109,13 @@ async def serve_file_compatibility(file_path: str, request: Request):
     return file_service.handle_serve_file_request(file_path)
 
 
+# Add this after your existing routes, around line 100
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for ECS"""
+    return {"status": "healthy", "timestamp": "2025-09-11T17:30:00Z"}
+
+
 # Mount the React build directory
 react_build_dir = os.environ.get(
     'UI_DIST_DIR', os.path.join(os.path.dirname(root_dir), "react", "dist")
