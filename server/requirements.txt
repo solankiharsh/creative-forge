@@ -30,4 +30,13 @@ python-socketio==5.13.0
 pymediainfo
 openai-agents
 socksio # For vpn from command line like export https_proxy=http://127.0.0.1:7897 http_proxy=http://127.0.0.1:7897 all_proxy=socks5://127.0.0.1:7897
-piexif # For EXIF metadata handling in JPEG files 
+piexif # For EXIF metadata handling in JPEG files
+
+# Document processing libraries
+PyPDF2>=3.0.0
+pdfplumber>=0.9.0
+python-docx>=0.8.11
+python-pptx>=0.6.21
+markdown>=3.4.0
+beautifulsoup4>=4.12.0
+lxml>=4.9.0

@@ -4,9 +4,10 @@ from services.migrations.v1_initial_schema import V1InitialSchema
 from services.migrations.v2_add_canvases import V2AddCanvases
 from services.migrations.v3_add_comfy_workflow import V3AddComfyWorkflow
 from services.migrations.v4_add_canvas_sharing import V4AddCanvasSharing
+from services.migrations.v5_add_custom_gpts import V5AddCustomGPTs
 
 # Database version
-CURRENT_VERSION = 4
+CURRENT_VERSION = 5
 
 ALL_MIGRATIONS: List[Dict[str, Any]] = [
     {
@@ -24,6 +25,10 @@ ALL_MIGRATIONS: List[Dict[str, Any]] = [
     {
         'version': 4,
         'migration': V4AddCanvasSharing,
+    },
+    {
+        'version': 5,
+        'migration': V5AddCustomGPTs,
     },
 ]
 
