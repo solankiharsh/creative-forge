@@ -157,12 +157,23 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        '--port', type=int, default=57988, help='Port to run the server on'
+        '--port',
+        type=int,
+        default=8080,
+        help='Port to run the server on',  # Changed default port
     )
     args = parser.parse_args()
     import uvicorn
 
     print("🌟Starting server, UI_DIST_DIR:", os.environ.get('UI_DIST_DIR'))
 
-    host = os.environ.get('HOST', '127.0.0.1')
-    uvicorn.run(socket_app, host=host, port=args.port)
+    host = os.environ.get('HOST', '0.0.0.0')  # Changed default host
+    # Run in production mode with proper configuration
+    uvicorn.run(
+        socket_app,
+        host=host,
+        port=args.port,
+        log_level="info",
+        access_log=True,
+        loop="asyncio",
+    )
