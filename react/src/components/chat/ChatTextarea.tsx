@@ -488,7 +488,7 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
           <input
             ref={imageInputRef}
             type="file"
-            accept="image/*"
+            accept=".pdf,.txt,.md,.docx,.doc,.html,.htm,.ppt,.pptx"
             multiple
             onChange={handleImagesUpload}
             hidden

@@ -22,6 +22,7 @@ from routers import (
     template_router,
     file_router,
 )
+from routers.custom_gpt_router import router as custom_gpt_router
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI
@@ -96,6 +97,7 @@ app.include_router(chat_router.router)
 app.include_router(tool_confirmation.router)
 app.include_router(template_router.router)
 app.include_router(file_router.router)
+app.include_router(custom_gpt_router)
 
 
 # Add serve_file endpoint at root /api level for frontend compatibility

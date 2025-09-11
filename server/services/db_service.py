@@ -354,5 +354,111 @@ class DatabaseService:
             raise ValueError(f"Stored workflow api_json is not valid JSON: {exc}")
 
 
+    # Custom GPT and Document Management Methods
+    async def store_document(self, document_data: Dict[str, Any]) -> None:
+        """Store document metadata"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute(
+                """
+                INSERT OR REPLACE INTO documents 
+                (id, original_name, stored_name, file_path, mime_type, size, uploaded_at)
+                VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+                """,
+                (
+                    document_data["id"],
+                    document_data["original_name"],
+                    document_data["stored_name"],
+                    document_data["file_path"],
+                    document_data["mime_type"],
+                    document_data["size"]
+                )
+            )
+            await conn.commit()
+
+    async def get_document(self, document_id: str) -> Optional[Dict[str, Any]]:
+        """Get document by ID"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            cursor = await conn.execute(
+                "SELECT * FROM documents WHERE id = ?", (document_id,)
+            )
+            row = await cursor.fetchone()
+            if row:
+                columns = [description[0] for description in cursor.description]
+                return dict(zip(columns, row))
+            return None
+
+    async def store_custom_gpt(self, gpt_data: Dict[str, Any]) -> None:
+        """Store custom GPT configuration"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute(
+                """
+                INSERT OR REPLACE INTO custom_gpts 
+                (id, name, description, instructions, document_ids, tools, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+                """,
+                (
+                    gpt_data["id"],
+                    gpt_data["name"],
+                    gpt_data["description"],
+                    gpt_data["instructions"],
+                    json.dumps(gpt_data["document_ids"]),
+                    json.dumps(gpt_data["tools"])
+                )
+            )
+            await conn.commit()
+
+    async def get_custom_gpt(self, gpt_id: str) -> Optional[Dict[str, Any]]:
+        """Get custom GPT by ID"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            cursor = await conn.execute(
+                "SELECT * FROM custom_gpts WHERE id = ?", (gpt_id,)
+            )
+            row = await cursor.fetchone()
+            if row:
+                columns = [description[0] for description in cursor.description]
+                gpt_data = dict(zip(columns, row))
+                # Parse JSON fields
+                gpt_data["document_ids"] = json.loads(gpt_data["document_ids"])
+                gpt_data["tools"] = json.loads(gpt_data["tools"])
+                return gpt_data
+            return None
+
+    async def update_custom_gpt(self, gpt_id: str, gpt_data: Dict[str, Any]) -> None:
+        """Update custom GPT configuration"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute(
+                """
+                UPDATE custom_gpts 
+                SET name = ?, description = ?, instructions = ?, document_ids = ?, tools = ?
+                WHERE id = ?
+                """,
+                (
+                    gpt_data["name"],
+                    gpt_data["description"],
+                    gpt_data["instructions"],
+                    json.dumps(gpt_data["document_ids"]),
+                    json.dumps(gpt_data["tools"]),
+                    gpt_id
+                )
+            )
+            await conn.commit()
+
+    async def list_custom_gpts(self) -> List[Dict[str, Any]]:
+        """List all custom GPTs"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            cursor = await conn.execute(
+                "SELECT id, name, description, created_at FROM custom_gpts ORDER BY created_at DESC"
+            )
+            rows = await cursor.fetchall()
+            columns = [description[0] for description in cursor.description]
+            return [dict(zip(columns, row)) for row in rows]
+
+    async def delete_custom_gpt(self, gpt_id: str) -> None:
+        """Delete custom GPT"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("DELETE FROM custom_gpts WHERE id = ?", (gpt_id,))
+            await conn.commit()
+
 # Create a singleton instance
 db_service = DatabaseService()
+
