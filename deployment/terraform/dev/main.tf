@@ -92,11 +92,11 @@ module "dev_service" {
         },
         {
           name = "VITE_BASE_API_URL"
-          value = "http://localhost:57988"
+          value = "https://creative-forge-dev.deriv.ai"
         },
         {
           name = "CORS_ORIGINS"
-          value = "http://localhost:5174,http://localhost:3000"
+          value = "https://creative-forge-dev.deriv.ai,http://localhost:5174,http://localhost:3000"
         }
       ],
 
