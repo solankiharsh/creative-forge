@@ -77,6 +77,16 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'api_key': '',
         'is_custom': True,
     },
+    'anthropic': {
+        'models': {
+            'claude-3-5-sonnet-20241022': {'type': 'text'},
+            'claude-3-5-haiku-20241022': {'type': 'text'},
+            'claude-3-opus-20240229': {'type': 'text'},
+        },
+        'url': 'https://api.anthropic.com',
+        'api_key': '',
+        'max_tokens': 8192,
+    },
 }
 
 SERVER_DIR = os.path.dirname(os.path.dirname(__file__))
