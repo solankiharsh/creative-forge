@@ -375,6 +375,44 @@ class DatabaseService:
             )
             await conn.commit()
 
+    # Ad Generation System Methods
+    
+    async def create_campaign(self, campaign_id: str, name: str, description: str, target_audience: str = None, campaign_goal: str = None, document_analysis: str = None) -> None:
+        """Create a new campaign"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO campaigns (id, name, description, target_audience, campaign_goal, document_analysis)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (campaign_id, name, description, target_audience, campaign_goal, document_analysis))
+            await conn.commit()
+
+    async def save_generated_content(self, content_id: str, campaign_id: str, content_type: str, content_data: str, compliance_results: str = None) -> None:
+        """Save generated content"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO generated_content (id, campaign_id, content_type, content_data, compliance_results)
+                VALUES (?, ?, ?, ?, ?)
+            """, (content_id, campaign_id, content_type, content_data, compliance_results))
+            await conn.commit()
+
+    async def save_context_memory(self, context_id: str, campaign_id: str, context_data: str, notes: str = None) -> None:
+        """Save context memory"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO context_memory (id, campaign_id, context_data, notes)
+                VALUES (?, ?, ?, ?)
+            """, (context_id, campaign_id, context_data, notes))
+            await conn.commit()
+
+    async def save_compliance_audit(self, audit_id: str, content_id: str, content_type: str, compliance_score: int, violations: str = None, suggestions: str = None) -> None:
+        """Save compliance audit record"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO compliance_audit (id, content_id, content_type, compliance_score, violations, suggestions)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (audit_id, content_id, content_type, compliance_score, violations, suggestions))
+            await conn.commit()
+
     async def get_document(self, document_id: str) -> Optional[Dict[str, Any]]:
         """Get document by ID"""
         async with aiosqlite.connect(self.db_path) as conn:
@@ -405,6 +443,44 @@ class DatabaseService:
                     json.dumps(gpt_data["tools"])
                 )
             )
+            await conn.commit()
+
+    # Ad Generation System Methods
+    
+    async def create_campaign(self, campaign_id: str, name: str, description: str, target_audience: str = None, campaign_goal: str = None, document_analysis: str = None) -> None:
+        """Create a new campaign"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO campaigns (id, name, description, target_audience, campaign_goal, document_analysis)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (campaign_id, name, description, target_audience, campaign_goal, document_analysis))
+            await conn.commit()
+
+    async def save_generated_content(self, content_id: str, campaign_id: str, content_type: str, content_data: str, compliance_results: str = None) -> None:
+        """Save generated content"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO generated_content (id, campaign_id, content_type, content_data, compliance_results)
+                VALUES (?, ?, ?, ?, ?)
+            """, (content_id, campaign_id, content_type, content_data, compliance_results))
+            await conn.commit()
+
+    async def save_context_memory(self, context_id: str, campaign_id: str, context_data: str, notes: str = None) -> None:
+        """Save context memory"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO context_memory (id, campaign_id, context_data, notes)
+                VALUES (?, ?, ?, ?)
+            """, (context_id, campaign_id, context_data, notes))
+            await conn.commit()
+
+    async def save_compliance_audit(self, audit_id: str, content_id: str, content_type: str, compliance_score: int, violations: str = None, suggestions: str = None) -> None:
+        """Save compliance audit record"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO compliance_audit (id, content_id, content_type, compliance_score, violations, suggestions)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (audit_id, content_id, content_type, compliance_score, violations, suggestions))
             await conn.commit()
 
     async def get_custom_gpt(self, gpt_id: str) -> Optional[Dict[str, Any]]:
@@ -443,6 +519,44 @@ class DatabaseService:
             )
             await conn.commit()
 
+    # Ad Generation System Methods
+    
+    async def create_campaign(self, campaign_id: str, name: str, description: str, target_audience: str = None, campaign_goal: str = None, document_analysis: str = None) -> None:
+        """Create a new campaign"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO campaigns (id, name, description, target_audience, campaign_goal, document_analysis)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (campaign_id, name, description, target_audience, campaign_goal, document_analysis))
+            await conn.commit()
+
+    async def save_generated_content(self, content_id: str, campaign_id: str, content_type: str, content_data: str, compliance_results: str = None) -> None:
+        """Save generated content"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO generated_content (id, campaign_id, content_type, content_data, compliance_results)
+                VALUES (?, ?, ?, ?, ?)
+            """, (content_id, campaign_id, content_type, content_data, compliance_results))
+            await conn.commit()
+
+    async def save_context_memory(self, context_id: str, campaign_id: str, context_data: str, notes: str = None) -> None:
+        """Save context memory"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO context_memory (id, campaign_id, context_data, notes)
+                VALUES (?, ?, ?, ?)
+            """, (context_id, campaign_id, context_data, notes))
+            await conn.commit()
+
+    async def save_compliance_audit(self, audit_id: str, content_id: str, content_type: str, compliance_score: int, violations: str = None, suggestions: str = None) -> None:
+        """Save compliance audit record"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO compliance_audit (id, content_id, content_type, compliance_score, violations, suggestions)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (audit_id, content_id, content_type, compliance_score, violations, suggestions))
+            await conn.commit()
+
     async def list_custom_gpts(self) -> List[Dict[str, Any]]:
         """List all custom GPTs"""
         async with aiosqlite.connect(self.db_path) as conn:
@@ -457,6 +571,44 @@ class DatabaseService:
         """Delete custom GPT"""
         async with aiosqlite.connect(self.db_path) as conn:
             await conn.execute("DELETE FROM custom_gpts WHERE id = ?", (gpt_id,))
+            await conn.commit()
+
+    # Ad Generation System Methods
+    
+    async def create_campaign(self, campaign_id: str, name: str, description: str, target_audience: str = None, campaign_goal: str = None, document_analysis: str = None) -> None:
+        """Create a new campaign"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO campaigns (id, name, description, target_audience, campaign_goal, document_analysis)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (campaign_id, name, description, target_audience, campaign_goal, document_analysis))
+            await conn.commit()
+
+    async def save_generated_content(self, content_id: str, campaign_id: str, content_type: str, content_data: str, compliance_results: str = None) -> None:
+        """Save generated content"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO generated_content (id, campaign_id, content_type, content_data, compliance_results)
+                VALUES (?, ?, ?, ?, ?)
+            """, (content_id, campaign_id, content_type, content_data, compliance_results))
+            await conn.commit()
+
+    async def save_context_memory(self, context_id: str, campaign_id: str, context_data: str, notes: str = None) -> None:
+        """Save context memory"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO context_memory (id, campaign_id, context_data, notes)
+                VALUES (?, ?, ?, ?)
+            """, (context_id, campaign_id, context_data, notes))
+            await conn.commit()
+
+    async def save_compliance_audit(self, audit_id: str, content_id: str, content_type: str, compliance_score: int, violations: str = None, suggestions: str = None) -> None:
+        """Save compliance audit record"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO compliance_audit (id, content_id, content_type, compliance_score, violations, suggestions)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (audit_id, content_id, content_type, compliance_score, violations, suggestions))
             await conn.commit()
 
 # Create a singleton instance
