@@ -10,9 +10,50 @@ import json
 from datetime import datetime
 from langchain_openai import ChatOpenAI
 import logging
+import re
 from services.config_service import config_service
 
 logger = logging.getLogger(__name__)
+
+def extract_json_from_response(response_content: str) -> dict:
+    """Extract JSON from OpenAI response, handling markdown and other formatting"""
+    if not response_content or not response_content.strip():
+        raise ValueError("Empty response content")
+
+    # Try direct JSON parsing first
+    try:
+        return json.loads(response_content.strip())
+    except json.JSONDecodeError:
+        pass
+
+    # Try to extract JSON from markdown code blocks - improved patterns
+    json_patterns = [
+        r'```json\s*(.*?)\s*```',
+        r'```\s*(.*?)\s*```',
+        r'`(.*?)`'
+    ]
+
+    for pattern in json_patterns:
+        matches = re.findall(pattern, response_content, re.DOTALL | re.MULTILINE)
+        for match in matches:
+            try:
+                return json.loads(match.strip())
+            except json.JSONDecodeError:
+                continue
+
+    # Try to find JSON object - improved pattern for nested objects
+    json_pattern = r'(\{(?:[^{}]|{[^{}]*})*\})'
+    matches = re.findall(json_pattern, response_content, re.DOTALL)
+
+    for match in matches:
+        try:
+            return json.loads(match.strip())
+        except json.JSONDecodeError:
+            continue
+
+    # If no JSON found, log the full response and raise error
+    logger.error(f"Could not extract JSON from response. Full content: {response_content}")
+    raise ValueError(f"No valid JSON found in response: {response_content[:100]}...")
 
 # Hook Archetypes from master.py
 HOOK_ARCHETYPES = {
@@ -290,7 +331,11 @@ def extract_concept_card(llm: ChatOpenAI, campaign_text: str) -> ConceptCard:
             {"role": "user", "content": f"<campaign_brief>\n{campaign_text}\n</campaign_brief>"}
         ])
 
-        concept_data = json.loads(response.content)
+        logger.info(f"OpenAI response type: {type(response.content)}")
+        logger.info(f"OpenAI response length: {len(response.content) if response.content else 0}")
+        logger.info(f"OpenAI response content preview: {response.content[:200] if response.content else 'EMPTY'}")
+
+        concept_data = extract_json_from_response(response.content)
 
         # Validate required fields
         required_fields = ["core_idea", "insight", "execution", "relevance", "key_benefits", "competitive_edge"]
@@ -456,7 +501,10 @@ def propose_creative_branches(
             {"role": "user", "content": prompt}
         ])
 
-        result = json.loads(response.content)
+        logger.info(f"Propose branches response length: {len(response.content) if response.content else 0}")
+        logger.info(f"Propose branches response preview: {response.content[:200] if response.content else 'EMPTY'}")
+
+        result = extract_json_from_response(response.content)
         return result.get("branches", [])
 
     except Exception as e:
@@ -527,7 +575,10 @@ def evaluate_branches(
             {"role": "user", "content": prompt}
         ])
 
-        result = json.loads(response.content)
+        logger.info(f"Evaluate branches response length: {len(response.content) if response.content else 0}")
+        logger.info(f"Evaluate branches response preview: {response.content[:200] if response.content else 'EMPTY'}")
+
+        result = extract_json_from_response(response.content)
         return result
 
     except Exception as e:
@@ -639,7 +690,10 @@ def expand_single_branch(
             {"role": "user", "content": prompt}
         ])
 
-        result = json.loads(response.content)
+        logger.info(f"Expand branch response length: {len(response.content) if response.content else 0}")
+        logger.info(f"Expand branch response preview: {response.content[:200] if response.content else 'EMPTY'}")
+
+        result = extract_json_from_response(response.content)
         return result.get("headlines", [])
 
     except Exception as e:
@@ -686,7 +740,10 @@ def generate_headlines_direct(
             {"role": "user", "content": prompt}
         ])
 
-        result = json.loads(response.content)
+        logger.info(f"Direct generation response length: {len(response.content) if response.content else 0}")
+        logger.info(f"Direct generation response preview: {response.content[:200] if response.content else 'EMPTY'}")
+
+        result = extract_json_from_response(response.content)
         return {
             "headlines": result.get("headlines", []),
             "tot_metadata": {"fallback_used": True}
