@@ -543,25 +543,27 @@ async def optimize_cta(request: CampaignAnalysisRequest):
 
 @router.post("/generate-visual-ads")
 async def generate_visual_ads_endpoint(request: CampaignAnalysisRequest):
-    """Generate complete visual ads with images"""
+    """Generate complete visual ads with sophisticated image concepts using master.py methodology"""
     try:
         from services.visual_ad_generation_service import visual_ad_generation_service
-        
-        # Extract parameters
+
+        # Extract parameters with enhanced defaults
         document_content = request.campaign_description
         optional_text = request.context.get("optional_text", "") if request.context else ""
         target_audience = request.context.get("target_audience", "beginner_traders") if request.context else "beginner_traders"
-        num_ads = request.context.get("num_ads", 10) if request.context else 10
-        
-        # Generate visual ads
+        num_ads = min(request.context.get("num_ads", 10) if request.context else 10, 10)  # Limit to 10
+
+        logger.info(f"Generating {num_ads} visual ads using sophisticated master.py methodology")
+
+        # Generate visual ads using the enhanced service with sophisticated prompts
         ads = await visual_ad_generation_service.generate_visual_ads(
             document_content=document_content,
             optional_text=optional_text,
             target_audience=target_audience,
             num_ads=num_ads
         )
-        
-        # Convert to serializable format
+
+        # Convert to serializable format matching VisualAdGenerator.tsx interface
         serialized_ads = []
         for ad in ads:
             serialized_ads.append({
@@ -585,36 +587,45 @@ async def generate_visual_ads_endpoint(request: CampaignAnalysisRequest):
                 "image_url": ad.image_url,
                 "compliance_score": ad.compliance_score,
                 "compliance_level": ad.compliance_level,
-                "generated_at": ad.generated_at.isoformat() if ad.generated_at else None
+                "generated_at": ad.generated_at.isoformat() if ad.generated_at else None,
+                # Add metadata for debugging
+                "whipple_method_used": ad.content.visual_description.split('.')[0] if ad.content.visual_description else "unknown",
+                "has_coral_accent": "coral" in (ad.content.visual_description or "").lower()
             })
-        
+
+        logger.info(f"Successfully generated {len(serialized_ads)} visual ads")
+
         return {
             "success": True,
             "ads": serialized_ads,
-            "total_generated": len(serialized_ads)
+            "total_generated": len(serialized_ads),
+            "methodology": "sophisticated_master_py_prompts",
+            "whipple_methods_available": ["Metaphorical", "Conceptual", "Opposite", "Absolute", "Absurdist"]
         }
-        
+
     except Exception as e:
         logger.error(f"Error generating visual ads: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate visual ads: {str(e)}")
 
 @router.post("/regenerate-ad-variations")
 async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
-    """Generate variations of an existing ad"""
+    """Generate variations of an existing ad using sophisticated methodology"""
     try:
         from services.visual_ad_generation_service import visual_ad_generation_service
-        
+
         # Extract parameters
         base_ad_data = request.get("base_ad")
         variation_type = request.get("variation_type", "headlines")  # "headlines" or "concepts"
-        
+
         if not base_ad_data:
             raise ValueError("base_ad is required")
-        
+
+        logger.info(f"Regenerating ad variations of type '{variation_type}' using sophisticated methodology")
+
         # Reconstruct the base ad object
         from services.visual_ad_generation_service import AdConcept, AdContent, GeneratedAd
         from datetime import datetime
-        
+
         concept = AdConcept(
             concept_name=base_ad_data["concept"]["name"],
             description=base_ad_data["concept"]["description"],
@@ -623,7 +634,7 @@ async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
             target_audience=base_ad_data["concept"]["target_audience"],
             inspiration=base_ad_data["concept"]["inspiration"]
         )
-        
+
         content = AdContent(
             headline=base_ad_data["content"]["headline"],
             subheadline=base_ad_data["content"]["subheadline"],
@@ -632,7 +643,7 @@ async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
             visual_description=base_ad_data["content"]["visual_description"],
             aspect_ratio=base_ad_data["content"]["aspect_ratio"]
         )
-        
+
         base_ad = GeneratedAd(
             id=base_ad_data["id"],
             concept=concept,
@@ -642,11 +653,11 @@ async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
             compliance_level=base_ad_data.get("compliance_level"),
             generated_at=datetime.fromisoformat(base_ad_data["generated_at"]) if base_ad_data.get("generated_at") else None
         )
-        
-        # Generate variations
+
+        # Generate variations using the enhanced service
         variations = await visual_ad_generation_service.regenerate_ad_variations(base_ad, variation_type)
-        
-        # Convert to serializable format
+
+        # Convert to serializable format with enhanced metadata
         serialized_variations = []
         for ad in variations:
             serialized_variations.append({
@@ -670,16 +681,23 @@ async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
                 "image_url": ad.image_url,
                 "compliance_score": ad.compliance_score,
                 "compliance_level": ad.compliance_level,
-                "generated_at": ad.generated_at.isoformat() if ad.generated_at else None
+                "generated_at": ad.generated_at.isoformat() if ad.generated_at else None,
+                # Add debug metadata
+                "variation_source": "sophisticated_regeneration",
+                "whipple_method_used": ad.content.visual_description.split('.')[0] if ad.content.visual_description else "unknown"
             })
-        
+
+        logger.info(f"Successfully generated {len(serialized_variations)} ad variations")
+
         return {
             "success": True,
             "variations": serialized_variations,
             "variation_type": variation_type,
-            "total_variations": len(serialized_variations)
+            "total_variations": len(serialized_variations),
+            "methodology": "sophisticated_master_py_prompts",
+            "base_ad_concept": base_ad.concept.concept_name
         }
-        
+
     except Exception as e:
         logger.error(f"Error generating ad variations: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate ad variations: {str(e)}")
