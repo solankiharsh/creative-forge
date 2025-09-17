@@ -155,21 +155,21 @@ BRAND_TONES = {
         "description": "Clean, reliable business communication",
         "temperature": 0.4,
         "voice_distribution": {"Ogilvy": 60, "Bernbach": 30, "Reeves": 10},
-        "char_preference": "20-26"
+        "char_preference": "25-35"
     },
     "casual_friendly": {
         "name": "Casual & Friendly",
         "description": "Approachable, warm communication that builds connection",
         "temperature": 0.7,
         "voice_distribution": {"Bernbach": 70, "Ogilvy": 20, "Reeves": 10},
-        "char_preference": "18-24"
+        "char_preference": "20-30"
     },
     "urgent_action": {
         "name": "Urgent & Action-Oriented",
         "description": "Direct, compelling communication focused on immediate action",
         "temperature": 0.6,
         "voice_distribution": {"Reeves": 85, "Ogilvy": 10, "Bernbach": 5},
-        "char_preference": "18-24"
+        "char_preference": "20-30"
     }
 }
 
@@ -236,30 +236,49 @@ def advanced_headline_generator_impl(
         if use_tree_of_thoughts:
             # Step 2-4: Tree of Thoughts methodology
             logger.info("Step 2-4: Using Tree of Thoughts methodology...")
-            headlines_result = generate_headlines_with_tot(
-                llm, campaign_description, concept_card, primary_objective, brand_tone
-            )
+            try:
+                headlines_result = generate_headlines_with_tot(
+                    llm, campaign_description, concept_card, primary_objective, brand_tone
+                )
+            except Exception as tot_error:
+                logger.warning(f"Tree of Thoughts failed, falling back to direct generation: {tot_error}")
+                headlines_result = generate_headlines_direct(
+                    llm, campaign_description, concept_card, primary_objective, brand_tone
+                )
         else:
-            # Fallback to direct generation
+            # Direct generation method
             logger.info("Using direct generation method...")
             headlines_result = generate_headlines_direct(
                 llm, campaign_description, concept_card, primary_objective, brand_tone
             )
 
-        # Validate character counts
+        # Validate character counts with relaxed warnings
         valid_headlines = []
         for headline in headlines_result.get("headlines", []):
             headline_text = headline.get("text", headline) if isinstance(headline, dict) else str(headline)
             char_count = len(headline_text)
 
-            if char_count <= 30:
+            # Accept headlines up to 40 characters, warn only for excessive length
+            if char_count <= 40:
+                compliance_status = "valid" if char_count <= 30 else "acceptable"
                 valid_headlines.append({
                     "text": headline_text,
                     "char_count": char_count,
-                    "compliance": "valid"
+                    "compliance": compliance_status
                 })
+                
+                # Only warn for headlines over 35 characters (more lenient)
+                if char_count > 35:
+                    logger.info(f"Headline is longer than ideal: '{headline_text}' ({char_count} chars)")
             else:
-                logger.warning(f"Headline exceeds 30 chars: '{headline_text}' ({char_count} chars)")
+                # Only log as warning for headlines over 40 characters
+                logger.warning(f"Headline significantly exceeds recommended length: '{headline_text}' ({char_count} chars)")
+                # Still include it but mark as non-compliant
+                valid_headlines.append({
+                    "text": headline_text,
+                    "char_count": char_count,
+                    "compliance": "too_long"
+                })
 
         return {
             "success": True,
@@ -271,7 +290,12 @@ def advanced_headline_generator_impl(
             "temperature_used": tone_config["temperature"],
             "tot_metadata": headlines_result.get("tot_metadata", {}),
             "total_valid": len(valid_headlines),
-            "character_compliance": f"{len([h for h in valid_headlines if h['char_count'] <= 30])}/{len(valid_headlines)}"
+            "character_compliance": {
+                "ideal": len([h for h in valid_headlines if h['char_count'] <= 30]),
+                "acceptable": len([h for h in valid_headlines if h['char_count'] <= 40]),
+                "total": len(valid_headlines),
+                "compliance_rate": f"{len([h for h in valid_headlines if h['char_count'] <= 40])}/{len(valid_headlines)}"
+            }
         }
 
     except Exception as e:
@@ -350,25 +374,10 @@ def extract_concept_card(llm: ChatOpenAI, campaign_text: str) -> ConceptCard:
 
     except json.JSONDecodeError as e:
         logger.error(f"Failed to parse concept card JSON: {e}")
-        # Fallback concept card
-        return ConceptCard(
-            core_idea="Trading platform campaign",
-            insight="Traders need better tools and education",
-            execution="Digital advertising campaign",
-            relevance="Target: Traders | Payoff: Success",
-            key_benefits=["Better tools", "Education", "Support"],
-            competitive_edge="Comprehensive platform"
-        )
+        raise ValueError(f"Concept card extraction failed: Invalid JSON response - {str(e)}")
     except Exception as e:
         logger.error(f"Error extracting concept card: {e}")
-        return ConceptCard(
-            core_idea="Trading platform campaign",
-            insight="Traders need better tools and education",
-            execution="Digital advertising campaign",
-            relevance="Target: Traders | Payoff: Success",
-            key_benefits=["Better tools", "Education", "Support"],
-            competitive_edge="Comprehensive platform"
-        )
+        raise RuntimeError(f"Concept card extraction failed: {str(e)}")
 
 def generate_headlines_with_tot(
     llm: ChatOpenAI,
@@ -405,8 +414,7 @@ def generate_headlines_with_tot(
 
     except Exception as e:
         logger.error(f"Error in Tree of Thoughts generation: {e}")
-        # Fallback to direct generation
-        return generate_headlines_direct(llm, campaign_text, concept_card, primary_objective, brand_tone)
+        raise RuntimeError(f"Tree of Thoughts headline generation failed: {str(e)}")
 
 def propose_creative_branches(
     llm: ChatOpenAI,
@@ -509,11 +517,7 @@ def propose_creative_branches(
 
     except Exception as e:
         logger.error(f"Error proposing branches: {e}")
-        # Fallback branches
-        return [
-            {"id": "b1", "approach": "Question Hook", "direction": "Build intrigue through strategic questions"},
-            {"id": "b2", "approach": "Command Hook", "direction": "Direct action with identity positioning"}
-        ]
+        raise RuntimeError(f"Branch proposal failed: {str(e)}")
 
 def evaluate_branches(
     llm: ChatOpenAI,
@@ -583,12 +587,7 @@ def evaluate_branches(
 
     except Exception as e:
         logger.error(f"Error evaluating branches: {e}")
-        # Fallback evaluation
-        branch_ids = [b["id"] for b in branches]
-        return {
-            "evaluations": [],
-            "recommended_branches": branch_ids[:3]  # Take first 3
-        }
+        raise RuntimeError(f"Branch evaluation failed: {str(e)}")
 
 def expand_branches(
     llm: ChatOpenAI,
@@ -650,7 +649,7 @@ def expand_single_branch(
 
     <requirements>
     - All headlines MUST follow this branch's hook archetype strictly
-    - Maximum 30 characters each
+    - Target 25-35 characters each (up to 40 acceptable)
     - British spelling, sentence case
     - No periods unless strong statements
     - Each headline must be distinct but unified by the hook archetype
@@ -698,7 +697,7 @@ def expand_single_branch(
 
     except Exception as e:
         logger.error(f"Error expanding branch {branch.get('id', 'unknown')}: {e}")
-        return []
+        raise RuntimeError(f"Branch expansion failed for {branch.get('id', 'unknown')}: {str(e)}")
 
 def generate_headlines_direct(
     llm: ChatOpenAI,
@@ -721,7 +720,7 @@ def generate_headlines_direct(
     Brand Tone: {tone["name"]} - {tone["description"]}
 
     Requirements:
-    - Maximum 30 characters each
+    - Target 25-35 characters each (up to 40 acceptable)
     - British spelling, sentence case
     - Use power words: {', '.join(objective["power_words"])}
     - Apply psychological triggers: {', '.join(objective["triggers"])}
@@ -751,10 +750,7 @@ def generate_headlines_direct(
 
     except Exception as e:
         logger.error(f"Error in direct generation: {e}")
-        return {
-            "headlines": [{"text": "Trade smarter", "char_count": 12}],
-            "tot_metadata": {"error": str(e)}
-        }
+        raise RuntimeError(f"Direct headline generation failed: {str(e)}")
 
 @tool(
     "advanced_headline_generator",

@@ -514,18 +514,20 @@ class ClaudeService:
             # Extract parameters from context
             target_audience = context.get("target_audience", "traders") if context else "traders"
             brand_tone = context.get("brand_tone", "professional") if context else "professional"
-            framework = context.get("framework", None) if context else None
+            primary_objective = context.get("primary_objective", "drive_sales") if context else "drive_sales"
+            synthesis_approach = context.get("synthesis_approach", "3-layer") if context else "3-layer"
             num_ideas = min(context.get("num_ideas", 5) if context else 5, 5)  # Max 5
 
-            logger.info(f"Using big ideas generator with audience: {target_audience}, framework: {framework}")
+            logger.info(f"Using big ideas generator with audience: {target_audience}, objective: {primary_objective}, synthesis: {synthesis_approach}")
 
             # Call the big ideas generator
             result = big_ideas_generator_func(
                 campaign_description=campaign_description,
                 target_audience=target_audience,
                 brand_tone=brand_tone,
-                framework=framework,
-                num_ideas=num_ideas
+                primary_objective=primary_objective,
+                num_ideas=num_ideas,
+                synthesis_approach=synthesis_approach
             )
 
             if result.get("success", False) and result.get("big_ideas"):

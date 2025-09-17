@@ -279,6 +279,10 @@ class VisualAdGenerationService:
                 try:
                     # Generate content for this concept
                     content = await self._generate_ad_content(concept, extracted_info)
+
+                    # print("*****************")
+                    # print(content)
+                    # print("*****************")
                     
                     # Generate visual ad
                     ad = await self._generate_visual_ad(concept, content, extracted_info)
