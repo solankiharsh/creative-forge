@@ -864,15 +864,17 @@ async def generate_advanced_big_ideas(request: Dict[str, Any]):
 
         target_audience = request.get("target_audience", "traders")
         brand_tone = request.get("brand_tone", "professional")
-        framework = request.get("framework", None)
+        primary_objective = request.get("primary_objective", "drive_sales")
+        synthesis_approach = request.get("synthesis_approach", "3-layer")
         num_ideas = min(request.get("num_ideas", 5), 10)  # Max 10
 
         result = big_ideas_generator_func(
             campaign_description=campaign_description,
             target_audience=target_audience,
             brand_tone=brand_tone,
-            framework=framework,
-            num_ideas=num_ideas
+            primary_objective=primary_objective,
+            num_ideas=num_ideas,
+            synthesis_approach=synthesis_approach
         )
 
         return result
