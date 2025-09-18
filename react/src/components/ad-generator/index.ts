@@ -4,6 +4,8 @@ export { default as DocumentUpload } from './DocumentUpload'
 export { default as HeadlineDisplay } from './HeadlineDisplay'
 export { default as SocialAdDisplay } from './SocialAdDisplay'
 export { default as BigIdeasDisplay } from './BigIdeasDisplay'
+export { default as WhatsappTelegramAdForm } from './WhatsappTelegramAdForm'
+export { default as WhatsappTelegramAdCard } from './WhatsappTelegramAdCard'
 
 // Compliance UI components
 export { default as ComplianceStatusIndicator } from './ComplianceStatusIndicator'

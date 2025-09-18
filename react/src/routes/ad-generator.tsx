@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import TopMenu from '@/components/TopMenu'
-import { 
+import {
   CampaignInputForm,
   DocumentUpload,
   HeadlineDisplay,
@@ -15,21 +15,25 @@ import {
   ABTestingInterface,
   AdGenerationSettings,
   VisualAdGenerator,
-  ComplianceMonitor
+  ComplianceMonitor,
+  WhatsappTelegramAdForm,
+  WhatsappTelegramAdCard
 } from '@/components/ad-generator'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { 
-  Sparkles, 
-  FileText, 
-  Brain, 
-  Database, 
-  TestTube, 
+import {
+  Sparkles,
+  FileText,
+  Brain,
+  Database,
+  TestTube,
   Settings,
   Image,
-  Shield
+  Shield,
+  MessageSquare
 } from 'lucide-react'
+import { WhatsAppTelegramAd } from '@/types/types'
 
 // Types
 interface Headline {
@@ -70,7 +74,7 @@ interface ContextMemory {
 
 function AdGenerator() {
   const { t } = useTranslation()
-  const [activeView, setActiveView] = useState<'generate' | 'context' | 'memory' | 'testing' | 'settings' | 'visual' | 'compliance'>('generate')
+  const [activeView, setActiveView] = useState<'generate' | 'context' | 'memory' | 'testing' | 'settings' | 'visual' | 'compliance' | 'whatsapp-telegram'>('generate')
   const [campaignDescription, setCampaignDescription] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
   const [generatedContent, setGeneratedContent] = useState<{
@@ -83,6 +87,8 @@ function AdGenerator() {
     bigIdeas: []
   })
   const [savedContexts, setSavedContexts] = useState<ContextMemory[]>([])
+  const [whatsappTelegramAds, setWhatsappTelegramAds] = useState<WhatsAppTelegramAd[]>([])
+  const [isGeneratingWhatsappTelegram, setIsGeneratingWhatsappTelegram] = useState(false)
 
   const handleGenerate = async (type: 'headlines' | 'ads' | 'ideas') => {
     if (!campaignDescription.trim()) {
@@ -104,7 +110,7 @@ function AdGenerator() {
       })
 
       const result = await response.json()
-      
+
       if (result.success) {
         if (type === 'headlines') {
           setGeneratedContent(prev => ({
@@ -159,10 +165,44 @@ function AdGenerator() {
     await handleGenerate(type)
   }
 
+  const handleGenerateWhatsappTelegram = async (productName: string, referralUrl: string) => {
+    if (!productName.trim()) {
+      alert('Please enter a product name')
+      return
+    }
+
+    setIsGeneratingWhatsappTelegram(true)
+    try {
+      const response = await fetch('/api/ad-generation/generate-ads-agentic-rag', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          product_name: productName,
+          referral_url: referralUrl
+        }),
+      })
+
+      const result = await response.json()
+
+      if (response.ok) {
+        setWhatsappTelegramAds(result || [])
+      } else {
+        throw new Error(result.detail || 'Failed to generate WhatsApp/Telegram ads')
+      }
+    } catch (error) {
+      console.error('Error generating WhatsApp/Telegram ads:', error)
+      alert('Failed to generate WhatsApp/Telegram ads. Please try again.')
+    } finally {
+      setIsGeneratingWhatsappTelegram(false)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-900">
       <TopMenu />
-      
+
       <div className="container mx-auto px-4 py-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -182,7 +222,7 @@ function AdGenerator() {
 
           {/* Main Content */}
           <Tabs value={activeView} onValueChange={(value) => setActiveView(value as any)} className="w-full">
-            <TabsList className="grid w-full grid-cols-7 bg-slate-800 border-slate-700">
+            <TabsList className="grid w-full grid-cols-8 bg-slate-800 border-slate-700">
               <TabsTrigger value="generate" className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4" />
                 Generate
@@ -190,6 +230,10 @@ function AdGenerator() {
               <TabsTrigger value="visual" className="flex items-center gap-2">
                 <Image className="w-4 h-4" />
                 Visual Ads
+              </TabsTrigger>
+              <TabsTrigger value="whatsapp-telegram" className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4" />
+                WhatsApp/Telegram Ad
               </TabsTrigger>
               <TabsTrigger value="context" className="flex items-center gap-2">
                 <Brain className="w-4 h-4" />
@@ -229,7 +273,7 @@ function AdGenerator() {
                       big_ideas: generatedContent.bigIdeas
                     }}
                   />
-                  
+
                   <DocumentUpload
                     onDocumentAnalyzed={(analysis) => console.log("Document analyzed:", analysis)}
                   />
@@ -295,6 +339,40 @@ function AdGenerator() {
               />
             </TabsContent>
 
+            {/* WhatsApp/Telegram Ad Tab */}
+            <TabsContent value="whatsapp-telegram" className="space-y-6">
+              {/* Input Section */}
+              <div className="flex justify-center">
+                <div className="w-full max-w-lg bg-slate-800 border border-slate-700 rounded-lg p-6">
+                  <h3 className="text-lg font-semibold text-white mb-4">
+                    WhatsApp/Telegram Ad Generator
+                  </h3>
+                  <WhatsappTelegramAdForm
+                    onGenerate={handleGenerateWhatsappTelegram}
+                    isGenerating={isGeneratingWhatsappTelegram}
+                  />
+                </div>
+              </div>
+
+              {/* Results Section */}
+              {whatsappTelegramAds.length > 0 && (
+                <div className="bg-slate-800 border border-slate-700 rounded-lg p-6">
+                  <h3 className="text-lg font-semibold text-white mb-6">
+                    Generated Ads ({whatsappTelegramAds.length})
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {whatsappTelegramAds.map((ad, index) => (
+                      <WhatsappTelegramAdCard
+                        key={index}
+                        ad={ad}
+                        index={index}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+
             {/* Context Tab */}
             <TabsContent value="context" className="space-y-6">
               <RegenerationInterface
@@ -316,7 +394,7 @@ function AdGenerator() {
                   onSelectContext={(id) => console.log("Select context:", id)}
                   onDeleteContext={(id) => console.log("Delete context:", id)}
                 />
-                
+
                 <MemoryManagementControls
                   contextMemory={[]}
                   onDeleteContext={(id) => console.log("Delete context:", id)}
@@ -324,9 +402,9 @@ function AdGenerator() {
                   onUpdateContext={(id, updates) => console.log("Update context:", id, updates)}
                   onExportContexts={() => console.log("Export contexts")}
                   onImportContexts={(file) => { /* Handle file import */ }}
-                  onSearchContexts={() => {}}
-                  onSortContexts={() => {}}
-                  onFilterContexts={() => {}}
+                  onSearchContexts={() => { }}
+                  onSortContexts={() => { }}
+                  onFilterContexts={() => { }}
                 />
               </div>
             </TabsContent>
