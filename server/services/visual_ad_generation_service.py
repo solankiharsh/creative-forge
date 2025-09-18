@@ -19,6 +19,7 @@ from services.tool_service import tool_service
 from services.document_service import document_service
 from services.compliance_service import compliance_service
 from tools.utils.image_generation_core import generate_image_with_provider
+import base64
 
 logger = logging.getLogger(__name__)
 
@@ -216,6 +217,41 @@ class GeneratedAd:
     compliance_level: Optional[str] = None
     generated_at: Optional[datetime] = None
 
+@dataclass
+class AdCampaign:
+    campaign_brief: str
+    primary_objective: str
+    brand_tone: str
+    target_audience: str
+
+@dataclass
+class PlatformContextAssessment:
+    """Model for context assessment results"""
+    needs_additional_context: bool
+    relevant_platforms: List[str]
+    reasoning: str
+
+@dataclass
+class PlatformContextSummary:
+    """Model for summarized platform context"""
+    platform_name: str
+    relevant_content: str
+    key_features: List[str]
+
+@dataclass
+class SimpleCopy:
+    headline: str
+    subHeadline: str
+    copy: str
+
+@dataclass
+class WhatsAppTelegramAd:
+    headline: str
+    subHeadline: str
+    copy: str
+    image_url: str
+    visual_description: str
+
 class VisualAdGenerationService:
     def __init__(self):
         self.concept_templates = [
@@ -279,10 +315,6 @@ class VisualAdGenerationService:
                 try:
                     # Generate content for this concept
                     content = await self._generate_ad_content(concept, extracted_info)
-
-                    # print("*****************")
-                    # print(content)
-                    # print("*****************")
                     
                     # Generate visual ad
                     ad = await self._generate_visual_ad(concept, content, extracted_info)
@@ -373,7 +405,9 @@ class VisualAdGenerationService:
             """
             
             concepts_response = await self._generate_content_with_claude(concepts_prompt)
-            
+            logger.info("*****************CONCEPTS RESPONSE START*****************")
+            logger.info(concepts_response)
+            logger.info("*****************CONCEPTS RESPONSE END*****************")
             # Parse the response and create AdConcept objects
             concepts = []
             try:
@@ -727,6 +761,76 @@ class VisualAdGenerationService:
         except Exception as e:
             logger.error(f"Error generating image with internal tools: {e}")
             return None
+
+
+    async def generate_simple_rag_based_whatsap_telegram_ads(
+        self,
+        product_name: str,
+        referal_link: str,
+    ) -> List[WhatsAppTelegramAd]:
+        """
+        Complete workflow for generating visual trading platform ads
+        """
+        try:
+            #Step 1: Retrieve product document
+            from tools.simple_platform_rag import get_product_document
+            product_doc = get_product_document(product_name)
+            
+            # Step 2: Generate ad campaign strategy
+            from tools.simple_campaign_strategy_generator import generate_campaign
+            campaign = generate_campaign(product_name, product_doc)
+            
+            # Step 3: Retrieve extra context from platform
+            from tools.simple_platform_rag import assess_and_retrieve_platform_context
+            assessment, platform_summaries = assess_and_retrieve_platform_context(campaign)
+
+            # Step 4: Analyze Campaign Brief to get psychology technique
+            from tools.simple_psy_hook_analyzer import analyze_campaign_psychology
+            psychology_technique = analyze_campaign_psychology(campaign.campaign_brief, platform_summaries)
+
+            # Generate Texts (Headlines, Sub-Headlines and Copy)
+            from tools.simple_psy_copy_generator import generate_simple_copy_with_context
+            copies = generate_simple_copy_with_context(psychology_technique, campaign, product_doc, platform_summaries)
+
+            whatsapp_telegram_ads = list()
+            for copy in copies:
+
+                # Generate Visual Description
+                from tools.simple_visual_description_generator import generate_visual_description
+                visual_description = generate_visual_description(psychology_technique, campaign, copy)
+
+                # Generate Image
+                from tools.simple_image_generator import generate_simple_image
+                image_data = generate_simple_image(visual_description, "9:16")
+                if image_data["success"]:
+                    image_url = image_data["base64"]
+                else:
+                    image_path = "/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/premium_photo-1688821126516-aad66aa5510d.jpeg"
+                    with open(image_path, "rb") as image_file:
+                        encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+                        image_url = f"data:image/jpeg;base64,{encoded_string}"
+
+                # Generate Final Copy (refine copy)
+                from tools.simple_copy_refiner import generate_final_copy, finalize_copy
+                final_copy = generate_final_copy(psychology_technique, campaign, copy)
+                final_copy = finalize_copy(final_copy, referal_link)
+
+                ad = WhatsAppTelegramAd(
+                    headline=copy.headline,
+                    subHeadline=copy.subHeadline,
+                    copy=final_copy,
+                    image_url=image_url,
+                    visual_description=visual_description
+                )
+                whatsapp_telegram_ads.append(ad)
+                
+            
+            
+            return whatsapp_telegram_ads
+            
+        except Exception as e:
+            logger.error(f"Error in visual ad generation workflow: {e}")
+            raise
 
 # Create singleton instance
 visual_ad_generation_service = VisualAdGenerationService()
