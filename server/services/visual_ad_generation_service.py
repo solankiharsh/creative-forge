@@ -801,11 +801,11 @@ class VisualAdGenerationService:
 
                 # Generate Image
                 from tools.simple_image_generator import generate_simple_image
-                image_data = generate_simple_image(visual_description, "9:16")
+                image_data = generate_simple_image(visual_description, "16:9")
                 if image_data["success"]:
                     image_url = image_data["base64"]
                 else:
-                    image_path = "/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/premium_photo-1688821126516-aad66aa5510d.jpeg"
+                    image_path = "images/premium_photo-1688821126516-aad66aa5510d.jpeg"
                     with open(image_path, "rb") as image_file:
                         encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
                         image_url = f"data:image/jpeg;base64,{encoded_string}"
@@ -815,15 +815,40 @@ class VisualAdGenerationService:
                 final_copy = generate_final_copy(psychology_technique, campaign, copy)
                 final_copy = finalize_copy(final_copy, referal_link)
 
+                # Overlay Text on Image
+                try:
+                    from tools.overlay_text_on_image import create_branded_ad
+                    deriv_badge_path = "images/powered_by_deriv_watermark.webp"
+                    faded_background_path = "images/white-top.png"
+                    headline = copy.headline
+                    subheadline = copy.subHeadline
+                    diclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
+                    
+                    logger.info(f"Creating branded ad with overlay components")
+                    logger.info(f"Input image type: {type(image_url)}")
+                    logger.info(f"Badge path: {deriv_badge_path}")
+                    logger.info(f"Background path: {faded_background_path}")
+                    
+                    final_ad_image_base64 = create_branded_ad(image_url, deriv_badge_path, faded_background_path, headline, subheadline, diclaimer)
+                    
+                    logger.info(f"Overlay completed successfully. Result length: {len(final_ad_image_base64)}")
+                    # Format as data URI for frontend consumption
+                    final_image_url = f"data:image/png;base64,{final_ad_image_base64}"
+                    
+                except Exception as overlay_error:
+                    logger.error(f"Failed to create branded ad with overlays: {overlay_error}")
+                    logger.info("Falling back to original image without overlays")
+                    # Use the original image if overlay fails
+                    final_image_url = image_url
+
                 ad = WhatsAppTelegramAd(
                     headline=copy.headline,
                     subHeadline=copy.subHeadline,
                     copy=final_copy,
-                    image_url=image_url,
+                    image_url=final_image_url,
                     visual_description=visual_description
                 )
                 whatsapp_telegram_ads.append(ad)
-                
             
             
             return whatsapp_telegram_ads

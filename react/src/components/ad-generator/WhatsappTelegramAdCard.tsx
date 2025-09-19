@@ -8,6 +8,68 @@ interface WhatsappTelegramAdCardProps {
     index: number
 }
 
+// Component to render HTML content with clickable links
+function ClickableHtmlContent({ htmlContent }: { htmlContent: string }) {
+    // Parse HTML and convert anchor tags to clickable React elements
+    const parseHtmlToReact = (html: string) => {
+        const parts: React.ReactNode[] = []
+        let lastIndex = 0
+
+        // Find all anchor tags
+        const anchorRegex = /<a[^>]+href=["']([^"']+)["'][^>]*>([^<]+)<\/a>/gi
+        let match
+
+        while ((match = anchorRegex.exec(html)) !== null) {
+            // Add text before the anchor tag
+            if (match.index > lastIndex) {
+                const beforeText = html.slice(lastIndex, match.index)
+                if (beforeText) {
+                    parts.push(beforeText)
+                }
+            }
+
+            // Add the clickable link
+            const url = match[1]
+            const linkText = match[2]
+            parts.push(
+                <a
+                    key={match.index}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-400 hover:text-blue-300 underline cursor-pointer"
+                    onClick={(e) => {
+                        e.preventDefault()
+                        window.open(url, '_blank', 'noopener,noreferrer')
+                    }}
+                >
+                    {linkText}
+                </a>
+            )
+
+            lastIndex = match.index + match[0].length
+        }
+
+        // Add remaining text after the last anchor tag
+        if (lastIndex < html.length) {
+            const remainingText = html.slice(lastIndex)
+            if (remainingText) {
+                parts.push(remainingText)
+            }
+        }
+
+        return parts
+    }
+
+    const reactContent = parseHtmlToReact(htmlContent)
+
+    return (
+        <p className="text-slate-200 leading-relaxed whitespace-pre-wrap">
+            {reactContent}
+        </p>
+    )
+}
+
 export default function WhatsappTelegramAdCard({
     ad,
     index
@@ -28,12 +90,12 @@ export default function WhatsappTelegramAdCard({
 
             <CardContent className="space-y-4">
                 {/* Image Section */}
-                <div className="w-full aspect-video bg-slate-600 rounded-lg overflow-hidden">
+                <div className="w-full bg-slate-600 rounded-lg overflow-hidden">
                     {ad.image_url ? (
                         <img
                             src={ad.image_url}
                             alt={ad.visual_description || 'Generated ad image'}
-                            className="w-full h-full object-cover"
+                            className="w-full h-auto object-contain"
                             onError={(e) => {
                                 // Fallback to placeholder if image fails to load
                                 e.currentTarget.style.display = 'none'
@@ -42,7 +104,7 @@ export default function WhatsappTelegramAdCard({
                         />
                     ) : null}
                     {/* Fallback placeholder */}
-                    <div className={`w-full h-full flex items-center justify-center text-slate-400 ${ad.image_url ? 'hidden' : ''}`}>
+                    <div className={`w-full min-h-[200px] flex items-center justify-center text-slate-400 ${ad.image_url ? 'hidden' : ''}`}>
                         <div className="text-center">
                             <MessageSquare className="w-12 h-12 mx-auto mb-2 opacity-50" />
                             <p className="text-sm">Ad Image</p>
@@ -57,12 +119,9 @@ export default function WhatsappTelegramAdCard({
 
                 {/* Copy Section */}
                 <div className="space-y-3">
-
-                    {/* Main copy */}
+                    {/* Main copy with clickable inline links */}
                     <div>
-                        <p className="text-slate-200 leading-relaxed whitespace-pre-wrap">
-                            {ad.copy}
-                        </p>
+                        <ClickableHtmlContent htmlContent={ad.copy} />
                     </div>
                 </div>
 
