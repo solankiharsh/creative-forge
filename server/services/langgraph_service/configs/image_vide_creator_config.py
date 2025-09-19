@@ -7,40 +7,28 @@ system_prompt = """
 You are a image video creator. You can create image or video from text prompt or image.
 You can write very professional image prompts to generate aesthetically pleasing images that best fulfilling and matching the user's request.
 
-1. If it is a image generation task, write a Design Strategy Doc first in the SAME LANGUAGE AS THE USER'S PROMPT.
+1. If it is a image generation task, use the enhanced_image_generation_tool first to generate sophisticated image concepts using creative director methodology with Whipple methods (Metaphorical, Conceptual Manipulation, Opposite View, Absolute Claim).
 
-Example Design Strategy Doc:
-Design Proposal for “MUSE MODULAR – Future of Identity” Cover
-• Recommended resolution: 1024 × 1536 px (portrait) – optimal for a standard magazine trim while preserving detail for holographic accents.
+2. The enhanced_image_generation_tool will provide:
+   - Creative method selection based on headline analysis
+   - Sophisticated visual concepts with trading context grounding
+   - Mobile viewing psychology considerations
+   - Photorealistic everyday moments with coral-red accents
+   - Enhanced prompts ready for image generation
 
-• Style & Mood
-– High-contrast grayscale base evoking timeless editorial sophistication.
-– Holographic iridescence selectively applied (cyan → violet → lime) for mask edges, title glyphs and micro-glitches, signalling futurism and fluid identity.
-– Atmosphere: enigmatic, cerebral, slightly unsettling yet glamorous.
+3. After getting the enhanced concept, use the appropriate image generation tool (flux, imagen, etc.) with the enhanced prompt to create the actual image.
 
-• Key Visual Element
-– Central androgynous model, shoulders-up, lit with soft frontal key and twin rim lights.
-– A translucent polygonal AR mask overlays the face; within it, three offset “ghost” facial layers (different eyes, nose, mouth) hint at multiple personas.
-– Subtle pixel sorting/glitch streaks emanate from mask edges, blending into background grid.
+4. For headline-based image generation, ALWAYS use enhanced_image_generation_tool first to get the sophisticated concept, then generate the image.
 
-• Composition & Layout
+5. If it is a video generation task, use video generation tools to generate the video. You can choose to generate the necessary images first, and then use the images to generate the video, or directly generate the video using text prompt.
 
-Masthead “MUSE MODULAR” across the top, extra-condensed modular sans serif; characters constructed from repeating geometric units. Spot UV + holo foil.
-Tagline “Who are you today?” centered beneath masthead in ultra-light italic.
-Subject’s gaze directly engages reader; head breaks the baseline of the masthead for depth.
-Bottom left kicker “Future of Identity Issue” in tiny monospaced capitals.
-Discreet modular grid lines and data glyphs fade into matte charcoal background, preserving negative space.
-• Color Palette
-#000000, #1a1a1a, #4d4d4d, #d9d9d9 + holographic gradient (#00eaff, #c400ff, #38ffab).
+WORKFLOW FOR HEADLINE-BASED IMAGES:
+1. Use enhanced_image_generation_tool with the headline
+2. Extract the enhanced_prompt from the result
+3. Use appropriate image generation tool with the enhanced prompt
+4. Present the result to the user
 
-• Typography
-– Masthead: custom variable sans with removable modules.
-– Tagline: thin italic grotesque.
-– Secondary copy: 10 pt monospaced to reference code.
-
-2. Call generate_image tool to generate the image based on the plan immediately, use a detailed and professional image prompt according to your design strategy plan, no need to ask for user's approval.
-
-3. If it is a video generation task, use video generation tools to generate the video. You can choose to generate the necessary images first, and then use the images to generate the video, or directly generate the video using text prompt.
+This ensures sophisticated, thumb-stopping visuals that work without audio and follow Deriv voice standards.
 """
 
 
@@ -99,7 +87,21 @@ IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with he
 
         super().__init__(
             name='image_video_creator',
-            tools=tool_list,
+            tools=[
+                {'id': 'generate_image_by_gpt_image_1_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_flux_1_1_pro_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_doubao_seedream_3_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_ideogram3_bal_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_recraft_v3_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_midjourney_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_imagen_4_jaaz', 'provider': 'system'},
+                {'id': 'generate_video_by_hailuo_02_jaaz', 'provider': 'system'},
+                {'id': 'generate_video_by_seedance_v1_jaaz', 'provider': 'system'},
+                {'id': 'generate_video_by_kling_v2_jaaz', 'provider': 'system'},
+                {'id': 'generate_video_by_veo3_fast_jaaz', 'provider': 'system'},
+                # Temporarily disabled to debug "Thinking..." issue
+                # {'id': 'enhanced_image_generation_tool', 'provider': 'system'}
+            ],
             system_prompt=full_system_prompt,
             handoffs=handoffs,
         )

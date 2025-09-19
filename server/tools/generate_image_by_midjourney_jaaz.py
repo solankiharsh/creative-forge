@@ -2,7 +2,7 @@ from typing import Annotated, List, Dict, Any
 from pydantic import BaseModel, Field
 from langchain_core.tools import tool, InjectedToolCallId  # type: ignore
 from langchain_core.runnables import RunnableConfig
-from services.jaaz_service import CreativeForgeService
+from services.creative_forge_service import CreativeForgeService
 from tools.utils.image_canvas_utils import (
     save_image_to_canvas,
     send_image_start_notification,
@@ -73,8 +73,8 @@ async def generate_image_by_midjourney_jaaz(
                 )
 
         # Create Creative Forge service and generate image
-        jaaz_service = CreativeForgeService()
-        result = await jaaz_service.generate_image_by_midjourney(
+        creative_forge_service = CreativeForgeService()
+        result = await creative_forge_service.generate_image_by_midjourney(
             prompt=prompt,
             model="midjourney",
             input_images=processed_input_images,

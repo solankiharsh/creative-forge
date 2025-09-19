@@ -8,7 +8,7 @@ from tools.utils.image_canvas_utils import save_image_to_canvas
 from tools.utils.image_utils import get_image_info_and_save
 from services.config_service import FILES_DIR
 from common import DEFAULT_PORT
-from ..jaaz_service import CreativeForgeService
+from ..creative_forge_service import CreativeForgeService
 
 
 async def create_jaaz_response(
@@ -34,7 +34,7 @@ async def create_jaaz_response(
 
         # Create Creative Forge service
         try:
-            jaaz_service = CreativeForgeService()
+            creative_forge_service = CreativeForgeService()
         except ValueError as e:
             print(f"❌ Creative Forge service configuration error: {e}")
             return {
@@ -45,7 +45,7 @@ async def create_jaaz_response(
             }
 
         # Generate magic image
-        result = await jaaz_service.generate_magic_image(image_content)
+        result = await creative_forge_service.generate_magic_image(image_content)
         if not result:
             return {
                 'role': 'assistant',
