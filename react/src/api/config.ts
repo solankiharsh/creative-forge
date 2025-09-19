@@ -53,3 +53,88 @@ export async function clearCreativeForgeApiKey(): Promise<void> {
     console.error('Error clearing creativeforge provider api_key:', error)
   }
 }
+
+// Ad Generation Configuration
+export interface AdGenerationConfig {
+  enabled: boolean
+  default_target_audience: string
+  default_campaign_goal: string
+  max_headlines_per_generation: number
+  max_social_ads_per_generation: number
+  max_big_ideas_per_generation: number
+  strict_compliance_mode: boolean
+  auto_compliance_check: boolean
+  compliance_score_threshold: number
+  max_context_memory_items: number
+  context_memory_retention_days: number
+  max_ab_test_variants: number
+  default_test_duration_days: number
+}
+
+export interface ComplianceConfig {
+  prohibited_phrases: string[]
+  required_disclaimers: string[]
+  compliance_safe_phrases: string[]
+  scoring_thresholds: {
+    green: number
+    yellow: number
+    red: number
+  }
+}
+
+export interface DocumentProcessingConfig {
+  max_file_size_mb: number
+  supported_formats: string[]
+  extract_key_topics: boolean
+  extract_target_audience: boolean
+  generate_summary: boolean
+  max_summary_length: number
+}
+
+export async function getAdGenerationConfig(): Promise<AdGenerationConfig> {
+  const response = await fetch('/api/ad-generation/config')
+  return await response.json()
+}
+
+export async function updateAdGenerationConfig(config: Partial<AdGenerationConfig>): Promise<{ status: string; message: string }> {
+  const response = await fetch('/api/ad-generation/config', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(config),
+  })
+  return await response.json()
+}
+
+export async function getComplianceConfig(): Promise<ComplianceConfig> {
+  const response = await fetch('/api/ad-generation/compliance/config')
+  return await response.json()
+}
+
+export async function updateComplianceConfig(config: Partial<ComplianceConfig>): Promise<{ status: string; message: string }> {
+  const response = await fetch('/api/ad-generation/compliance/config', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(config),
+  })
+  return await response.json()
+}
+
+export async function getDocumentProcessingConfig(): Promise<DocumentProcessingConfig> {
+  const response = await fetch('/api/ad-generation/document/config')
+  return await response.json()
+}
+
+export async function updateDocumentProcessingConfig(config: Partial<DocumentProcessingConfig>): Promise<{ status: string; message: string }> {
+  const response = await fetch('/api/ad-generation/document/config', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(config),
+  })
+  return await response.json()
+}

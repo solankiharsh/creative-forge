@@ -31,3 +31,4 @@ user_data/
 # Configuration files (may contain sensitive data)
 server/user_data/config.toml
 server/user_data/settings.json
+local_data/
