@@ -89,6 +89,7 @@ function AdGenerator() {
   const [savedContexts, setSavedContexts] = useState<ContextMemory[]>([])
   const [whatsappTelegramAds, setWhatsappTelegramAds] = useState<WhatsAppTelegramAd[]>([])
   const [isGeneratingWhatsappTelegram, setIsGeneratingWhatsappTelegram] = useState(false)
+  const [isGeneratingEnhanced, setIsGeneratingEnhanced] = useState(false)
 
   const handleGenerate = async (type: 'headlines' | 'ads' | 'ideas') => {
     if (!campaignDescription.trim()) {
@@ -199,6 +200,53 @@ function AdGenerator() {
     }
   }
 
+  const handleGenerateEnhancedWhatsappTelegram = async (
+    productName: string,
+    referralUrl: string,
+    options: {
+      brand_tone: string
+      primary_objective: string
+      num_concepts: number
+      synthesis_approach: string
+    }
+  ) => {
+    if (!productName.trim()) {
+      alert('Please enter a product name')
+      return
+    }
+
+    setIsGeneratingEnhanced(true)
+    try {
+      const response = await fetch('/api/ad-generation/generate-ads-enhanced', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          product_name: productName,
+          referral_url: referralUrl,
+          brand_tone: options.brand_tone,
+          primary_objective: options.primary_objective,
+          num_concepts: options.num_concepts,
+          synthesis_approach: options.synthesis_approach
+        }),
+      })
+
+      const result = await response.json()
+
+      if (response.ok) {
+        setWhatsappTelegramAds(result || [])
+      } else {
+        throw new Error(result.detail || 'Failed to generate enhanced WhatsApp/Telegram ads')
+      }
+    } catch (error) {
+      console.error('Error generating enhanced WhatsApp/Telegram ads:', error)
+      alert('Failed to generate enhanced WhatsApp/Telegram ads. Please try again.')
+    } finally {
+      setIsGeneratingEnhanced(false)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-900">
       <TopMenu />
@@ -233,7 +281,7 @@ function AdGenerator() {
               </TabsTrigger>
               <TabsTrigger value="whatsapp-telegram" className="flex items-center gap-2">
                 <MessageSquare className="w-4 h-4" />
-                WhatsApp/Telegram Ad
+                Chat Ads
               </TabsTrigger>
               <TabsTrigger value="context" className="flex items-center gap-2">
                 <Brain className="w-4 h-4" />
@@ -349,7 +397,8 @@ function AdGenerator() {
                   </h3>
                   <WhatsappTelegramAdForm
                     onGenerate={handleGenerateWhatsappTelegram}
-                    isGenerating={isGeneratingWhatsappTelegram}
+                    onGenerateEnhanced={handleGenerateEnhancedWhatsappTelegram}
+                    isGenerating={isGeneratingWhatsappTelegram || isGeneratingEnhanced}
                   />
                 </div>
               </div>

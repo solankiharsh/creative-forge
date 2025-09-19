@@ -38,12 +38,26 @@ def image_to_base64(image):
 
 
 def get_font(size, font_path=None, bold=False):
-    """Get Arial font with specified size and weight"""
+    """Get Inter font with specified size and weight"""
     try:
         if font_path and os.path.exists(font_path):
             return ImageFont.truetype(font_path, size)
         
-        # Arial font options only
+        # Inter font options from asset directory
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        server_dir = os.path.dirname(script_dir)
+        inter_dir = os.path.join(server_dir, "asset", "Inter")
+        
+        if bold:
+            inter_bold_path = os.path.join(inter_dir, "Inter_24pt-ExtraBold.ttf")
+            if os.path.exists(inter_bold_path):
+                return ImageFont.truetype(inter_bold_path, size)
+        else:
+            inter_regular_path = os.path.join(inter_dir, "Inter_24pt-Regular.ttf")
+            if os.path.exists(inter_regular_path):
+                return ImageFont.truetype(inter_regular_path, size)
+        
+        # Fallback to system Arial fonts if Inter not found
         if bold:
             arial_bold_options = [
                 "arialbd.ttf",              # Windows
@@ -71,10 +85,10 @@ def get_font(size, font_path=None, bold=False):
                 continue
                 
     except Exception as e:
-        logger.warning(f"Arial font loading failed: {e}")
+        logger.warning(f"Font loading failed: {e}")
     
     # Fallback to default font
-    logger.info("Using default font (Arial not found)")
+    logger.info("Using default font (Inter/Arial not found)")
     return ImageFont.load_default()
 
 def wrap_text(text, font, max_width):
@@ -124,54 +138,14 @@ def get_text_height(font, text_lines):
     return len(text_lines) * line_height
 
 
-def draw_text_with_outline(draw, x, y, text, font, fill_color, outline_color='black', outline_width=1, bold=False):
-    """Draw text with outline for better visibility and optional bold effect"""
+def draw_text_simple(draw, x, y, text, font, fill_color='black'):
+    """Draw text with no outline or effects - simple black text"""
     try:
-        # Check if PIL supports stroke parameter (newer versions)
-        if bold and hasattr(draw, 'text') and 'stroke_width' in draw.text.__code__.co_varnames:
-            # Method 1: Use stroke_width for clean bold effect (PIL 8.0+)
-            stroke_width = max(2, int(outline_width + 1))
-            draw.text((x, y), text, font=font, fill=fill_color, 
-                     stroke_width=stroke_width, stroke_fill=outline_color)
-            return
-    except:
-        pass
-    
-    if bold:
-        # Method 2: Draw multiple times with slight offsets for bold effect
-        bold_offsets = [(0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)]
-        
-        # Draw outline first
-        for dx in range(-outline_width, outline_width + 1):
-            for dy in range(-outline_width, outline_width + 1):
-                if dx != 0 or dy != 0:
-                    for offset_x, offset_y in bold_offsets:
-                        draw.text((x + dx + offset_x, y + dy + offset_y), text, font=font, fill=outline_color)
-        
-        # Draw main text with bold effect
-        for offset_x, offset_y in bold_offsets:
-            draw.text((x + offset_x, y + offset_y), text, font=font, fill=fill_color)
-    else:
-        # Regular text with outline
-        try:
-            # Try using stroke if available
-            if hasattr(draw, 'text') and 'stroke_width' in draw.text.__code__.co_varnames:
-                draw.text((x, y), text, font=font, fill=fill_color, 
-                         stroke_width=outline_width, stroke_fill=outline_color)
-            else:
-                # Fallback to manual outline
-                for dx in range(-outline_width, outline_width + 1):
-                    for dy in range(-outline_width, outline_width + 1):
-                        if dx != 0 or dy != 0:
-                            draw.text((x + dx, y + dy), text, font=font, fill=outline_color)
-                draw.text((x, y), text, font=font, fill=fill_color)
-        except:
-            # Fallback to manual outline
-            for dx in range(-outline_width, outline_width + 1):
-                for dy in range(-outline_width, outline_width + 1):
-                    if dx != 0 or dy != 0:
-                        draw.text((x + dx, y + dy), text, font=font, fill=outline_color)
-            draw.text((x, y), text, font=font, fill=fill_color)
+        draw.text((x, y), text, font=font, fill=fill_color)
+    except Exception as e:
+        logger.error(f"Failed to draw text: {e}")
+        # Fallback to default drawing
+        draw.text((x, y), text, fill=fill_color)
 
 
 def resolve_asset_path(relative_path):
@@ -299,20 +273,10 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
         subheadline_font_size = max(14, int(ad_width * 0.035))
         disclaimer_font_size = max(10, int(ad_width * 0.025))
         
-        # Get fonts - try to get bold font for headline, fallback to regular + bold rendering
-        headline_font = get_font(headline_font_size, "/System/Library/Fonts/Arial Bold.ttf")
-        subheadline_font = get_font(subheadline_font_size, "/System/Library/Fonts/Arial Bold.ttf")
-        disclaimer_font = get_font(disclaimer_font_size)
-        
-        # Check if we actually got a bold font
-        headline_is_bold_font = False
-        try:
-            # Simple check - if font file name contains "bold", we likely got a bold font
-            font_path = getattr(headline_font, 'path', '')
-            if 'bold' in font_path.lower():
-                headline_is_bold_font = True
-        except:
-            pass
+        # Get Inter fonts specifically
+        headline_font = get_font(headline_font_size, bold=True)  # Will use Inter_24pt-ExtraBold.ttf
+        subheadline_font = get_font(subheadline_font_size, bold=False)  # Will use Inter_24pt-Regular.ttf
+        disclaimer_font = get_font(disclaimer_font_size, bold=False)  # Will use Inter_24pt-Regular.ttf
         
         # Create drawing context for text overlays
         draw = ImageDraw.Draw(composite_image)
@@ -321,17 +285,14 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
         text_start_y = margin + actual_badge_height + margin
         text_max_width = ad_width - (2 * margin)
         
-        # STEP 4: Overlay headline text
+        # STEP 4: Overlay headline text (Inter ExtraBold, Black, No Effects)
         logger.info("Step 4: Overlaying headline text")
         current_y = text_start_y
         if headline:
             headline_lines = wrap_text(headline, headline_font, text_max_width)
             
             for line in headline_lines:
-                # Use bold rendering if we don't have a bold font
-                use_bold_rendering = not headline_is_bold_font
-                draw_text_with_outline(draw, margin, current_y, line, headline_font, 
-                                     'black', 'white', 2, bold=use_bold_rendering)
+                draw_text_simple(draw, margin, current_y, line, headline_font, 'black')
                 try:
                     bbox = headline_font.getbbox(line)
                     line_height = bbox[3] - bbox[1]
@@ -340,7 +301,7 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
                 current_y += line_height + 2  # Add small spacing
             logger.info("Headline text successfully overlaid")
         
-        # STEP 5: Overlay subheadline text
+        # STEP 5: Overlay subheadline text (Inter Regular, Black, No Effects)
         logger.info("Step 5: Overlaying subheadline text")
         if subheadline:
             subheadline_y = current_y + margin * 0.5
@@ -348,8 +309,7 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             
             current_y = subheadline_y
             for line in subheadline_lines:
-                draw_text_with_outline(draw, margin, current_y, line, subheadline_font,
-                                     'black', 'white', 1)
+                draw_text_simple(draw, margin, current_y, line, subheadline_font, 'black')
                 try:
                     bbox = subheadline_font.getbbox(line)
                     line_height = bbox[3] - bbox[1]
@@ -376,8 +336,8 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
                     line_height = disclaimer_font.getsize(line)[1]
                 
                 disclaimer_x = (ad_width - text_width) // 2  # Center horizontally
-                draw_text_with_outline(draw, disclaimer_x, current_y, line, disclaimer_font,
-                                     'lightgray', 'black', 1)
+                draw_text_simple(draw, disclaimer_x, current_y, line, disclaimer_font,
+                                     'lightgray')
                 current_y += line_height
             logger.info("Disclaimer text successfully overlaid")
         

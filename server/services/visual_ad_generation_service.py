@@ -703,7 +703,6 @@ class VisualAdGenerationService:
         except Exception as e:
             logger.error(f"Error generating content with Claude: {e}")
             return "Generated content"
-            return self._get_fallback_concepts(base_concept.target_audience)[:3]
 
     async def _generate_image_with_internal_tools(self, prompt: str, aspect_ratio: str) -> str:
         """Generate image using the same approach as canvas system"""
@@ -788,12 +787,66 @@ class VisualAdGenerationService:
             from tools.simple_psy_hook_analyzer import analyze_campaign_psychology
             psychology_technique = analyze_campaign_psychology(campaign.campaign_brief, platform_summaries)
 
-            # Generate Texts (Headlines, Sub-Headlines and Copy)
+            # Generate Product-Aware Headlines first
+            from tools.product_aware_headline_generator import product_aware_headline_generator_impl
+            
+            # Create campaign description for headline generation
+            headline_campaign_description = f"""
+            Product: {product_name}
+            Campaign Brief: {campaign.campaign_brief}
+            Psychology Technique: {psychology_technique}
+            Primary Objective: {campaign.primary_objective}
+            Brand Tone: {campaign.brand_tone}
+            Target Audience: {campaign.target_audience}
+            """
+            
+            # Generate product-aware headlines
+            headlines_result = product_aware_headline_generator_impl(
+                product_name=product_name,
+                campaign_description=headline_campaign_description,
+                primary_objective=campaign.primary_objective,
+                brand_tone=campaign.brand_tone,
+                use_tree_of_thoughts=True
+            )
+            
+            # Extract headlines or use fallback
+            if headlines_result.get("success", False):
+                generated_headlines = headlines_result.get("headlines", [])[:3]  # Use top 3
+            else:
+                logger.warning("Product-aware headline generation failed, using fallback headlines")
+                generated_headlines = [
+                    {"text": f"{product_name}: Start trading today", "char_count": len(f"{product_name}: Start trading today")},
+                    {"text": f"Join {product_name} now", "char_count": len(f"Join {product_name} now")},
+                    {"text": f"Trade with {product_name}", "char_count": len(f"Trade with {product_name}")}
+                ]
+            
+            # Generate supporting copy for each headline
             from tools.simple_psy_copy_generator import generate_simple_copy_with_context
-            copies = generate_simple_copy_with_context(psychology_technique, campaign, product_doc, platform_summaries)
-
+            base_copies = generate_simple_copy_with_context(psychology_technique, campaign, product_doc, platform_summaries)
+            
             whatsapp_telegram_ads = list()
-            for copy in copies:
+            
+            # Create ads using product-aware headlines with supporting copy
+            for i, headline_data in enumerate(generated_headlines):
+                headline_text = headline_data["text"] if isinstance(headline_data, dict) else str(headline_data)
+                
+                # Use base copy structure but replace headline with product-aware one
+                base_copy = base_copies[i % len(base_copies)] if base_copies else None
+                
+                if base_copy:
+                    # Create enhanced copy with product-aware headline
+                    copy = SimpleCopy(
+                        headline=headline_text,
+                        subHeadline=base_copy.subHeadline,
+                        copy=base_copy.copy
+                    )
+                else:
+                    # Fallback copy structure
+                    copy = SimpleCopy(
+                        headline=headline_text,
+                        subHeadline=f"Professional {product_name} trading",
+                        copy=f"Start your {product_name} trading journey today with expert guidance and advanced tools."
+                    )
 
                 # Generate Visual Description
                 from tools.simple_visual_description_generator import generate_visual_description
@@ -801,7 +854,7 @@ class VisualAdGenerationService:
 
                 # Generate Image
                 from tools.simple_image_generator import generate_simple_image
-                image_data = generate_simple_image(visual_description, "16:9")
+                image_data = await generate_simple_image(visual_description, "16:9")
                 if image_data["success"]:
                     image_url = image_data["base64"]
                 else:
@@ -856,6 +909,244 @@ class VisualAdGenerationService:
             
         except Exception as e:
             logger.error(f"Error in visual ad generation workflow: {e}")
+            raise
+
+    async def generate_enhanced_simple_rag_based_whatsap_telegram_ads(
+        self,
+        product_name: str,
+        referral_link: str,
+        brand_tone: str = "professional",
+        primary_objective: str = "drive_sales",
+        num_concepts: int = 1,
+        synthesis_approach: str = "3-layer"
+    ) -> List[WhatsAppTelegramAd]:
+        """
+        ENHANCED workflow for generating premium visual trading platform ads using:
+        - AI Campaign Description Generator (based on product docs)
+        - Big Ideas Generator (Apple/Nike caliber concepts)
+        - Advanced Headline Generator (Tree of Thoughts methodology)
+        - Platform Context Assessment (extra context retrieval)
+        - Sophisticated Copy Text Generator (using advanced psychological techniques)
+        - Visual Description Generator (using master.py Whipple methodology)
+        """
+        try:
+            logger.info(f"Starting ENHANCED ad generation with sophisticated copy for {product_name}")
+            
+            # Step 1: Retrieve product document (unchanged)
+            from tools.simple_platform_rag import get_product_document
+            product_doc = get_product_document(product_name)
+            logger.info("Step 1: Product document retrieved")
+            
+            # Step 2: AI-Generated Campaign Description
+            from tools.campaign_description_generator import campaign_description_generator_func
+            
+            campaign_result = campaign_description_generator_func(
+                product_name=product_name,
+                product_document=product_doc,
+                target_platform="WhatsApp/Telegram",
+                campaign_goal="user acquisition and engagement"
+            )
+            
+            if not campaign_result.get("success", False):
+                logger.warning("Campaign description generation failed, using fallback")
+                ai_campaign_description = f"Strategic WhatsApp/Telegram campaign for {product_name} focused on user acquisition through compelling social media engagement and platform capabilities."
+            else:
+                ai_campaign_description = campaign_result["campaign_description"]
+                
+            logger.info(f"Step 2: AI campaign description generated ({len(ai_campaign_description)} chars)")
+            
+            # Step 3: Big Ideas Generation using AI campaign description
+            from tools.big_ideas_generator import big_ideas_generator_func
+            
+            big_ideas_result = big_ideas_generator_func(
+                campaign_description=ai_campaign_description,
+                target_audience="traders and potential investors",
+                brand_tone=brand_tone,
+                primary_objective=primary_objective,
+                num_ideas=max(num_concepts, 1),
+                synthesis_approach=synthesis_approach
+            )
+            
+            if not big_ideas_result.get("success", False):
+                raise ValueError(f"Big ideas generation failed: {big_ideas_result.get('error', 'Unknown error')}")
+                
+            big_ideas = big_ideas_result["big_ideas"]
+            concept_card = big_ideas_result["metadata"]["concept_card"]
+            logger.info(f"Step 3: Generated {len(big_ideas)} big ideas from AI campaign description")
+            
+            # Step 4: Platform Context Assessment (RESTORED)
+            # Create AdCampaign from big idea for platform context compatibility
+            selected_big_idea = big_ideas[0]  # Use the first/best big idea
+            
+            enhanced_campaign = AdCampaign(
+                campaign_brief=f"{selected_big_idea['concept']}: {selected_big_idea['message']}",
+                primary_objective=primary_objective,
+                brand_tone=brand_tone,
+                target_audience="traders and potential investors"
+            )
+            
+            from tools.simple_platform_rag import assess_and_retrieve_platform_context
+            assessment, platform_summaries = assess_and_retrieve_platform_context(enhanced_campaign)
+            logger.info(f"Step 4: Platform context assessed and retrieved ({len(platform_summaries)} platforms)")
+            
+            # Convert platform summaries for copy generator
+            platform_context_for_copy = []
+            if platform_summaries:
+                for summary in platform_summaries:
+                    platform_context_for_copy.append({
+                        "platform_name": summary.platform_name,
+                        "relevant_content": summary.relevant_content,
+                        "key_features": summary.key_features
+                    })
+            
+            whatsapp_telegram_ads = []
+            
+            # Step 5: Generate premium ads for each big idea
+            for i, big_idea in enumerate(big_ideas):
+                logger.info(f"Processing big idea {i+1}: {big_idea['concept']}")
+                
+                # Step 5a: Generate AI-powered product-aware headlines
+                from tools.product_aware_headline_generator import product_aware_headline_generator_impl
+                
+                # Construct enhanced campaign description for headline generation
+                headline_campaign_description = f"""
+                Big Idea Concept: {big_idea['concept']}
+                Core Message: {big_idea['message']}
+                Emotional Impact: {big_idea['emotional_impact']}
+                Psychological Trigger: {big_idea['psychological_trigger']}
+                Stylistic Voice: {big_idea['stylistic_voice']}
+                Primary Objective: {primary_objective}
+                Brand Tone: {brand_tone}
+                """
+                
+                try:
+                    # Use the improved AI-powered product-aware headline generator
+                    headlines_result = product_aware_headline_generator_impl(
+                        product_name=product_name,
+                        campaign_description=headline_campaign_description,
+                        primary_objective=primary_objective,
+                        brand_tone=brand_tone,
+                        use_tree_of_thoughts=True
+                    )
+                    
+                    if headlines_result.get("success", False):
+                        headlines = headlines_result.get("headlines", [])[:3]  # Use top 6 headlines
+                        logger.info(f"Generated {len(headlines)} AI-powered product-aware headlines for idea {i+1}")
+                    else:
+                        raise ValueError(f"Product-aware headline generation failed: {headlines_result.get('error', 'Unknown error')}")
+                        
+                except Exception as e:
+                    logger.warning(f"AI-powered headline generation failed for idea {i+1}: {e}, using fallback")
+                    # Fallback to simple product-focused headline
+                    fallback_headline = f"{product_name}: {big_idea['concept']}"
+                    headlines = [{
+                        "text": fallback_headline,
+                        "char_count": len(fallback_headline),
+                        "compliance": "fallback_generated"
+                    }]
+                
+                # Step 5b: Generate sophisticated copy for each headline (ENHANCED)
+                for j, headline_data in enumerate(headlines):
+                    headline_text = headline_data["text"] if isinstance(headline_data, dict) else str(headline_data)
+                    
+                    # Generate sophisticated copy using new tool
+                    from tools.copy_text_generator import copy_text_generator_func
+                    
+                    copy_result = copy_text_generator_func(
+                        headline=headline_text,
+                        campaign_description=ai_campaign_description,
+                        platform_context=platform_context_for_copy,
+                        psychological_trigger=big_idea['psychological_trigger'],
+                        brand_tone=brand_tone,
+                        primary_objective=primary_objective
+                    )
+                    
+                    if not copy_result.get("success", False):
+                        logger.warning(f"Copy generation failed for headline {j+1}, using fallback")
+                        sub_headline = f"Experience {big_idea['concept']} today"
+                        copy_text = f"🌟 {big_idea['message']} Join thousands who've discovered the difference. Ready to start your journey?"
+                    else:
+                        sub_headline = copy_result["sub_headline"]
+                        copy_text = copy_result["copy_body"]
+                        logger.info(f"Generated copy using {copy_result.get('psychological_elements_used', 'unknown')} approach")
+                    
+                    # Create SimpleCopy object for compatibility
+                    enhanced_copy = SimpleCopy(
+                        headline=headline_text,
+                        subHeadline=sub_headline,
+                        copy=copy_text
+                    )
+                    
+                    # Step 5c: Generate visual description using Whipple methodology
+                    from tools.visual_description_generator import visual_description_generator_func
+                    
+                    visual_result = visual_description_generator_func(
+                        concept=big_idea['concept'],
+                        headline=headline_text,
+                        concept_message=big_idea['message'],
+                        emotional_impact=big_idea['emotional_impact']
+                    )
+                    
+                    if not visual_result.get("success", False):
+                        logger.warning(f"Visual description generation failed, using fallback")
+                        visual_description = big_idea.get('visual_concept', f'Professional scene depicting {big_idea["concept"]} with modern aesthetic and coral-red accent.')
+                    else:
+                        visual_description = visual_result["visual_description"]
+                    
+                    logger.info(f"Generated visual using method: {visual_result.get('method', 'Fallback')}")
+                    
+                    # Step 5d: Generate image (same as original)
+                    from tools.simple_image_generator import generate_simple_image
+                    image_data = await generate_simple_image(visual_description, "16:9")
+                    if image_data["success"]:
+                        image_url = image_data["base64"]
+                    else:
+                        image_path = "images/premium_photo-1688821126516-aad66aa5510d.jpeg"
+                        with open(image_path, "rb") as image_file:
+                            encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+                            image_url = f"data:image/jpeg;base64,{encoded_string}"
+                    
+                    # Step 5e: Add referral link to copy
+                    final_copy = copy_text
+                    if referral_link:
+                        if not final_copy.endswith('.') and not final_copy.endswith('!') and not final_copy.endswith('?'):
+                            final_copy += "."
+                        final_copy += f"\n\n👉 Get started: {referral_link}"
+                    
+                    # Step 5f: Create branded ad with overlay (same as original)
+                    try:
+                        from tools.overlay_text_on_image import create_branded_ad
+                        deriv_badge_path = "images/powered_by_deriv_watermark.webp"
+                        faded_background_path = "images/white-top.png"
+                        disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
+                        
+                        final_ad_image_base64 = create_branded_ad(
+                            image_url, deriv_badge_path, faded_background_path, 
+                            enhanced_copy.headline, enhanced_copy.subHeadline, disclaimer
+                        )
+                        final_image_url = f"data:image/png;base64,{final_ad_image_base64}"
+                        
+                    except Exception as overlay_error:
+                        logger.error(f"Failed to create branded ad with overlays: {overlay_error}")
+                        final_image_url = image_url
+                    
+                    # Create premium WhatsApp/Telegram ad
+                    ad = WhatsAppTelegramAd(
+                        headline=enhanced_copy.headline,
+                        subHeadline=enhanced_copy.subHeadline,
+                        copy=final_copy,
+                        image_url=final_image_url,
+                        visual_description=visual_description
+                    )
+                    whatsapp_telegram_ads.append(ad)
+                    
+                    logger.info(f"Generated ENHANCED premium ad {len(whatsapp_telegram_ads)}: {enhanced_copy.headline}")
+            
+            logger.info(f"ENHANCED ad generation completed: {len(whatsapp_telegram_ads)} premium ads with sophisticated copy generated")
+            return whatsapp_telegram_ads
+            
+        except Exception as e:
+            logger.error(f"Error in ENHANCED visual ad generation workflow: {e}")
             raise
 
 # Create singleton instance
