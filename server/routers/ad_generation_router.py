@@ -271,6 +271,18 @@ async def upload_document(file: UploadFile = File(...)):
         if not file.filename.lower().endswith(('.pdf', '.txt')):
             raise HTTPException(status_code=400, detail="Only PDF and TXT files are supported")
         
+        # Add file size validation
+        MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+        if hasattr(file, 'size') and file.size > MAX_FILE_SIZE:
+            raise HTTPException(status_code=413, detail="File too large")
+            
+        # Read file in chunks to prevent memory exhaustion
+        content = b''
+        while chunk := await file.read(8192):  # Read in 8KB chunks
+            if len(content) + len(chunk) > MAX_FILE_SIZE:
+                raise HTTPException(status_code=413, detail="File too large")
+            content += chunk
+        
         # Create temporary file
         # Sanitize filename - extract only the extension
         safe_extension = Path(file.filename).suffix if file.filename else '.tmp'
@@ -278,7 +290,6 @@ async def upload_document(file: UploadFile = File(...)):
             safe_extension = '.tmp'
         
         with tempfile.NamedTemporaryFile(delete=False, suffix=safe_extension) as temp_file:
-            content = await file.read()
             temp_file.write(content)
             temp_file_path = temp_file.name
         
