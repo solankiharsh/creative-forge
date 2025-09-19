@@ -659,6 +659,78 @@ async def generate_ads_agentic_rag_endpoint(request: Whatsapp_Telegram_AdsReques
         logger.error(f"Error in generate_ads_agentic_rag_endpoint: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate WhatsApp/Telegram ads: {str(e)}")
 
+@router.post("/generate-ads-enhanced", response_model=List[WhatsAppTelegramAdResponse])
+async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
+    """
+    Enhanced premium ad generation using Big Ideas Generator and Advanced Headline Generator.
+    
+    Workflow:
+    1. Retrieve product document
+    2. **BIG IDEAS GENERATION**: Generate Apple/Nike caliber concepts with psychological triggers
+    3. **ADVANCED HEADLINES**: Use Tree of Thoughts methodology for sophisticated headlines  
+    4. **COORDINATED STRATEGY**: Align all elements with big idea's psychological triggers and voices
+    5. **PREMIUM VISUALS**: Generate images aligned with big idea visual concepts
+    6. **REFINED COPY**: Create compelling copy that maintains big idea emotional impact
+    """
+    
+    try:
+        from services.visual_ad_generation_service import visual_ad_generation_service
+        
+        # Extract parameters with defaults
+        product_name = request.get("product_name")
+        referral_link = request.get("referral_url", "")
+        brand_tone = request.get("brand_tone", "professional")
+        primary_objective = request.get("primary_objective", "drive_sales")
+        num_concepts = request.get("num_concepts", 3)
+        synthesis_approach = request.get("synthesis_approach", "3-layer")
+        
+        if not product_name:
+            raise HTTPException(status_code=400, detail="product_name is required")
+        
+        # Validate parameters
+        valid_brand_tones = ["professional", "casual_friendly", "urgent_action", "expert_authoritative"]
+        valid_objectives = ["brand_awareness", "lead_generation", "drive_sales", "engagement"]
+        valid_synthesis = ["2-layer", "3-layer"]
+        
+        if brand_tone not in valid_brand_tones:
+            raise HTTPException(status_code=400, detail=f"Invalid brand_tone. Must be one of: {valid_brand_tones}")
+            
+        if primary_objective not in valid_objectives:
+            raise HTTPException(status_code=400, detail=f"Invalid primary_objective. Must be one of: {valid_objectives}")
+            
+        if synthesis_approach not in valid_synthesis:
+            raise HTTPException(status_code=400, detail=f"Invalid synthesis_approach. Must be one of: {valid_synthesis}")
+        
+        # Generate enhanced premium ads
+        whatsapp_telegram_ads = await visual_ad_generation_service.generate_enhanced_simple_rag_based_whatsap_telegram_ads(
+            product_name=product_name,
+            referral_link=referral_link,
+            brand_tone=brand_tone,
+            primary_objective=primary_objective,
+            num_concepts=max(1, min(num_concepts, 3)),  # Limit to 1-3 concepts
+            synthesis_approach=synthesis_approach
+        )
+
+        # Convert dataclass objects to Pydantic response models
+        response_ads = []
+        for ad in whatsapp_telegram_ads:
+            response_ads.append(WhatsAppTelegramAdResponse(
+                headline=ad.headline,
+                subHeadline=ad.subHeadline,
+                copy=ad.copy,
+                image_url=ad.image_url,
+                visual_description=ad.visual_description
+            ))
+
+        return response_ads
+        
+    except ValueError as ve:
+        logger.error(f"Validation error in enhanced ad generation: {ve}")
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        logger.error(f"Error in generate_ads_enhanced_endpoint: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate enhanced WhatsApp/Telegram ads: {str(e)}")
+
 @router.post("/regenerate-ad-variations")
 async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
     """Generate variations of an existing ad using sophisticated methodology"""

@@ -171,7 +171,7 @@ def extract_concept_card(campaign_description: str) -> Dict[str, Any]:
             raise ValueError("OpenAI API key is not configured")
             
         llm = ChatOpenAI(
-            model="gpt-4o",
+            model="gpt-4.1",
             api_key=SecretStr(api_key),
             temperature=0.1,  # Low temp for factual extraction
             base_url=openai_config.get('url'),
@@ -360,7 +360,7 @@ def generate_enhanced_big_ideas(
             raise ValueError("OpenAI API key is not configured")
             
         llm = ChatOpenAI(
-            model="gpt-4o",
+            model="gpt-4.1",
             api_key=SecretStr(api_key),
             temperature=tone.get('temperature', 0.8),  # Use tone-specific temperature
             base_url=openai_config.get('url'),
