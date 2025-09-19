@@ -2,7 +2,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 from langchain_core.tools import tool, InjectedToolCallId  # type: ignore
 from langchain_core.runnables import RunnableConfig
-from services.jaaz_service import CreativeForgeService
+from services.creative_forge_service import CreativeForgeService
 from tools.video_generation.video_canvas_utils import (
     send_video_start_notification,
     process_video_result,
@@ -72,8 +72,8 @@ async def generate_video_by_veo3_fast_jaaz(
         )
 
         # Create Creative Forge service and generate video
-        jaaz_service = CreativeForgeService()
-        result = await jaaz_service.generate_video(
+        creative_forge_service = CreativeForgeService()
+        result = await creative_forge_service.generate_video(
             prompt=prompt,
             model="veo3-fast",
         )
