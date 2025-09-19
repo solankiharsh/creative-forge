@@ -304,7 +304,8 @@ async def upload_document(file: UploadFile = File(...)):
                 "success": True,
                 "filename": file.filename,
                 "analysis": result["analysis"],
-                "extracted_text": result["extracted_text"][:1000] + "..." if len(result["extracted_text"]) > 1000 else result["extracted_text"]
+                "content_length": len(result["extracted_text"]),
+                "content_preview": result["extracted_text"][:100] + "..." if len(result["extracted_text"]) > 100 else result["extracted_text"]
             }
             
         finally:
