@@ -849,6 +849,7 @@ class VisualAdGenerationService:
                     visual_description=visual_description
                 )
                 whatsapp_telegram_ads.append(ad)
+
             
             
             return whatsapp_telegram_ads
