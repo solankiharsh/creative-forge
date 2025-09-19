@@ -139,7 +139,7 @@ async def process_input_image(input_image: str | None) -> str | None:
     Process input image and convert to base64 format
 
     Args:
-        input_image: Image file path
+        input_image: Image file path or ID (with or without extension)
 
     Returns:
         Base64 encoded image with data URL, or None if no image
@@ -148,7 +148,21 @@ async def process_input_image(input_image: str | None) -> str | None:
         return None
 
     try:
+        # Try the input as-is first
         full_path = os.path.join(FILES_DIR, input_image)
+        
+        # If file doesn't exist and has no extension, try adding .png
+        if not os.path.exists(full_path) and '.' not in input_image:
+            full_path = os.path.join(FILES_DIR, f"{input_image}.png")
+        
+        # If still doesn't exist, try other common extensions
+        if not os.path.exists(full_path):
+            for ext in ['.jpg', '.jpeg', '.webp']:
+                test_path = os.path.join(FILES_DIR, f"{input_image}{ext}")
+                if os.path.exists(test_path):
+                    full_path = test_path
+                    break
+        
         if not os.path.exists(full_path):
             print(f"Warning: Image file not found: {full_path}")
             return None

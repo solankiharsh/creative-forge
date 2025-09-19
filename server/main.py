@@ -10,6 +10,7 @@ from routers.websocket_router import *  # DO NOT DELETE THIS LINE, OTHERWISE, WE
 
 print('Importing routers')
 from routers import (
+    internal_tools_router,
     config_router,
     image_router,
     root_router,
@@ -21,11 +22,13 @@ from routers import (
     tool_confirmation,
     template_router,
     file_router,
+    ad_generation_router,
+    compliance_monitoring_router,
 )
 from routers.custom_gpt_router import router as custom_gpt_router
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import argparse
 from contextlib import asynccontextmanager
@@ -46,13 +49,22 @@ from services.config_service import config_service
 print('Importing tool_service')
 from services.tool_service import tool_service
 
+print('Importing ad generation services')
+from services.claude_service import claude_service
+from services.compliance_service import compliance_service
+from services.document_service import document_service
+from services.ad_generation_config import ad_generation_config
+
 
 async def initialize():
     print('Initializing config_service')
     await config_service.initialize()
     print('Initializing broadcast_init_done')
     await broadcast_init_done()
-
+    print('Initializing claude_service')
+    await claude_service.initialize()
+    print("Initializing ad_generation_config")
+    # ad_generation_config is initialized automatically when imported
 
 root_dir = os.path.dirname(__file__)
 
@@ -97,7 +109,10 @@ app.include_router(chat_router.router)
 app.include_router(tool_confirmation.router)
 app.include_router(template_router.router)
 app.include_router(file_router.router)
+app.include_router(ad_generation_router.router)
+app.include_router(compliance_monitoring_router.router)
 app.include_router(custom_gpt_router)
+app.include_router(internal_tools_router.router)
 
 
 # Add serve_file endpoint at root /api level for frontend compatibility
@@ -121,6 +136,14 @@ react_build_dir = os.environ.get(
     'UI_DIST_DIR', os.path.join(os.path.dirname(root_dir), "react", "dist")
 )
 
+# Check if React build exists
+react_build_exists = os.path.exists(react_build_dir)
+react_index_exists = os.path.exists(os.path.join(react_build_dir, "index.html"))
+
+print(f"React build directory: {react_build_dir}")
+print(f"React build exists: {react_build_exists}")
+print(f"React index.html exists: {react_index_exists}")
+
 
 # No cache static file class
 class NoCacheStaticFiles(StaticFiles):
@@ -135,18 +158,30 @@ class NoCacheStaticFiles(StaticFiles):
         return response
 
 
+# Only mount static files if they exist
 static_site = os.path.join(react_build_dir, "assets")
 if os.path.exists(static_site):
     app.mount("/assets", NoCacheStaticFiles(directory=static_site), name="assets")
+    print("Mounted React assets")
 
 
 @app.get("/")
 async def serve_react_app():
-    response = FileResponse(os.path.join(react_build_dir, "index.html"))
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    response.headers["Pragma"] = "no-cache"
-    response.headers["Expires"] = "0"
-    return response
+    """Serve React app or fallback message"""
+    if react_index_exists:
+        response = FileResponse(os.path.join(react_build_dir, "index.html"))
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
+    else:
+        return JSONResponse(
+            content={
+                "message": "Creative Forge API Server",
+                "status": "running"
+            },
+            status_code=200
+        )
 
 
 print('Creating socketio app')

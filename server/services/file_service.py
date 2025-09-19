@@ -52,14 +52,14 @@ class FileService:
 
         # Placeholder mapping for non-existing files
         self.placeholder_mapping = {
-            'draw-pose-to-video.jpg': '0QAYByiTie.png',
-            'zimomo-remix.jpg': '10w_W4Tuc4.png',
-            'draw-to-video.jpg': '1jHy8S8eUA.png',
-            'fashion-poster.jpg': '2Bracqojw-.png',
-            'moodboards.jpg': '2Mfv2d3RnH.png',
-            'rednote-poster.jpg': '2rC1iLmXfD.png',
-            'rick-morty.jpg': '2Zd-Onpjfz.png',
-            'gta-style.jpg': '36lBovaTfk.png',
+            'draw-pose-to-video.jpg': 'sample-image.png',
+            'zimomo-remix.jpg': 'mockup-1.png',
+            'draw-to-video.jpg': 'mockup-2.png',
+            'fashion-poster.jpg': 'campaign-banner.png',
+            'moodboards.jpg': 'campaign-cover.png',
+            'rednote-poster.jpg': 'design-element.png',
+            'rick-morty.jpg': 'creative-forge-logo.png',
+            'gta-style.jpg': 'mockup-thumb.png',
         }
 
         logger.info(f"FileService initialized with directory: {self.user_data_dir}")

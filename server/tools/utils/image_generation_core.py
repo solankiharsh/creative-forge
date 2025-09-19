@@ -15,6 +15,7 @@ from ..image_providers.recraft_provider import RecraftImageProvider
 from ..image_providers.replicate_provider import ReplicateImageProvider
 from ..image_providers.volces_provider import VolcesProvider
 from ..image_providers.wavespeed_provider import WavespeedProvider
+from ..image_providers.freepik_provider import FreepikImageProvider
 
 # from ..image_providers.comfyui_provider import ComfyUIProvider
 from .image_canvas_utils import (
@@ -30,6 +31,7 @@ IMAGE_PROVIDERS: dict[str, ImageProviderBase] = {
     "replicate": ReplicateImageProvider(),
     "volces": VolcesProvider(),
     "wavespeed": WavespeedProvider(),
+    "freepik": FreepikImageProvider(),
 }
 
 
