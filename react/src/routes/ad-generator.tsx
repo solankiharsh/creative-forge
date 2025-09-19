@@ -360,7 +360,7 @@ function AdGenerator() {
                   <h3 className="text-lg font-semibold text-white mb-6">
                     Generated Ads ({whatsappTelegramAds.length})
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {whatsappTelegramAds.map((ad, index) => (
                       <WhatsappTelegramAdCard
                         key={index}

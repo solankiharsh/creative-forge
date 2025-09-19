@@ -10,12 +10,12 @@ from tools.simple_campaign_strategy_generator import extract_json_from_response
 logger = logging.getLogger(__name__)
 # Platform context mappings (new for agentic RAG)
 PLATFORM_CONTEXT = {
-    "Deriv cTrader": "/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/platform_docs/Deriv cTrader_ Platform Guide.docx", 
-    "Deriv MT5": "/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/platform_docs/Deriv MT5_ Platform Guide.docx", 
-    "DerivX": "/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/platform_docs/DerivX_ Platform Guide.docx",
-    "Deriv Bot":"/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/platform_docs/Deriv Bot.docx",
-    "Deriv Go":"/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/platform_docs/Deriv Go.docx",
-    "Deriv SmartTrader":"/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/platform_docs/SmartTrader V2.docx",
+    "Deriv cTrader": "documents/platforms/Deriv cTrader_ Platform Guide.docx", 
+    "Deriv MT5": "documents/platforms/Deriv MT5_ Platform Guide.docx", 
+    "DerivX": "documents/platforms/DerivX_ Platform Guide.docx",
+    "Deriv Bot":"documents/platforms/Deriv Bot.docx",
+    "Deriv Go":"documents/platforms/Deriv Go.docx",
+    "Deriv SmartTrader":"documents/platforms/SmartTrader V2.docx",
 }
 
 
@@ -29,9 +29,9 @@ def get_platform_context(platform_name: str) -> str:
 def get_product_document(product_name: str) -> str:
     """Get product document content for a given product name"""
     PRODUCT_DOCS = {
-        "Digital Options": "/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/product_docs/Digital Options_ Trading Guide.docx",
-        "CFDs": "/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/product_docs/CFD_ Trading Guide.docx",
-        "Turbos": "/Users/hongyileong/Documents/Leong Github/ad-gen-rag-poc/product_docs/Turbos_ Trading Guide.docx"
+        "Digital Options": "documents/products/Digital Options_ Trading Guide.docx",
+        "CFDs": "documents/products/CFD_ Trading Guide.docx",
+        "Turbos": "documents/products/Turbos_ Trading Guide.docx"
     }
     if product_name not in PRODUCT_DOCS:
         raise ValueError(f"Product {product_name} not found in available products")

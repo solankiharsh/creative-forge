@@ -2,12 +2,26 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select'
 import { Loader2, MessageSquare } from 'lucide-react'
 
 interface WhatsappTelegramAdFormProps {
     onGenerate: (productName: string, referralUrl: string) => void
     isGenerating: boolean
 }
+
+// Available product options
+const PRODUCT_OPTIONS = [
+    { value: 'CFDs', label: 'CFDs' },
+    { value: 'Digital Options', label: 'Digital Options' },
+    { value: 'Turbos', label: 'Turbos' }
+]
 
 export default function WhatsappTelegramAdForm({
     onGenerate,
@@ -27,15 +41,22 @@ export default function WhatsappTelegramAdForm({
                 <Label htmlFor="product-name" className="text-white">
                     Product Name *
                 </Label>
-                <Input
-                    id="product-name"
-                    type="text"
-                    placeholder="Enter your product name..."
-                    value={productName}
-                    onChange={(e) => setProductName(e.target.value)}
-                    className="bg-slate-700 border-slate-600 text-white placeholder-slate-400 focus:border-blue-500"
-                    required
-                />
+                <Select value={productName} onValueChange={setProductName} required>
+                    <SelectTrigger className="bg-slate-700 border-slate-600 text-white focus:border-blue-500">
+                        <SelectValue placeholder="Select a product..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-700 border-slate-600">
+                        {PRODUCT_OPTIONS.map((product) => (
+                            <SelectItem
+                                key={product.value}
+                                value={product.value}
+                                className="text-white hover:bg-slate-600 focus:bg-slate-600"
+                            >
+                                {product.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
             </div>
 
             <div className="space-y-2">
@@ -57,7 +78,7 @@ export default function WhatsappTelegramAdForm({
 
             <Button
                 type="submit"
-                disabled={isGenerating || !productName.trim()}
+                disabled={isGenerating || !productName}
                 className="w-full bg-blue-600 hover:bg-blue-700 text-white"
             >
                 {isGenerating ? (
