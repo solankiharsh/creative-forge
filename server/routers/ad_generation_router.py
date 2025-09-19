@@ -10,6 +10,7 @@ from pydantic import BaseModel
 import json
 import os
 import tempfile
+from pathlib import Path
 
 from services.claude_service import claude_service
 from services.compliance_service import compliance_service
@@ -271,7 +272,12 @@ async def upload_document(file: UploadFile = File(...)):
             raise HTTPException(status_code=400, detail="Only PDF and TXT files are supported")
         
         # Create temporary file
-        with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename)[1]) as temp_file:
+        # Sanitize filename - extract only the extension
+        safe_extension = Path(file.filename).suffix if file.filename else '.tmp'
+        if safe_extension not in ['.pdf', '.txt']:
+            safe_extension = '.tmp'
+        
+        with tempfile.NamedTemporaryFile(delete=False, suffix=safe_extension) as temp_file:
             content = await file.read()
             temp_file.write(content)
             temp_file_path = temp_file.name
