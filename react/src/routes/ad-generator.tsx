@@ -170,12 +170,8 @@ function AdGenerator() {
     productName: string,
     referralUrl: string,
     options: {
-      brand_tone: string
-      primary_objective: string
-      num_concepts: number
-      num_ads_per_concept: number
+      num_ads: number
       image_aspect_ratio: string
-      synthesis_approach: string
     }
   ) => {
     if (!productName.trim()) {
@@ -193,12 +189,8 @@ function AdGenerator() {
         body: JSON.stringify({
           product_name: productName,
           referral_url: referralUrl,
-          brand_tone: options.brand_tone,
-          primary_objective: options.primary_objective,
-          num_concepts: options.num_concepts,
-          num_ads_per_concept: options.num_ads_per_concept,
-          image_aspect_ratio: options.image_aspect_ratio,
-          synthesis_approach: options.synthesis_approach
+          num_ads: options.num_ads,
+          image_aspect_ratio: options.image_aspect_ratio
         }),
       })
 

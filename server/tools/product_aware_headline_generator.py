@@ -16,16 +16,14 @@ logger = logging.getLogger(__name__)
 
 class ProductAwareHeadlineInputSchema(BaseModel):
     product_name: str = Field(description="The specific product name that MUST be mentioned in headlines")
-    campaign_description: str = Field(description="The campaign description or document content")
-    primary_objective: str = Field(description="Primary objective: brand_awareness, lead_generation, or drive_sales", default="drive_sales")
-    brand_tone: str = Field(description="Brand tone: professional, casual_friendly, or urgent_action", default="professional")
+    extracted_params: dict = Field(description="Extracted parameters from product document")
+    num_headlines: int = Field(description="Number of headlines to generate")
     use_tree_of_thoughts: bool = Field(description="Use Tree of Thoughts methodology for enhanced creativity", default=True)
 
 def product_aware_headline_generator_impl(
     product_name: str,
-    campaign_description: str,
-    primary_objective: str = "drive_sales",
-    brand_tone: str = "professional",
+    extracted_params: dict,
+    num_headlines: int,
     use_tree_of_thoughts: bool = True
 ) -> Dict[str, Any]:
     """
@@ -38,25 +36,15 @@ def product_aware_headline_generator_impl(
     try:
         logger.info(f"Starting product-aware headline generation for product: {product_name}")
         
-        # Enhance the campaign description to prominently feature the product name
-        enhanced_campaign_description = f"""
-PRODUCT: {product_name}
-
-CAMPAIGN FOCUS: This is a marketing campaign specifically for {product_name}.
-
-CORE REQUIREMENT: All headlines MUST mention "{product_name}" explicitly.
-
-CAMPAIGN DETAILS:
-{campaign_description}
-
-MANDATORY HEADLINE REQUIREMENT: Every headline generated must include the product name "{product_name}" to ensure brand recognition and product awareness. This is non-negotiable for this campaign.
-"""
+        # Enhance the extracted parameters to emphasize product name
+        enhanced_params = extracted_params.copy()
+        enhanced_params['product_name'] = product_name
+        enhanced_params['mandatory_requirement'] = f"Every headline must include '{product_name}'"
         
-        # Call the existing advanced headline generator with enhanced description
+        # Call the existing advanced headline generator with extracted parameters
         result = advanced_headline_generator_func(
-            campaign_description=enhanced_campaign_description,
-            primary_objective=primary_objective,
-            brand_tone=brand_tone,
+            extracted_params=enhanced_params,
+            num_headlines=num_headlines,
             use_tree_of_thoughts=use_tree_of_thoughts
         )
         
@@ -77,7 +65,7 @@ MANDATORY HEADLINE REQUIREMENT: Every headline generated must include the produc
                 logger.info(f"✓ Product-aware headline: {headline_text}")
             else:
                 # Try to intelligently inject the product name using AI
-                enhanced_headline = inject_product_name_with_ai(headline_text, product_name, campaign_description)
+                enhanced_headline = inject_product_name_with_ai(headline_text, product_name, extracted_params)
                 if enhanced_headline:
                     if isinstance(headline, dict):
                         enhanced_headline_obj = headline.copy()
@@ -96,20 +84,20 @@ MANDATORY HEADLINE REQUIREMENT: Every headline generated must include the produc
                     logger.warning(f"✗ Skipping headline without product mention: {headline_text}")
         
         # If we don't have enough product-aware headlines, generate more specifically
-        if len(product_aware_headlines) < 5:
+        if len(product_aware_headlines) < num_headlines:
             logger.info("Generating additional product-specific headlines...")
             additional_headlines = generate_explicit_product_headlines(
-                product_name, campaign_description, primary_objective, brand_tone
+                product_name, extracted_params
             )
             product_aware_headlines.extend(additional_headlines)
         
-        # Update the result
-        result["headlines"] = product_aware_headlines[:10]  # Keep max 10
+        # Update the result - return exactly the number requested
+        result["headlines"] = product_aware_headlines[:num_headlines]
         result["product_name"] = product_name
-        result["product_mentions"] = len(product_aware_headlines)
+        result["product_mentions"] = len(product_aware_headlines[:num_headlines])
         result["methodology"] = f"{result.get('methodology', 'unknown')}_product_aware"
         
-        logger.info(f"Generated {len(product_aware_headlines)} product-aware headlines for {product_name}")
+        logger.info(f"Generated {len(product_aware_headlines[:num_headlines])} product-aware headlines for {product_name}")
         
         return result
         
@@ -123,7 +111,7 @@ MANDATORY HEADLINE REQUIREMENT: Every headline generated must include the produc
             "methodology": "error"
         }
 
-def inject_product_name_with_ai(headline_text: str, product_name: str, campaign_context: str = "") -> str:
+def inject_product_name_with_ai(headline_text: str, product_name: str, extracted_params: dict = None) -> str:
     """
     Use AI to intelligently inject the product name into a headline while maintaining its appeal and meaning.
     Returns None if injection fails or would make headline too long.
@@ -161,7 +149,7 @@ def inject_product_name_with_ai(headline_text: str, product_name: str, campaign_
         </product>
 
         <context>
-        {campaign_context}
+        {extracted_params.get('core_concept', '') if extracted_params else ''}
         </context>
 
         <requirements>
@@ -221,9 +209,7 @@ def inject_product_name_fallback(headline_text: str, product_name: str) -> str:
 
 def generate_explicit_product_headlines(
     product_name: str, 
-    campaign_description: str, 
-    primary_objective: str, 
-    brand_tone: str
+    extracted_params: dict
 ) -> List[Dict[str, Any]]:
     """
     Use AI to generate additional headlines that explicitly mention the product name.
@@ -257,19 +243,22 @@ def generate_explicit_product_headlines(
         </product>
 
         <campaign_context>
-        {campaign_description}
+        Core Concept: {extracted_params['core_concept']}
+        Risk as Benefit: {extracted_params['risk_as_benefit']}
+        Competitive Advantages: {', '.join(extracted_params.get('competitive_advantages', []))}
+        Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
         </campaign_context>
 
         <objectives>
-        Primary Objective: {primary_objective}
-        Brand Tone: {brand_tone}
+        Primary Objective: drive_sales
+        Brand Tone: professional
         </objectives>
 
         <requirements>
         - Each headline must be 25-40 characters
         - Must prominently feature "{product_name}"
-        - Should align with {primary_objective} objective
-        - Should match {brand_tone} tone
+        - Should align with drive_sales objective
+        - Should match professional tone
         - Use varied approaches: action, benefit, question, social proof, urgency
         - Make them compelling and click-worthy
         - Ensure compliance with financial trading regulations
@@ -315,7 +304,7 @@ def generate_explicit_product_headlines(
                         "compliance": "ai_generated_explicit",
                         "hook_archetype": f"{approach.title()} Hook",
                         "approach_used": f"AI-generated {approach} approach",
-                        "voice_applied": f"{brand_tone} with product focus"
+                        "voice_applied": "professional with product focus"
                     })
             
             if len(explicit_headlines) >= 3:
@@ -362,16 +351,14 @@ def generate_fallback_headlines(product_name: str) -> List[Dict[str, Any]]:
 @tool("product_aware_headline_generator", args_schema=ProductAwareHeadlineInputSchema)
 def product_aware_headline_generator_func(
     product_name: str,
-    campaign_description: str,
-    primary_objective: str = "drive_sales",
-    brand_tone: str = "professional",
+    extracted_params: dict,
+    num_headlines: int,
     use_tree_of_thoughts: bool = True
 ) -> Dict[str, Any]:
     """Generate headlines that explicitly mention the product name using advanced Tree of Thoughts methodology"""
     return product_aware_headline_generator_impl(
         product_name=product_name,
-        campaign_description=campaign_description,
-        primary_objective=primary_objective,
-        brand_tone=brand_tone,
+        extracted_params=extracted_params,
+        num_headlines=num_headlines,
         use_tree_of_thoughts=use_tree_of_thoughts
     ) 
