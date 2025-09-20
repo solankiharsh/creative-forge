@@ -918,6 +918,8 @@ class VisualAdGenerationService:
         brand_tone: str = "professional",
         primary_objective: str = "drive_sales",
         num_concepts: int = 1,
+        num_ads_per_concept: int = 3,
+        image_aspect_ratio: str = "16:9",
         synthesis_approach: str = "3-layer"
     ) -> List[WhatsAppTelegramAd]:
         """
@@ -1030,20 +1032,24 @@ class VisualAdGenerationService:
                     )
                     
                     if headlines_result.get("success", False):
-                        headlines = headlines_result.get("headlines", [])[:3]  # Use top 6 headlines
+                        headlines = headlines_result.get("headlines", [])[:num_ads_per_concept]  # Use specified number of headlines per concept
                         logger.info(f"Generated {len(headlines)} AI-powered product-aware headlines for idea {i+1}")
                     else:
                         raise ValueError(f"Product-aware headline generation failed: {headlines_result.get('error', 'Unknown error')}")
                         
                 except Exception as e:
                     logger.warning(f"AI-powered headline generation failed for idea {i+1}: {e}, using fallback")
-                    # Fallback to simple product-focused headline
-                    fallback_headline = f"{product_name}: {big_idea['concept']}"
-                    headlines = [{
-                        "text": fallback_headline,
-                        "char_count": len(fallback_headline),
-                        "compliance": "fallback_generated"
-                    }]
+                    # Fallback to simple product-focused headlines (generate specified number)
+                    headlines = []
+                    for j in range(num_ads_per_concept):
+                        fallback_headline = f"{product_name}: {big_idea['concept']}"
+                        if j > 0:
+                            fallback_headline += f" (Version {j+1})"
+                        headlines.append({
+                            "text": fallback_headline,
+                            "char_count": len(fallback_headline),
+                            "compliance": "fallback_generated"
+                        })
                 
                 # Step 5b: Generate sophisticated copy for each headline (ENHANCED)
                 for j, headline_data in enumerate(headlines):
@@ -1095,9 +1101,9 @@ class VisualAdGenerationService:
                     
                     logger.info(f"Generated visual using method: {visual_result.get('method', 'Fallback')}")
                     
-                    # Step 5d: Generate image (same as original)
+                    # Step 5d: Generate image with specified aspect ratio
                     from tools.simple_image_generator import generate_simple_image
-                    image_data = await generate_simple_image(visual_description, "16:9")
+                    image_data = await generate_simple_image(visual_description, image_aspect_ratio)
                     if image_data["success"]:
                         image_url = image_data["base64"]
                     else:
@@ -1107,11 +1113,22 @@ class VisualAdGenerationService:
                             image_url = f"data:image/jpeg;base64,{encoded_string}"
                     
                     # Step 5e: Add referral link to copy
-                    final_copy = copy_text
-                    if referral_link:
-                        if not final_copy.endswith('.') and not final_copy.endswith('!') and not final_copy.endswith('?'):
-                            final_copy += "."
-                        final_copy += f"\n\n👉 Get started: {referral_link}"
+                    from tools.simple_copy_refiner import generate_final_copy, finalize_copy
+                    campaign = AdCampaign(
+                        campaign_brief = f"{big_idea['concept']}: {big_idea['message']}",
+                        primary_objective = primary_objective,
+                        brand_tone = brand_tone,
+                        target_audience ="traders and potential investors"
+                    )
+
+                    final_copy = generate_final_copy(big_idea['psychological_trigger'], campaign, enhanced_copy)
+                    final_copy = finalize_copy(final_copy, referral_link)
+
+                    # final_copy = copy_text
+                    # if referral_link:
+                    #     if not final_copy.endswith('.') and not final_copy.endswith('!') and not final_copy.endswith('?'):
+                    #         final_copy += "."
+                    #     final_copy += f"\n\n👉 Get started: {referral_link}"
                     
                     # Step 5f: Create branded ad with overlay (same as original)
                     try:
