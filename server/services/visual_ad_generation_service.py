@@ -1133,7 +1133,7 @@ class VisualAdGenerationService:
                     # Step 5f: Create branded ad with overlay (same as original)
                     try:
                         from tools.overlay_text_on_image import create_branded_ad
-                        deriv_badge_path = "images/powered_by_deriv_watermark.webp"
+                        deriv_badge_path = "images/deriv-wordmark horizontal-25 years-english.png"
                         faded_background_path = "images/white-top.png"
                         disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
                         
