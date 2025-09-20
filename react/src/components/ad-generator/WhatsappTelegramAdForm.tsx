@@ -25,12 +25,8 @@ interface WhatsappTelegramAdFormProps {
 }
 
 interface EnhancedOptions {
-    brand_tone: string
-    primary_objective: string
-    num_concepts: number
-    num_ads_per_concept: number
+    num_ads: number
     image_aspect_ratio: string
-    synthesis_approach: string
 }
 
 // Available product options
@@ -40,24 +36,13 @@ const PRODUCT_OPTIONS = [
     { value: 'Turbos', label: 'Turbos' }
 ]
 
-// Enhanced generation options
-const BRAND_TONES = [
-    { value: 'professional', label: 'Professional', description: 'Clean, reliable business communication' },
-    { value: 'casual_friendly', label: 'Casual & Friendly', description: 'Approachable, warm communication' },
-    { value: 'urgent_action', label: 'Urgent & Action-Oriented', description: 'Direct, compelling immediate action' },
-    { value: 'expert_authoritative', label: 'Expert & Authoritative', description: 'Data-driven expertise with sophistication' }
-]
-
-const PRIMARY_OBJECTIVES = [
-    { value: 'brand_awareness', label: 'Brand Awareness', description: 'Visibility and recognition' },
-    { value: 'lead_generation', label: 'Lead Generation', description: 'Capture potential customers' },
-    { value: 'drive_sales', label: 'Drive Sales', description: 'Convert prospects to customers' },
-    { value: 'engagement', label: 'Engagement', description: 'Build community and interactions' }
-]
-
-const SYNTHESIS_APPROACHES = [
-    { value: '2-layer', label: '2-Layer Synthesis', description: 'Psychological trigger + stylistic voice' },
-    { value: '3-layer', label: '3-Layer Synthesis', description: 'Trigger + voice + formula category' }
+// Number of ads options
+const NUM_ADS_OPTIONS = [
+    { value: 1, label: '1 Ad', description: 'Single ad generation' },
+    { value: 2, label: '2 Ads', description: 'Two different ad variations' },
+    { value: 3, label: '3 Ads', description: 'Three different ad variations' },
+    { value: 4, label: '4 Ads', description: 'Four different ad variations' },
+    { value: 5, label: '5 Ads', description: 'Five different ad variations' }
 ]
 
 // Image aspect ratio options
@@ -78,14 +63,10 @@ export default function WhatsappTelegramAdForm({
     const [referralUrl, setReferralUrl] = useState('')
     const [showAdvanced, setShowAdvanced] = useState(false)
 
-    // Enhanced options state - always use enhanced mode now
+    // Enhanced options state - simplified
     const [enhancedOptions, setEnhancedOptions] = useState<EnhancedOptions>({
-        brand_tone: 'professional',
-        primary_objective: 'drive_sales',
-        num_concepts: 1,
-        num_ads_per_concept: 3,
-        image_aspect_ratio: '16:9',
-        synthesis_approach: '3-layer'
+        num_ads: 3,
+        image_aspect_ratio: '16:9'
     })
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -114,7 +95,7 @@ export default function WhatsappTelegramAdForm({
                     <Badge variant="secondary" className="text-xs bg-gradient-to-r from-purple-600 to-blue-600 text-white">Enhanced</Badge>
                 </div>
                 <div className="text-sm text-slate-300">
-                    <span>Uses Big Ideas Generator + Advanced Headlines for caliber concepts with sophisticated copy generation</span>
+                    <span>Uses advanced AI extraction from product documents + sophisticated headline and copy generation</span>
                 </div>
             </div>
 
@@ -172,102 +153,27 @@ export default function WhatsappTelegramAdForm({
                         </CollapsibleTrigger>
 
                         <CollapsibleContent className="space-y-4 mt-4">
-                            {/* Brand Tone */}
+                            {/* Number of Ads */}
                             <div className="space-y-2">
-                                <Label className="text-white text-sm">Brand Tone</Label>
+                                <Label className="text-white text-sm">Number of Ads</Label>
                                 <Select
-                                    value={enhancedOptions.brand_tone}
-                                    onValueChange={(value) => updateEnhancedOption('brand_tone', value)}
+                                    value={enhancedOptions.num_ads.toString()}
+                                    onValueChange={(value) => updateEnhancedOption('num_ads', parseInt(value))}
                                 >
                                     <SelectTrigger className="bg-slate-700 border-slate-600 text-white focus:border-blue-500">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent className="bg-slate-700 border-slate-600">
-                                        {BRAND_TONES.map((tone) => (
+                                        {NUM_ADS_OPTIONS.map((option) => (
                                             <SelectItem
-                                                key={tone.value}
-                                                value={tone.value}
+                                                key={option.value}
+                                                value={option.value.toString()}
                                                 className="text-white hover:bg-slate-600 focus:bg-slate-600"
                                             >
                                                 <div>
-                                                    <div className="font-medium">{tone.label}</div>
-                                                    <div className="text-xs text-slate-400">{tone.description}</div>
+                                                    <div className="font-medium">{option.label}</div>
+                                                    <div className="text-xs text-slate-400">{option.description}</div>
                                                 </div>
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {/* Primary Objective */}
-                            <div className="space-y-2">
-                                <Label className="text-white text-sm">Primary Objective</Label>
-                                <Select
-                                    value={enhancedOptions.primary_objective}
-                                    onValueChange={(value) => updateEnhancedOption('primary_objective', value)}
-                                >
-                                    <SelectTrigger className="bg-slate-700 border-slate-600 text-white focus:border-blue-500">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-slate-700 border-slate-600">
-                                        {PRIMARY_OBJECTIVES.map((obj) => (
-                                            <SelectItem
-                                                key={obj.value}
-                                                value={obj.value}
-                                                className="text-white hover:bg-slate-600 focus:bg-slate-600"
-                                            >
-                                                <div>
-                                                    <div className="font-medium">{obj.label}</div>
-                                                    <div className="text-xs text-slate-400">{obj.description}</div>
-                                                </div>
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {/* Number of Concepts */}
-                            <div className="space-y-2">
-                                <Label className="text-white text-sm">Number of Concepts</Label>
-                                <Select
-                                    value={enhancedOptions.num_concepts.toString()}
-                                    onValueChange={(value) => updateEnhancedOption('num_concepts', parseInt(value))}
-                                >
-                                    <SelectTrigger className="bg-slate-700 border-slate-600 text-white focus:border-blue-500">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-slate-700 border-slate-600">
-                                        {[1, 2, 3].map((num) => (
-                                            <SelectItem
-                                                key={num}
-                                                value={num.toString()}
-                                                className="text-white hover:bg-slate-600 focus:bg-slate-600"
-                                            >
-                                                {num} concept{num > 1 ? 's' : ''}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {/* Number of Ads per Concept */}
-                            <div className="space-y-2">
-                                <Label className="text-white text-sm">Ads per Concept</Label>
-                                <Select
-                                    value={enhancedOptions.num_ads_per_concept.toString()}
-                                    onValueChange={(value) => updateEnhancedOption('num_ads_per_concept', parseInt(value))}
-                                >
-                                    <SelectTrigger className="bg-slate-700 border-slate-600 text-white focus:border-blue-500">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-slate-700 border-slate-600">
-                                        {[1, 2, 3, 4, 5].map((num) => (
-                                            <SelectItem
-                                                key={num}
-                                                value={num.toString()}
-                                                className="text-white hover:bg-slate-600 focus:bg-slate-600"
-                                            >
-                                                {num} ad{num > 1 ? 's' : ''} per concept ({enhancedOptions.num_concepts * num} total)
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -300,33 +206,6 @@ export default function WhatsappTelegramAdForm({
                                     </SelectContent>
                                 </Select>
                             </div>
-
-                            {/* Synthesis Approach */}
-                            <div className="space-y-2">
-                                <Label className="text-white text-sm">Synthesis Approach</Label>
-                                <Select
-                                    value={enhancedOptions.synthesis_approach}
-                                    onValueChange={(value) => updateEnhancedOption('synthesis_approach', value)}
-                                >
-                                    <SelectTrigger className="bg-slate-700 border-slate-600 text-white focus:border-blue-500">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-slate-700 border-slate-600">
-                                        {SYNTHESIS_APPROACHES.map((approach) => (
-                                            <SelectItem
-                                                key={approach.value}
-                                                value={approach.value}
-                                                className="text-white hover:bg-slate-600 focus:bg-slate-600"
-                                            >
-                                                <div>
-                                                    <div className="font-medium">{approach.label}</div>
-                                                    <div className="text-xs text-slate-400">{approach.description}</div>
-                                                </div>
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
                         </CollapsibleContent>
                     </Collapsible>
                 </div>
@@ -346,13 +225,13 @@ export default function WhatsappTelegramAdForm({
                 ) : (
                     <>
                         <Sparkles className="w-4 h-4 mr-2" />
-                        Generate Premium Ads ({enhancedOptions.num_concepts * enhancedOptions.num_ads_per_concept} ads)
+                        Generate Premium Ads ({enhancedOptions.num_ads} ads)
                     </>
                 )}
             </Button>
 
             <p className="text-xs text-slate-400 text-center">
-                Premium generation uses Big Ideas Generator and Advanced Headlines for Apple/Nike caliber campaigns
+                Premium generation uses AI-powered document analysis and advanced headline generation for professional WhatsApp/Telegram ads
             </p>
         </form>
     )

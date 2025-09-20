@@ -128,11 +128,9 @@ class CopyTextInputSchema(BaseModel):
 
 def copy_text_generator_impl(
     headline: str,
-    campaign_description: str,
+    extracted_params: dict,
     platform_context: List[Dict[str, Any]] = None,
-    psychological_trigger: str = "social_proof",
-    brand_tone: str = "professional",
-    primary_objective: str = "drive_sales"
+    psychological_trigger: str = "social_proof"
 ) -> Dict[str, Any]:
     """
     Generate sophisticated WhatsApp/Telegram copy using advanced prompting methodology.
@@ -171,7 +169,7 @@ def copy_text_generator_impl(
         
         # Get technique and tone configurations
         technique = PSYCHOLOGICAL_TECHNIQUES.get(psychological_trigger, PSYCHOLOGICAL_TECHNIQUES["social_proof"])
-        tone = BRAND_TONES.get(brand_tone, BRAND_TONES["professional"])
+        tone = BRAND_TONES["professional"]  # Fixed value
         
         system_prompt = f"""
         You are Bill Bernbach, the legendary advertising copywriter, enhanced with modern psychological persuasion techniques.
@@ -208,7 +206,12 @@ def copy_text_generator_impl(
         HEADLINE: "{headline}"
         
         CAMPAIGN FOUNDATION:
-        {campaign_description}
+        Core Concept: {extracted_params['core_concept']}
+        Risk as Benefit: {extracted_params['risk_as_benefit']}
+        Emotional Payoffs: {extracted_params.get('emotional_payoffs', '')}
+        Conversion Triggers: {', '.join(extracted_params.get('conversion_triggers', []))}
+        Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
+        Brand Voice: {extracted_params.get('brand_voice', 'Professional')}
         
         {platform_context_text}
         
@@ -217,7 +220,7 @@ def copy_text_generator_impl(
         Use power words: {', '.join(technique['power_words'])}
         
         OBJECTIVES:
-        Primary Goal: {primary_objective}
+        Primary Goal: drive_sales
         Platform: WhatsApp/Telegram (social messaging, informal, direct)
         Target: Traders and potential investors
         
@@ -284,8 +287,8 @@ def copy_text_generator_impl(
             "metadata": {
                 "headline": headline,
                 "psychological_trigger": psychological_trigger,
-                "brand_tone": brand_tone,
-                "primary_objective": primary_objective,
+                "brand_tone": "professional",
+                "primary_objective": "drive_sales",
                 "sub_headline_length": len(sub_headline),
                 "copy_body_length": len(copy_body),
                 "generated_at": datetime.now().isoformat()
@@ -329,20 +332,16 @@ def copy_text_generator_impl(
 )
 def copy_text_generator(
     headline: str,
-    campaign_description: str,
+    extracted_params: dict,
     platform_context: List[Dict[str, Any]] = None,
-    psychological_trigger: str = "social_proof",
-    brand_tone: str = "professional",
-    primary_objective: str = "drive_sales"
+    psychological_trigger: str = "social_proof"
 ) -> Dict[str, Any]:
     """Tool wrapper for copy text generator"""
     return copy_text_generator_impl(
         headline=headline,
-        campaign_description=campaign_description,
+        extracted_params=extracted_params,
         platform_context=platform_context or [],
-        psychological_trigger=psychological_trigger,
-        brand_tone=brand_tone,
-        primary_objective=primary_objective
+        psychological_trigger=psychological_trigger
     )
 
 # Expose implementation function for direct calling

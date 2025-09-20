@@ -180,22 +180,27 @@ def extract_concept_card(campaign_description: str) -> Dict[str, Any]:
         
         concept_card_prompt = """
         <objective>
-        Extract strategic campaign essence from the provided text into structured parameters.
-        Be factual and neutral. Do not apply creative interpretation or marketing spin.
+        Extract WhatsApp/Telegram-friendly campaign essence from the provided text into structured parameters.
+        Focus on benefits over features, simplicity over complexity, and mobile-friendly messaging.
         </objective>
 
         <instructions>
         Analyze the campaign brief and extract ALL 6 strategic parameters below.
         EVERY field is REQUIRED - do not skip any:
 
-        1. Core Idea - What's being offered/promoted (one clear line)
-        2. Insight/Spark - Why this matters now or what market gap it fills and what is the USP
-        3. Execution Hints - How it works, format, key mechanics
-        4. Audience Relevance - Who needs this AND what emotional payoff they get
-        5. Key Benefits - EXACTLY 3 concrete benefits (not marketing fluff)
-        6. Competitive Edge - What makes this different/better
+        1. Core Idea - Simple one-liner of what the product does (mobile-friendly)
+        2. Insight/Spark - Why this matters + main benefit/advantage (not technical features)
+        3. Execution Hints - How it works in simple terms (avoid technical jargon)
+        4. Audience Relevance - Who needs this + emotional payoff (confidence, control, peace of mind)
+        5. Key Benefits - EXACTLY 3 concrete benefits that work in social messaging
+        6. Competitive Edge - What makes this different/better (focus on user benefits)
 
-        Be factual and objective. Extract what IS, not what could be.
+        Focus on WHATSAPP/TELEGRAM-FRIENDLY messaging:
+        - Simple, benefit-focused language
+        - Risk as advantage (limited risk, predefined risk)
+        - Flexibility and choice emphasis
+        - Emotional payoffs over technical features
+        - Mobile-optimized phrases
         </instructions>
 
         <output_format>

@@ -173,24 +173,15 @@ BRAND_TONES = {
     }
 }
 
-class ConceptCard(BaseModel):
-    core_idea: str
-    insight: str
-    execution: str
-    relevance: str
-    key_benefits: List[str]
-    competitive_edge: str
 
 class HeadlineGeneratorInputSchema(BaseModel):
     campaign_description: str = Field(description="The campaign description or document content")
-    primary_objective: str = Field(description="Primary objective: brand_awareness, lead_generation, or drive_sales", default="drive_sales")
-    brand_tone: str = Field(description="Brand tone: professional, casual_friendly, or urgent_action", default="professional")
+    num_headlines: int = Field(description="Number of headlines to generate")
     use_tree_of_thoughts: bool = Field(description="Use Tree of Thoughts methodology for enhanced creativity", default=True)
 
 def advanced_headline_generator_impl(
-    campaign_description: str,
-    primary_objective: str = "drive_sales",
-    brand_tone: str = "professional",
+    extracted_params: dict,
+    num_headlines: int,
     use_tree_of_thoughts: bool = True
 ) -> Dict[str, Any]:
     """
@@ -204,15 +195,8 @@ def advanced_headline_generator_impl(
     try:
         logger.info(f"Starting advanced headline generation with ToT={use_tree_of_thoughts}")
 
-        # Validate inputs
-        if primary_objective not in PRIMARY_OBJECTIVES:
-            raise ValueError(f"Invalid primary_objective '{primary_objective}'. Must be one of: {list(PRIMARY_OBJECTIVES.keys())}")
-
-        if brand_tone not in BRAND_TONES:
-            raise ValueError(f"Invalid brand_tone '{brand_tone}'. Must be one of: {list(BRAND_TONES.keys())}")
-
-        # Initialize LLM with dynamic temperature using config service
-        tone_config = BRAND_TONES[brand_tone]
+        # Initialize LLM with fixed temperature for WhatsApp/Telegram ads
+        tone_config = {"temperature": 0.7}
 
         # Get OpenAI configuration from config service
         openai_config = config_service.app_config.get('openai', {})
@@ -229,27 +213,26 @@ def advanced_headline_generator_impl(
             max_tokens=openai_config.get('max_tokens', 8192)
         )
 
-        # Step 1: Extract strategic concept card
-        logger.info("Step 1: Extracting strategic concept card...")
-        concept_card = extract_concept_card(llm, campaign_description)
+        # Use extracted parameters directly (no double extraction needed)
+        logger.info("Using pre-extracted parameters from PDF...")
 
         if use_tree_of_thoughts:
             # Step 2-4: Tree of Thoughts methodology
             logger.info("Step 2-4: Using Tree of Thoughts methodology...")
             try:
                 headlines_result = generate_headlines_with_tot(
-                    llm, campaign_description, concept_card, primary_objective, brand_tone
+                    llm, extracted_params, num_headlines
                 )
             except Exception as tot_error:
                 logger.warning(f"Tree of Thoughts failed, falling back to direct generation: {tot_error}")
                 headlines_result = generate_headlines_direct(
-                    llm, campaign_description, concept_card, primary_objective, brand_tone
+                    llm, extracted_params, num_headlines
                 )
         else:
             # Direct generation method
             logger.info("Using direct generation method...")
             headlines_result = generate_headlines_direct(
-                llm, campaign_description, concept_card, primary_objective, brand_tone
+                llm, extracted_params, num_headlines
             )
 
         # Validate character counts with relaxed warnings
@@ -283,10 +266,10 @@ def advanced_headline_generator_impl(
         return {
             "success": True,
             "headlines": valid_headlines[:10],  # Ensure max 10
-            "concept_card": concept_card.model_dump() if hasattr(concept_card, 'model_dump') else concept_card,
+            "extracted_params": extracted_params,
             "methodology": "tree_of_thoughts" if use_tree_of_thoughts else "direct",
-            "objective": primary_objective,
-            "brand_tone": brand_tone,
+            "objective": "drive_sales",
+            "brand_tone": "professional",
             "temperature_used": tone_config["temperature"],
             "tot_metadata": headlines_result.get("tot_metadata", {}),
             "total_valid": len(valid_headlines),
@@ -307,84 +290,10 @@ def advanced_headline_generator_impl(
             "methodology": "error"
         }
 
-def extract_concept_card(llm: ChatOpenAI, campaign_text: str) -> ConceptCard:
-    """Extract strategic concept card from campaign description"""
-
-    concept_prompt = """
-    <objective>
-    Extract strategic campaign essence from the provided text into structured parameters.
-    Be factual and neutral. Do not apply creative interpretation or marketing spin.
-    </objective>
-
-    <instructions>
-    Analyze the campaign brief and extract ALL 6 strategic parameters below.
-    EVERY field is REQUIRED - do not skip any:
-
-    1. Core Idea - What's being offered/promoted (one clear line)
-    2. Insight/Spark - Why this matters now or what market gap it fills and what is the USP of the campaign
-    3. Execution Hints - How it works, format, key mechanics
-    4. Audience Relevance - Who needs this AND what emotional payoff they get
-    5. Key Benefits - EXACTLY 3 concrete benefits (not marketing fluff)
-    6. Competitive Edge - What makes this different/better
-
-    Be factual and objective. Extract what IS, not what could be.
-    </instructions>
-
-    <output_format>
-    Return EXACTLY this JSON structure with ALL 6 fields populated: {
-    "core_idea": "one-line campaign description",
-    "insight": "why this matters now / market gap",
-    "execution": "channels, format, mechanics",
-    "relevance": "Target: [specific audience] | Payoff: [emotional outcome]",
-    "key_benefits": [
-        "benefit 1 - specific and concrete",
-        "benefit 2 - specific and concrete",
-        "benefit 3 - specific and concrete"
-    ],
-    "competitive_edge": "unique differentiation"
-    }
-
-    CRITICAL: All 6 fields MUST be present. The key_benefits array MUST have exactly 3 items.
-    </output_format>
-    """
-
-    try:
-        response = llm.invoke([
-            {"role": "system", "content": "You are a strategic campaign analyst. Extract facts objectively. Return ONLY the required JSON."},
-            {"role": "user", "content": concept_prompt},
-            {"role": "user", "content": f"<campaign_brief>\n{campaign_text}\n</campaign_brief>"}
-        ])
-
-        logger.info(f"OpenAI response type: {type(response.content)}")
-        logger.info(f"OpenAI response length: {len(response.content) if response.content else 0}")
-        logger.info(f"OpenAI response content preview: {response.content[:200] if response.content else 'EMPTY'}")
-
-        concept_data = extract_json_from_response(response.content)
-
-        # Validate required fields
-        required_fields = ["core_idea", "insight", "execution", "relevance", "key_benefits", "competitive_edge"]
-        for field in required_fields:
-            if field not in concept_data:
-                raise ValueError(f"Missing required field: {field}")
-
-        if not isinstance(concept_data.get("key_benefits"), list) or len(concept_data["key_benefits"]) != 3:
-            raise ValueError("key_benefits must be a list with exactly 3 items")
-
-        return ConceptCard(**concept_data)
-
-    except json.JSONDecodeError as e:
-        logger.error(f"Failed to parse concept card JSON: {e}")
-        raise ValueError(f"Concept card extraction failed: Invalid JSON response - {str(e)}")
-    except Exception as e:
-        logger.error(f"Error extracting concept card: {e}")
-        raise RuntimeError(f"Concept card extraction failed: {str(e)}")
-
 def generate_headlines_with_tot(
     llm: ChatOpenAI,
-    campaign_text: str,
-    concept_card: ConceptCard,
-    primary_objective: str,
-    brand_tone: str
+    extracted_params: dict,
+    num_headlines: int
 ) -> Dict[str, Any]:
     """Generate headlines using Tree of Thoughts methodology"""
 
@@ -392,21 +301,22 @@ def generate_headlines_with_tot(
 
     try:
         # Step 1: Propose branches
-        branches = propose_creative_branches(llm, concept_card, primary_objective, brand_tone)
+        branches = propose_creative_branches(llm, extracted_params)
 
         # Step 2: Evaluate branches
-        evaluation = evaluate_branches(llm, branches, primary_objective, brand_tone)
+        evaluation = evaluate_branches(llm, branches)
 
         # Step 3: Expand top branches
         top_branches = evaluation.get("recommended_branches", branches[:3])
-        all_headlines = expand_branches(llm, branches, top_branches, concept_card, primary_objective, brand_tone)
+        all_headlines = expand_branches(llm, branches, top_branches, extracted_params, num_headlines)
 
         return {
-            "headlines": all_headlines[:10],  # Ensure max 10
+            "headlines": all_headlines[:num_headlines],  # Use requested number
             "tot_metadata": {
                 "branches_proposed": len(branches),
                 "branches_expanded": len(top_branches),
-                "total_headlines_generated": len(all_headlines)
+                "total_headlines_generated": len(all_headlines),
+                "requested_headlines": num_headlines
             },
             "branches_explored": branches,
             "branch_evaluations": evaluation
@@ -418,27 +328,20 @@ def generate_headlines_with_tot(
 
 def propose_creative_branches(
     llm: ChatOpenAI,
-    concept_card: ConceptCard,
-    primary_objective: str,
-    brand_tone: str
+    extracted_params: dict
 ) -> List[Dict[str, Any]]:
     """Propose 5 different hook archetype branches"""
 
-    objective = PRIMARY_OBJECTIVES[primary_objective]
-    tone = BRAND_TONES[brand_tone]
-    voices = list(tone["voice_distribution"].keys())
-
     prompt = f"""
     <objective>
-    Generate 5 distinct hook archetype approaches for headlines about: {concept_card.core_idea}
+    Generate 5 distinct hook archetype approaches for headlines about: {extracted_params['core_concept']}
     </objective>
 
     <context>
-    Campaign: {concept_card.core_idea}
-    Primary Objective: {objective["name"]} - {objective["focus"]}
-    Brand Tone: {tone["name"]} - {tone["description"]}
-    Key Benefits: {', '.join(concept_card.key_benefits)}
-    Competitive Edge: {concept_card.competitive_edge}
+    Campaign: {extracted_params['core_concept']}
+    Key Benefits: {', '.join(extracted_params.get('competitive_advantages', []))}
+    Risk as Benefit: {extracted_params.get('risk_as_benefit', '')}
+    Target: WhatsApp/Telegram ads for trading products
     </context>
 
     <task>
@@ -458,7 +361,7 @@ def propose_creative_branches(
                 "approach": "Question Hook",
                 "hook_pattern": "Questions (4 distinct types required)",
                 "psychological_trigger": "curiosity",
-                "voice": "{voices[0] if voices else 'Ogilvy'}",
+                "voice": "professional",
                 "direction": "Build intrigue through strategic questions",
                 "sample_headline": "Want bigger rewards?"
             }},
@@ -467,7 +370,7 @@ def propose_creative_branches(
                 "approach": "Negative Hook",
                 "hook_pattern": "Never/Stop/No more...",
                 "psychological_trigger": "loss_aversion",
-                "voice": "{voices[1] if len(voices) > 1 else 'Bernbach'}",
+                "voice": "direct",
                 "direction": "Address fears and pain points directly",
                 "sample_headline": "Never lose again"
             }},
@@ -476,7 +379,7 @@ def propose_creative_branches(
                 "approach": "Hype/Trend Hook",
                 "hook_pattern": "Market's/Everyone's/Now...",
                 "psychological_trigger": "FOMO",
-                "voice": "{voices[0] if voices else 'Reeves'}",
+                "voice": "engaging",
                 "direction": "Leverage social proof and trending momentum",
                 "sample_headline": "Market's heating up"
             }},
@@ -521,14 +424,9 @@ def propose_creative_branches(
 
 def evaluate_branches(
     llm: ChatOpenAI,
-    branches: List[Dict[str, Any]],
-    primary_objective: str,
-    brand_tone: str
+    branches: List[Dict[str, Any]]
 ) -> Dict[str, Any]:
     """Evaluate branches for headline generation potential"""
-
-    objective = PRIMARY_OBJECTIVES[primary_objective]
-    tone = BRAND_TONES[brand_tone]
 
     prompt = f"""
     <objective>
@@ -537,8 +435,8 @@ def evaluate_branches(
 
     <scoring_criteria>
     - Originality (1-10): How fresh/unexpected is this approach?
-    - Brand Fit (1-10): How well does it match {tone["name"]}?
-    - Objective Alignment (1-10): How well does it serve {objective["name"]}?
+    - Brand Fit (1-10): How well does it match professional WhatsApp/Telegram style?
+    - Sales Alignment (1-10): How well does it drive sales for trading products?
     - Diversity Potential (1-10): How many unique headlines could this generate?
     </scoring_criteria>
 
@@ -593,12 +491,11 @@ def expand_branches(
     llm: ChatOpenAI,
     branches: List[Dict[str, Any]],
     top_branch_ids: List[str],
-    concept_card: ConceptCard,
-    primary_objective: str,
-    brand_tone: str
+    extracted_params: dict,
+    num_headlines: int
 ) -> List[Dict[str, Any]]:
     """Expand top branches into actual headlines"""
-
+    
     all_headlines = []
 
     for branch_id in top_branch_ids:
@@ -607,7 +504,7 @@ def expand_branches(
             continue
 
         try:
-            branch_headlines = expand_single_branch(llm, branch, concept_card, primary_objective, brand_tone)
+            branch_headlines = expand_single_branch(llm, branch, extracted_params)
             all_headlines.extend(branch_headlines)
         except Exception as e:
             logger.error(f"Error expanding branch {branch_id}: {e}")
@@ -618,14 +515,9 @@ def expand_branches(
 def expand_single_branch(
     llm: ChatOpenAI,
     branch: Dict[str, Any],
-    concept_card: ConceptCard,
-    primary_objective: str,
-    brand_tone: str
+    extracted_params: dict
 ) -> List[Dict[str, Any]]:
     """Expand a single branch into 4 headlines"""
-
-    objective = PRIMARY_OBJECTIVES[primary_objective]
-    tone = BRAND_TONES[brand_tone]
 
     prompt = f"""
     <objective>
@@ -656,11 +548,11 @@ def expand_single_branch(
     </requirements>
 
     <generation_context>
-    Core Idea: {concept_card.core_idea}
-    Key Benefits: {', '.join(concept_card.key_benefits)}
-    Competitive Edge: {concept_card.competitive_edge}
-    Objective: {objective["name"]} - {objective["focus"]}
-    Brand Tone: {tone["name"]}
+    Core Idea: {extracted_params['core_concept']}
+    Key Benefits: {', '.join(extracted_params.get('competitive_advantages', []))}
+    Risk as Benefit: {extracted_params.get('risk_as_benefit', '')}
+    Target: WhatsApp/Telegram ads for trading products
+    Style: Professional, direct, sales-focused
     </generation_context>
 
     <task>
@@ -701,31 +593,27 @@ def expand_single_branch(
 
 def generate_headlines_direct(
     llm: ChatOpenAI,
-    campaign_text: str,
-    concept_card: ConceptCard,
-    primary_objective: str,
-    brand_tone: str
+    extracted_params: dict,
+    num_headlines: int
 ) -> Dict[str, Any]:
     """Generate headlines using direct approach (fallback)"""
 
-    objective = PRIMARY_OBJECTIVES[primary_objective]
-    tone = BRAND_TONES[brand_tone]
-
     prompt = f"""
-    Generate 10 compelling headlines for this trading platform campaign:
+    Generate {num_headlines} compelling headlines for this trading platform campaign:
 
-    Core Idea: {concept_card.core_idea}
-    Key Benefits: {', '.join(concept_card.key_benefits)}
-    Objective: {objective["name"]} - {objective["focus"]}
-    Brand Tone: {tone["name"]} - {tone["description"]}
+    Core Idea: {extracted_params['core_concept']}
+    Key Benefits: {', '.join(extracted_params.get('competitive_advantages', []))}
+    Risk as Benefit: {extracted_params.get('risk_as_benefit', '')}
+    Target: WhatsApp/Telegram ads for trading products
+    Style: Professional, direct, sales-focused
 
     Requirements:
     - Target 25-35 characters each (up to 40 acceptable)
     - British spelling, sentence case
-    - Use power words: {', '.join(objective["power_words"])}
-    - Apply psychological triggers: {', '.join(objective["triggers"])}
+    - Use power words: profit, win, trade, earn, start, join
+    - Apply psychological triggers: FOMO, scarcity, social proof
 
-    Return exactly 10 headlines as JSON:
+    Return exactly {num_headlines} headlines as JSON:
     {{
         "headlines": [
             {{"text": "Headline here", "char_count": 20}}
@@ -759,15 +647,13 @@ def generate_headlines_direct(
 )
 def advanced_headline_generator(
     campaign_description: str,
-    primary_objective: str = "drive_sales",
-    brand_tone: str = "professional",
+    num_headlines: int,
     use_tree_of_thoughts: bool = True
 ) -> Dict[str, Any]:
     """Tool wrapper for advanced headline generator"""
     return advanced_headline_generator_impl(
         campaign_description=campaign_description,
-        primary_objective=primary_objective,
-        brand_tone=brand_tone,
+        num_headlines=num_headlines,
         use_tree_of_thoughts=use_tree_of_thoughts
     )
 

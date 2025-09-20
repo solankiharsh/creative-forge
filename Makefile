@@ -3,7 +3,7 @@
 BACKEND_PORT ?= 57988
 FRONTEND_PORT ?= 5174
 
-.PHONY: help install install-dev setup setup-dev lint format test run run-dev frontend-dev dev build docker-build clean stop kill-ports poetry-install poetry-add quickstart
+.PHONY: help install install-dev setup setup-dev lint format test run run-dev frontend-dev dev dev-file build docker-build clean stop kill-ports poetry-install poetry-add quickstart
 
 help: ## Show this help message
 	@echo "Creative Forge Development Commands:"
@@ -47,8 +47,26 @@ run-dev: ## Run development server
 frontend-dev: ## Start frontend development server
 	cd react && FRONTEND_PORT=$(FRONTEND_PORT) BACKEND_PORT=$(BACKEND_PORT) npm run dev
 
-dev: ## Start both backend and frontend in development mode
+dev: ## Start both backend and frontend in development mode with logs in terminal
 	@echo "🚀 Starting Creative Forge in development mode..."
+	@echo "Backend will run on port $(BACKEND_PORT)"
+	@echo "Frontend will run on port $(FRONTEND_PORT)"
+	@echo "Press Ctrl+C to stop both servers"
+	@echo ""
+	@echo "🔪 Killing any existing processes on ports $(BACKEND_PORT) and $(FRONTEND_PORT)..."
+	@lsof -ti :$(BACKEND_PORT) | xargs kill -9 2>/dev/null || true
+	@lsof -ti :$(FRONTEND_PORT) | xargs kill -9 2>/dev/null || true
+	@echo "✅ Ports cleared! Starting fresh..."
+	@echo ""
+	@echo "🔧 Starting backend server with logs..."
+	@trap 'echo "Stopping servers..."; exit' INT; \
+	(cd server && poetry run uvicorn main:app --reload --port $(BACKEND_PORT)) & \
+	sleep 3 && \
+	echo "🎨 Starting frontend server..." && \
+	cd react && FRONTEND_PORT=$(FRONTEND_PORT) BACKEND_PORT=$(BACKEND_PORT) npm run dev
+
+dev-file: ## Start both servers with backend logs to file (cleaner terminal)
+	@echo "🚀 Starting Creative Forge with backend logs to file..."
 	@echo "Backend will run on port $(BACKEND_PORT)"
 	@echo "Frontend will run on port $(FRONTEND_PORT)"
 	@echo "Press Ctrl+C to stop both servers"

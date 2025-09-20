@@ -199,18 +199,22 @@ class VisualDescriptionInputSchema(BaseModel):
     emotional_impact: str = Field(description="Intended emotional impact", default="")
 
 def visual_description_generator_impl(
-    concept: str,
-    headline: str,
-    concept_message: str = "",
-    emotional_impact: str = ""
+    product_name: str,
+    core_concept: str,
+    risk_as_benefit: str,
+    competitive_advantages: list,
+    target_audience: list,
+    brand_voice: str,
+    headline: str = "",
+    concept_message: str = ""
 ) -> Dict[str, Any]:
     """
-    Generate sophisticated visual descriptions using Whipple methodology from master.py.
-    Takes concept and headline to create award-winning visual concepts.
+    Generate product-specific visual descriptions that clearly represent the product.
+    Uses product-specific visual metaphors to convey what the product is and how it works.
     """
     
     try:
-        logger.info(f"Generating visual description for concept: {concept}, headline: {headline}")
+        logger.info(f"Generating visual description for product: {product_name}, concept: {core_concept}")
         
         # Get OpenAI configuration
         openai_config = config_service.app_config.get('openai', {})
@@ -218,6 +222,37 @@ def visual_description_generator_impl(
         
         if not api_key:
             raise ValueError("OpenAI API key is not configured")
+        
+        # Product-specific visual metaphors
+        PRODUCT_VISUAL_METAPHORS = {
+            "CFDs": {
+                "leverage": "Small lever moving large object, see-saw balance",
+                "risk_control": "Safety net, shield, or protective barrier",
+                "flexibility": "Multiple paths, crossroads, or choice options",
+                "balance": "Scale, see-saw, or balance beam showing risk/reward",
+                "diversity": "Multiple charts, graphs, or asset representations",
+                "control": "Steering wheel, control panel, or dashboard"
+            },
+            "Digital Options": {
+                "binary_choice": "Clear up/down arrows, yes/no buttons, or binary switches",
+                "simplicity": "Simple interface, clean design, minimal elements",
+                "time_pressure": "Clock, countdown timer, or hourglass",
+                "fixed_payout": "Money bag, reward box, or guaranteed outcome",
+                "prediction": "Crystal ball, target, or prediction interface",
+                "decision": "Fork in road, choice point, or decision tree"
+            },
+            "Turbos": {
+                "acceleration": "Rocket, speed lines, or turbo symbols",
+                "barrier": "Wall, line to cross, or breakthrough point",
+                "momentum": "Moving objects, directional arrows, or flow",
+                "boost": "Lightning bolt, power surge, or energy burst",
+                "movement": "Dynamic motion, speed, or velocity",
+                "breakthrough": "Breaking through barrier, explosion, or release"
+            }
+        }
+        
+        # Get product-specific metaphors
+        product_metaphors = PRODUCT_VISUAL_METAPHORS.get(product_name, {})
             
         llm = ChatOpenAI(
             model="gpt-4.1",
@@ -228,35 +263,47 @@ def visual_description_generator_impl(
         )
         
         system_prompt = f"""
-        You are a highly imaginative creative director with a track record of award-winning social campaigns using the sophisticated Whipple methodology.
+        You are a highly imaginative creative director specializing in product-specific visual metaphors for financial trading products.
         
         {IMAGE_GENERATION_PROMPT}
         
-        Your task is to create a visual concept that will make viewers screenshot it and share it.
-        Push beyond finance clichés into unexpected human moments that surprise.
+        Your task is to create a visual concept that clearly represents the {product_name} product and makes viewers understand what it is and how it works.
+        Use product-specific visual metaphors to convey the product's unique characteristics.
         """
         
-        context_info = ""
+        # Build product-specific context
+        context_info = f"""
+        PRODUCT: {product_name}
+        CORE CONCEPT: {core_concept}
+        RISK AS BENEFIT: {risk_as_benefit}
+        COMPETITIVE ADVANTAGES: {', '.join(competitive_advantages)}
+        TARGET AUDIENCE: {', '.join(target_audience)}
+        BRAND VOICE: {brand_voice}
+        """
+        
+        if headline:
+            context_info += f"\nHEADLINE: {headline}"
         if concept_message:
-            context_info += f"\nConcept Message: {concept_message}"
-        if emotional_impact:
-            context_info += f"\nEmotional Impact: {emotional_impact}"
+            context_info += f"\nCONCEPT MESSAGE: {concept_message}"
         
         user_prompt = f"""
-        Create a sophisticated visual description for this headline using the Whipple methodology:
+        Create a product-specific visual description for {product_name} that clearly represents what the product is and how it works:
         
-        HEADLINE: "{headline}"
-        BIG IDEA CONCEPT: "{concept}"{context_info}
+        {context_info}
+        
+        PRODUCT-SPECIFIC VISUAL METAPHORS TO USE:
+        {product_metaphors}
         
         REQUIREMENTS:
-        1. Follow the analysis steps to select the right method (Metaphorical/Manipulation/Opposite/Absolute/Absurdist)
+        1. Use product-specific visual metaphors that immediately convey what {product_name} is
         2. Create a 100-150 word photorealistic description
         3. Include coral-red (#FF444F) accent naturally
         4. Ensure 0.8-second thumb-stop appeal
         5. Make it screenshot-worthy and shareable
-        6. NO trading screens, charts, or finance clichés
+        6. Focus on product visualization, not generic trading concepts
+        7. The image should explain the product visually
         
-        REMEMBER:
+        VISUAL APPROACH:
         - Push beyond obvious finance imagery
         - Create unexpected human moments
         - Object must BE the benefit, not symbolize it
@@ -304,7 +351,7 @@ def visual_description_generator_impl(
             "instant_understanding": instant_understanding,
             "full_concept": result.get("concept", {}),
             "metadata": {
-                "concept": concept,
+                "concept": core_concept,
                 "headline": headline,
                 "description_length": len(visual_description),
                 "generated_at": datetime.now().isoformat()
@@ -314,7 +361,7 @@ def visual_description_generator_impl(
     except json.JSONDecodeError as e:
         logger.error(f"Failed to parse visual description JSON: {e}")
         # Fallback to basic visual description
-        fallback_description = f"Professional scene showing {concept} in action. {headline} comes to life through compelling visual metaphor. Modern, aspirational setting with coral-red accent item. Natural lighting emphasizes the emotional impact of {emotional_impact or 'confidence and success'}."
+        fallback_description = f"Professional scene showing {core_concept} in action. {headline} comes to life through compelling visual metaphor. Modern, aspirational setting with coral-red accent item. Natural lighting emphasizes the emotional impact of {emotional_impact or 'confidence and success'}."
         
         return {
             "success": False,
@@ -329,7 +376,7 @@ def visual_description_generator_impl(
     except Exception as e:
         logger.error(f"Error generating visual description: {str(e)}")
         # Fallback to basic visual description
-        fallback_description = f"Professional scene depicting {concept}. Visual representation of {headline} with clean, modern aesthetic. Photorealistic composition with coral-red accent element. Designed for immediate understanding and social media sharing."
+        fallback_description = f"Professional scene depicting {core_concept}. Visual representation of {headline} with clean, modern aesthetic. Photorealistic composition with coral-red accent element. Designed for immediate understanding and social media sharing."
         
         return {
             "success": False,
