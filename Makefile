@@ -3,7 +3,7 @@
 BACKEND_PORT ?= 57988
 FRONTEND_PORT ?= 5174
 
-.PHONY: help install install-dev setup setup-dev lint format test run run-dev frontend-dev dev build docker-build clean poetry-install poetry-add quickstart
+.PHONY: help install install-dev setup setup-dev lint format test run run-dev frontend-dev dev build docker-build clean stop kill-ports poetry-install poetry-add quickstart
 
 help: ## Show this help message
 	@echo "Creative Forge Development Commands:"
@@ -48,12 +48,24 @@ frontend-dev: ## Start frontend development server
 	cd react && FRONTEND_PORT=$(FRONTEND_PORT) BACKEND_PORT=$(BACKEND_PORT) npm run dev
 
 dev: ## Start both backend and frontend in development mode
-	@echo "Starting Creative Forge in development mode..."
+	@echo "🚀 Starting Creative Forge in development mode..."
 	@echo "Backend will run on port $(BACKEND_PORT)"
 	@echo "Frontend will run on port $(FRONTEND_PORT)"
-	@echo "Use 'make run-dev' in another terminal for backend"
-	@echo "Frontend will automatically proxy API calls to backend"
-	@echo "Or use 'make quickstart' to start both automatically"
+	@echo "Press Ctrl+C to stop both servers"
+	@echo ""
+	@echo "🔪 Killing any existing processes on ports $(BACKEND_PORT) and $(FRONTEND_PORT)..."
+	@lsof -ti :$(BACKEND_PORT) | xargs kill -9 2>/dev/null || true
+	@lsof -ti :$(FRONTEND_PORT) | xargs kill -9 2>/dev/null || true
+	@rm -f /tmp/creative-forge-backend.pid /tmp/creative-forge-backend.log
+	@echo "✅ Ports cleared! Starting fresh..."
+	@echo ""
+	@echo "Starting backend server in background..."
+	@cd server && poetry run uvicorn main:app --reload --port $(BACKEND_PORT) > /tmp/creative-forge-backend.log 2>&1 & echo $$! > /tmp/creative-forge-backend.pid
+	@sleep 3
+	@echo "Starting frontend server..."
+	@echo "Backend logs: tail -f /tmp/creative-forge-backend.log"
+	@echo ""
+	@trap 'echo "Stopping servers..."; kill `cat /tmp/creative-forge-backend.pid 2>/dev/null` 2>/dev/null || true; rm -f /tmp/creative-forge-backend.pid; exit' INT; \
 	cd react && FRONTEND_PORT=$(FRONTEND_PORT) BACKEND_PORT=$(BACKEND_PORT) npm run dev
 
 quickstart: ## Quick start both servers (backend in background) using Poetry
@@ -78,12 +90,28 @@ docker-build: ## Build Docker image
 	docker build -t creative-forge .
 
 clean: ## Clean build artifacts and temporary files
+	@echo "Cleaning up background processes..."
+	@kill `cat /tmp/creative-forge-backend.pid 2>/dev/null` 2>/dev/null || true
+	@rm -f /tmp/creative-forge-backend.pid /tmp/creative-forge-backend.log
 	cd server && poetry env remove --all || true
 	cd react && rm -rf node_modules dist
 	rm -rf server/__pycache__ server/*.pyc
 	rm -rf server/build server/dist
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete 2>/dev/null || true
+
+stop: ## Stop background development servers
+	@echo "Stopping background servers..."
+	@kill `cat /tmp/creative-forge-backend.pid 2>/dev/null` 2>/dev/null || true
+	@rm -f /tmp/creative-forge-backend.pid /tmp/creative-forge-backend.log
+	@echo "Servers stopped"
+
+kill-ports: ## Kill all processes on backend and frontend ports (force kill)
+	@echo "🔪 Killing all processes on ports $(BACKEND_PORT) and $(FRONTEND_PORT)..."
+	@lsof -ti :$(BACKEND_PORT) | xargs kill -9 2>/dev/null || true
+	@lsof -ti :$(FRONTEND_PORT) | xargs kill -9 2>/dev/null || true
+	@rm -f /tmp/creative-forge-backend.pid /tmp/creative-forge-backend.log
+	@echo "✅ All ports cleared! Ready for 'make dev'"
 
 poetry-install: ## Install dependencies using Poetry
 	cd server && poetry install
