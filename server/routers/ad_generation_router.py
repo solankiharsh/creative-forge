@@ -620,44 +620,6 @@ async def generate_visual_ads_endpoint(request: CampaignAnalysisRequest):
         raise HTTPException(status_code=500, detail=f"Failed to generate visual ads: {str(e)}")
 
 
-@router.post("/generate-ads-agentic-rag", response_model=List[WhatsAppTelegramAdResponse])
-async def generate_ads_agentic_rag_endpoint(request: Whatsapp_Telegram_AdsRequest):
-    """
-    Enhanced agentic RAG workflow that intelligently assesses and retrieves platform context.
-    
-    Workflow:
-    1. Retrieve product document
-    2. Generate ad campaign strategy
-    3. **AI AGENT ASSESSMENT**: Analyze campaign to determine if platform context is needed
-    4. **PLATFORM RETRIEVAL**: If needed, retrieve and summarize relevant platform documents
-    5. **ENHANCED GENERATION**: Generate headlines with additional platform context
-    6. Generate visual descriptions for each pair
-    """
-    
-    try:
-        from services.visual_ad_generation_service import visual_ad_generation_service
-
-        #TODO: data Type
-        whatsapp_telegram_ads = await visual_ad_generation_service.generate_simple_rag_based_whatsap_telegram_ads(
-            product_name=request.product_name,
-            referal_link=request.referral_url,
-        )
-
-        # Convert dataclass objects to Pydantic response models
-        response_ads = []
-        for ad in whatsapp_telegram_ads:
-            response_ads.append(WhatsAppTelegramAdResponse(
-                headline=ad.headline,
-                subHeadline=ad.subHeadline,
-                copy=ad.copy,
-                image_url=ad.image_url,
-                visual_description=ad.visual_description
-            ))
-
-        return response_ads
-    except Exception as e:
-        logger.error(f"Error in generate_ads_agentic_rag_endpoint: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate WhatsApp/Telegram ads: {str(e)}")
 
 @router.post("/generate-ads-enhanced", response_model=List[WhatsAppTelegramAdResponse])
 async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
