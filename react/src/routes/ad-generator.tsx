@@ -166,40 +166,6 @@ function AdGenerator() {
     await handleGenerate(type)
   }
 
-  const handleGenerateWhatsappTelegram = async (productName: string, referralUrl: string) => {
-    if (!productName.trim()) {
-      alert('Please enter a product name')
-      return
-    }
-
-    setIsGeneratingWhatsappTelegram(true)
-    try {
-      const response = await fetch('/api/ad-generation/generate-ads-agentic-rag', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          product_name: productName,
-          referral_url: referralUrl
-        }),
-      })
-
-      const result = await response.json()
-
-      if (response.ok) {
-        setWhatsappTelegramAds(result || [])
-      } else {
-        throw new Error(result.detail || 'Failed to generate WhatsApp/Telegram ads')
-      }
-    } catch (error) {
-      console.error('Error generating WhatsApp/Telegram ads:', error)
-      alert('Failed to generate WhatsApp/Telegram ads. Please try again.')
-    } finally {
-      setIsGeneratingWhatsappTelegram(false)
-    }
-  }
-
   const handleGenerateEnhancedWhatsappTelegram = async (
     productName: string,
     referralUrl: string,
@@ -207,6 +173,8 @@ function AdGenerator() {
       brand_tone: string
       primary_objective: string
       num_concepts: number
+      num_ads_per_concept: number
+      image_aspect_ratio: string
       synthesis_approach: string
     }
   ) => {
@@ -228,6 +196,8 @@ function AdGenerator() {
           brand_tone: options.brand_tone,
           primary_objective: options.primary_objective,
           num_concepts: options.num_concepts,
+          num_ads_per_concept: options.num_ads_per_concept,
+          image_aspect_ratio: options.image_aspect_ratio,
           synthesis_approach: options.synthesis_approach
         }),
       })
@@ -396,7 +366,6 @@ function AdGenerator() {
                     WhatsApp/Telegram Ad Generator
                   </h3>
                   <WhatsappTelegramAdForm
-                    onGenerate={handleGenerateWhatsappTelegram}
                     onGenerateEnhanced={handleGenerateEnhancedWhatsappTelegram}
                     isGenerating={isGeneratingWhatsappTelegram || isGeneratingEnhanced}
                   />

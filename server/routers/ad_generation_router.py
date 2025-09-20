@@ -681,7 +681,9 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
         referral_link = request.get("referral_url", "")
         brand_tone = request.get("brand_tone", "professional")
         primary_objective = request.get("primary_objective", "drive_sales")
-        num_concepts = request.get("num_concepts", 3)
+        num_concepts = request.get("num_concepts", 1)
+        num_ads_per_concept = request.get("num_ads_per_concept", 3)
+        image_aspect_ratio = request.get("image_aspect_ratio", "16:9")
         synthesis_approach = request.get("synthesis_approach", "3-layer")
         
         if not product_name:
@@ -691,6 +693,7 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
         valid_brand_tones = ["professional", "casual_friendly", "urgent_action", "expert_authoritative"]
         valid_objectives = ["brand_awareness", "lead_generation", "drive_sales", "engagement"]
         valid_synthesis = ["2-layer", "3-layer"]
+        valid_aspect_ratios = ["1:1", "4:3", "3:4", "16:9", "9:16"]
         
         if brand_tone not in valid_brand_tones:
             raise HTTPException(status_code=400, detail=f"Invalid brand_tone. Must be one of: {valid_brand_tones}")
@@ -700,6 +703,12 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
             
         if synthesis_approach not in valid_synthesis:
             raise HTTPException(status_code=400, detail=f"Invalid synthesis_approach. Must be one of: {valid_synthesis}")
+            
+        if image_aspect_ratio not in valid_aspect_ratios:
+            raise HTTPException(status_code=400, detail=f"Invalid image_aspect_ratio. Must be one of: {valid_aspect_ratios}")
+            
+        if not isinstance(num_ads_per_concept, int) or num_ads_per_concept < 1 or num_ads_per_concept > 5:
+            raise HTTPException(status_code=400, detail="num_ads_per_concept must be an integer between 1 and 5")
         
         # Generate enhanced premium ads
         whatsapp_telegram_ads = await visual_ad_generation_service.generate_enhanced_simple_rag_based_whatsap_telegram_ads(
@@ -708,6 +717,8 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
             brand_tone=brand_tone,
             primary_objective=primary_objective,
             num_concepts=max(1, min(num_concepts, 3)),  # Limit to 1-3 concepts
+            num_ads_per_concept=num_ads_per_concept,
+            image_aspect_ratio=image_aspect_ratio,
             synthesis_approach=synthesis_approach
         )
 
