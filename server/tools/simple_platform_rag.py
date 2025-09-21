@@ -1,5 +1,5 @@
 from tools.utils.document_loader import load_docx_text
-from typing import List
+from typing import List, Dict, Any
 from services.visual_ad_generation_service import AdCampaign, PlatformContextAssessment, PlatformContextSummary
 from services.config_service import config_service
 from langchain_openai import ChatOpenAI
@@ -231,9 +231,24 @@ Keep the summary focused and actionable for headline generation."""
         )
 
 def assess_and_retrieve_platform_context(
-        campaign: AdCampaign, 
+        campaign_result: Dict[str, Any], 
     ) -> tuple[PlatformContextAssessment, List[PlatformContextSummary]]:
         """Agentic assessment and retrieval of platform context"""
+        
+        # Create AdCampaign object from campaign_result
+        if not campaign_result.get("success", False):
+            raise ValueError("Campaign result indicates failure")
+        
+        extracted_params = campaign_result.get("extracted_parameters", {})
+        metadata = campaign_result.get("metadata", {})
+        
+        # Create AdCampaign from campaign_result structure
+        campaign = AdCampaign(
+            campaign_brief=extracted_params.get('core_concept', 'Trading platform campaign'),
+            primary_objective=metadata.get('campaign_goal', 'user acquisition and engagement'),
+            brand_tone=extracted_params.get('brand_voice', 'professional').lower(),
+            target_audience=', '.join(extracted_params.get('target_audience_segments', ['traders']))
+        )
         
         # Step 1: Assess if additional context is needed
         assessment = assess_context_needs(campaign)
