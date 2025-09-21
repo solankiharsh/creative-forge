@@ -66,7 +66,7 @@ export default function WhatsappTelegramAdForm({
     // Enhanced options state - simplified
     const [enhancedOptions, setEnhancedOptions] = useState<EnhancedOptions>({
         num_ads: 3,
-        image_aspect_ratio: '16:9'
+        image_aspect_ratio: '1:1'
     })
 
     const handleSubmit = (e: React.FormEvent) => {
