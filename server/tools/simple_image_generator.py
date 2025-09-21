@@ -53,8 +53,12 @@ async def generate_simple_image(visual_description: str, aspect_ratio: str) -> D
         mapped_aspect_ratio = aspect_ratio_map.get(aspect_ratio, "1:1")
         
         # Prepare payload for Google Imagen API
+
+        extra_prompt = """
+        - NO charts, trading screens, or Deriv branding
+        """
         payload = {
-            "instances": [{"prompt": visual_description}],
+            "instances": [{"prompt": extra_prompt+visual_description + extra_prompt}],
             "parameters": {
                 "sampleCount": 1,
                 "aspectRatio": mapped_aspect_ratio,
