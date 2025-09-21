@@ -791,11 +791,17 @@ class VisualAdGenerationService:
                 target_platform="WhatsApp/Telegram",
                 campaign_goal="user acquisition and engagement"
             )
+            logger.info(f"Step 2: Campaign description generated for {campaign_result}")
+            from tools.simple_platform_rag import assess_and_retrieve_platform_context
+            
+            # Step 2.5: Assess and retrieve platform context
+            assessment, platform_summaries = assess_and_retrieve_platform_context(campaign_result)
+            logger.info(f"Platform context assessment: {assessment.needs_additional_context}, platforms: {assessment.relevant_platforms}")
             
             if not campaign_result.get("success", False):
                 error_msg = campaign_result.get("error", "Unknown error")
                 raise ValueError(f"Failed to extract structured parameters from {product_name} document: {error_msg}")
-            
+
             extracted_params = campaign_result["extracted_parameters"]
                 
             logger.info(f"Step 2: Structured parameters extracted for {product_name}")
@@ -829,17 +835,26 @@ class VisualAdGenerationService:
             from tools.overlay_text_on_image import create_branded_ad
             import base64
             
+            # Convert platform summaries to dictionary format expected by copy_text_generator_func
+            platform_context = []
+            for summary in platform_summaries:
+                platform_context.append({
+                    "platform_name": summary.platform_name,
+                    "relevant_content": summary.relevant_content,
+                    "key_features": summary.key_features
+                })
+            
             whatsapp_telegram_ads = []
             
             for i, headline_data in enumerate(headlines):
                 headline_text = headline_data["text"] if isinstance(headline_data, dict) else str(headline_data)
                 logger.info(f"Processing headline {i+1}: {headline_text}")
                 
-                # Generate subheadline and copy text using specific extracted parameters
+                # Generate subheadline and copy text using specific extracted parameters and platform context
                 copy_result = copy_text_generator_func(
                     headline=headline_text,
                     extracted_params=extracted_params,
-                    platform_context=[],  # Simplified - no platform context
+                    platform_context=platform_context,  # Now includes actual platform context
                     psychological_trigger="confidence"  # Fixed value
                 )
                 

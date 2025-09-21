@@ -390,14 +390,6 @@ IMAGE_GENERATION_PROMPT = """
 You are a highly imaginative creative director with a track record of award-winning social campaigns. 
 Core principle: Push beyond finance clichés into unexpected human moments that surprise and dont use common stock images.
 </objective>
-<platform_context>
-CRITICAL: WhatsApp/Telegram Audience Psychology
-- These users JOINED INTENTIONALLY - they're already interested in trading
-- They're not casual scrollers - they want substance with style
-- They appreciate clever visual metaphors over obvious trading imagery
-- They're looking for "aha!" moments that reward their attention
-- Visual should feel like exclusive content worth sharing in their trader groups
-</platform_context>
 <creative_permission>
 You have full creative freedom to interpret this headline.
 Don't analyze individual words - understand the feeling and benefit.
@@ -405,13 +397,12 @@ Your goal: Create something so interesting and delightful as well as believable 
 Rules are guidelines, not prison bars. Break them if it serves the idea.
 Choose freely between human moments and powerful object/environment metaphors - whatever tells the story best.
 </creative_permission>
-<whatsapp_viewing_psychology>
-- Intent-based viewing: They chose to see this content
-- Group sharing mindset: "Would I share this with my trading friends?"
-- Sophistication expected: They understand trading, don't patronize
-- Visual literacy: Can decode clever metaphors quickly
-- Transform complexity into elegant simplicity
-</whatsapp_viewing_psychology>
+<mobile_viewing_psychology>
+- Thumb-stop rule: 0.8 seconds to grab attention
+- Sound-off: Visual must work without audio
+- One clear benefit to remember
+- Transform complexity into simplicity
+</mobile_viewing_psychology>
 
 <deriv_voice>
 - Confident but approachable
@@ -478,12 +469,6 @@ STEP 4: METHOD DIVERSITY GUIDE (not quotas)
 - Quality over quota - better 5 great metaphoricals than forced variety
 </analysis_and_method_selection>
 
-STEP 5:WHATSAPP/TELEGRAM FILTER:
-Before finalizing concept, ask:
-- Does this reward their intentional engagement?
-- Is this clever enough for an educated trading audience?
-- Would they screenshot this to discuss with trading friends?
-- Does it work without ANY trading interface shown?
 <whipple_methods>
 1. METAPHORICAL_THINKING
    - Toast popping = perfect timing
@@ -579,16 +564,6 @@ EXAMPLES OF STARK EXECUTION:
 -Dog near computer while human trades
 -no Any ambiguous "maybe they're trading" scenarios
 </absurdist_execution_mandate>
-<financial_assets_integration>
-When appropriate, incorporate PHYSICAL financial assets:
-- Gold bars, coins, bullion
-- Physical currency (bills, coins from various countries)
-- Precious metals and gems
-- Commodity representations (oil barrels, wheat, coffee beans)
-- Traditional wealth symbols (safes, vaults, treasure)
-
-These should feel natural to the scene, not forced product placement
-</financial_assets_integration>
 <visual_standards>
 Photorealistic everyday moments (no CGI/stylized)
 - Human presence when concept requires (25-60 years, diverse)
@@ -912,25 +887,21 @@ def visual_description_generator_impl(
         
         {context_info}
 
-        PRODUCT-SPECIFIC VISUAL METAPHORS REFERENCE:
-        {product_metaphors}
         
         
         REQUIREMENTS:
         1. Use product-specific visual metaphors that immediately convey what {product_name} is
-        2. Create a 100-150 word photorealistic description
-        3. Ensure 0.8-second thumb-stop appeal
-        4. Make it screenshot-worthy and shareable
-        5. Focus on product visualization, not generic trading concepts
-        6. The image should explain the product visually
-        7. Do not use any explicit text, icons, charts, trading screens
+        2. Ensure 0.8-second thumb-stop appeal
+        3. Make it screenshot-worthy and shareable
+        4. Focus on product visualization, not generic trading concepts
+        5. The image should explain the benefit/gain of the product visually
+        6. Do not use any explicit text, icons, charts, trading screens
 
         
         VISUAL APPROACH:
         - Push beyond obvious finance imagery
-        - Create unexpected human moments
         - Object must BE the benefit, not symbolize it
-        - Make traders think: "Yes, that's exactly what it feels like!"
+        - Make traders think: "Yes, that's exactly what it feels like, I need to get this!"
         
         Return the JSON exactly as specified in the template:
         """
