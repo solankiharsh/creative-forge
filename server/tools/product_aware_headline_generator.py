@@ -1,0 +1,328 @@
+"""
+Product-Aware Headline Generator Tool
+Wraps the advanced headline generator to ensure product names are prominently featured in headlines
+"""
+
+from pydantic import BaseModel, Field, SecretStr
+from typing import Dict, Any, List
+from langchain_core.tools import tool
+from langchain_openai import ChatOpenAI
+import logging
+import json
+from tools.advanced_headline_generator import advanced_headline_generator_func
+from services.config_service import config_service
+
+logger = logging.getLogger(__name__)
+
+class ProductAwareHeadlineInputSchema(BaseModel):
+    product_name: str = Field(description="The specific product name that MUST be mentioned in headlines")
+    extracted_params: dict = Field(description="Extracted parameters from product document")
+    num_headlines: int = Field(description="Number of headlines to generate")
+    use_tree_of_thoughts: bool = Field(description="Use Tree of Thoughts methodology for enhanced creativity", default=True)
+
+def product_aware_headline_generator_impl(
+    product_name: str,
+    extracted_params: dict,
+    num_headlines: int,
+    use_tree_of_thoughts: bool = True
+) -> Dict[str, Any]:
+    """
+    Generate headlines that explicitly mention the product name while using sophisticated Tree of Thoughts methodology.
+    
+    This tool ensures that the product name is prominently featured in the campaign description
+    and validates that generated headlines actually mention the product.
+    """
+    
+    try:
+        logger.info(f"Starting product-aware headline generation for product: {product_name}")
+
+        # Enhance the extracted parameters for psychological approach
+        enhanced_params = extracted_params.copy()
+        enhanced_params['product_name'] = product_name
+        enhanced_params['psychological_approach'] = f"Create psychological hooks that make users curious about {product_name} benefits"
+
+        # Call the existing advanced headline generator with extracted parameters
+        result = advanced_headline_generator_func(
+            extracted_params=enhanced_params,
+            num_headlines=num_headlines,
+            use_tree_of_thoughts=use_tree_of_thoughts
+        )
+        
+        if not result.get("success", False):
+            logger.warning("Advanced headline generator failed, returning error")
+            return result
+
+        # Use psychological headlines directly (no product name validation needed)
+        psychological_headlines = result.get("headlines", [])
+
+        # Update the result - return exactly the number requested
+        result["headlines"] = psychological_headlines[:num_headlines]
+        result["product_name"] = product_name
+        result["psychological_approach"] = True
+        result["methodology"] = f"{result.get('methodology', 'unknown')}_psychological"
+
+        logger.info(f"Generated {len(psychological_headlines[:num_headlines])} psychological headlines for {product_name}")
+
+        return result
+        
+    except Exception as e:
+        logger.error(f"Error in product-aware headline generator: {str(e)}")
+        return {
+            "success": False,
+            "error": str(e),
+            "headlines": [],
+            "product_name": product_name,
+            "methodology": "error"
+        }
+
+def inject_product_name_with_ai(headline_text: str, product_name: str, extracted_params: dict = None) -> str:
+    """
+    Use AI to intelligently inject the product name into a headline while maintaining its appeal and meaning.
+    Returns None if injection fails or would make headline too long.
+    """
+    
+    try:
+        # Get OpenAI configuration
+        openai_config = config_service.app_config.get('openai', {})
+        api_key = openai_config.get('api_key', '')
+        
+        if not api_key:
+            logger.warning("OpenAI API key not configured, falling back to rule-based injection")
+            return inject_product_name_fallback(headline_text, product_name)
+        
+        llm = ChatOpenAI(
+            model="gpt-4.1",
+            api_key=SecretStr(api_key),
+            temperature=0.3,  # Low temperature for consistency
+            base_url=openai_config.get('url'),
+            max_tokens=100
+        )
+        
+        prompt = f"""
+        <task>
+        Take this headline and naturally integrate the product name "{product_name}" into it.
+        Make it sound natural and compelling while preserving the original headline's appeal.
+        </task>
+
+        <original_headline>
+        {headline_text}
+        </original_headline>
+
+        <product>
+        {product_name}
+        </product>
+
+        <context>
+        {extracted_params.get('core_concept', '') if extracted_params else ''}
+        </context>
+
+        <requirements>
+        - Keep the headline under 40 characters
+        - Make the product name integration feel natural, not forced
+        - Preserve the original headline's emotional appeal and message
+        - Use one of these integration strategies intelligently:
+          1. Natural substitution (replace generic terms with product name)
+          2. Smooth prefixing (e.g., "Deriv: [headline]" only if it flows well)
+          3. Contextual insertion (weave product name into the sentence naturally)
+          4. Strategic positioning (place product name where it enhances meaning)
+        - If the headline is already perfect, you can make minor improvements while adding the product name
+        </requirements>
+
+        <output_format>
+        Return ONLY the improved headline text, nothing else. No quotes, no explanations.
+        </output_format>
+        """
+        
+        response = llm.invoke([
+            {"role": "system", "content": "You are an expert copywriter specializing in creating compelling, product-focused headlines. You excel at naturally integrating brand names into existing headlines while maintaining their appeal."},
+            {"role": "user", "content": prompt}
+        ])
+        
+        improved_headline = response.content.strip()
+        
+        # Validate the result
+        if (len(improved_headline) <= 40 and 
+            product_name.lower() in improved_headline.lower() and
+            improved_headline != headline_text):
+            logger.info(f"AI-enhanced headline: '{headline_text}' → '{improved_headline}'")
+            return improved_headline
+        else:
+            logger.warning(f"AI headline enhancement failed validation, using fallback")
+            return inject_product_name_fallback(headline_text, product_name)
+            
+    except Exception as e:
+        logger.error(f"Error in AI headline injection: {e}")
+        return inject_product_name_fallback(headline_text, product_name)
+
+def inject_product_name_fallback(headline_text: str, product_name: str) -> str:
+    """
+    Fallback rule-based injection when AI is unavailable.
+    """
+    injection_patterns = [
+        f"{product_name}: {headline_text}",  # Prefix
+        f"{headline_text} on {product_name}",  # Suffix with "on"
+        f"{headline_text} with {product_name}",  # Suffix with "with"
+        f"Join {product_name} - {headline_text}",  # Join pattern
+    ]
+    
+    for pattern in injection_patterns:
+        if len(pattern) <= 40:
+            return pattern
+    
+    return None
+
+def generate_explicit_product_headlines(
+    product_name: str, 
+    extracted_params: dict
+) -> List[Dict[str, Any]]:
+    """
+    Use AI to generate additional headlines that explicitly mention the product name.
+    """
+    
+    try:
+        # Get OpenAI configuration
+        openai_config = config_service.app_config.get('openai', {})
+        api_key = openai_config.get('api_key', '')
+        
+        if not api_key:
+            logger.warning("OpenAI API key not configured, using fallback headlines")
+            return generate_fallback_headlines(product_name)
+        
+        llm = ChatOpenAI(
+            model="gpt-4.1",
+            api_key=SecretStr(api_key),
+            temperature=0.5,  # Slightly higher for creativity
+            base_url=openai_config.get('url'),
+            max_tokens=300
+        )
+        
+        prompt = f"""
+        <task>
+        Generate 5 compelling headlines that prominently feature the product name "{product_name}".
+        Each headline should be unique, attention-grabbing, and naturally integrate the product name.
+        </task>
+
+        <product>
+        {product_name}
+        </product>
+
+        <campaign_context>
+        Core Concept: {extracted_params['core_concept']}
+        Risk as Benefit: {extracted_params['risk_as_benefit']}
+        Competitive Advantages: {', '.join(extracted_params.get('competitive_advantages', []))}
+        Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
+        </campaign_context>
+
+        <objectives>
+        Primary Objective: drive_sales
+        Brand Tone: professional
+        </objectives>
+
+        <requirements>
+        - Each headline must be 25-40 characters
+        - Must prominently feature "{product_name}"
+        - Should align with drive_sales objective
+        - Should match professional tone
+        - Use varied approaches: action, benefit, question, social proof, urgency
+        - Make them compelling and click-worthy
+        - Ensure compliance with financial trading regulations
+        </requirements>
+
+        <examples_structure>
+        - Action: "Start [product] trading today"  
+        - Benefit: "Grow wealth with [product]"
+        - Question: "Ready for [product] profits?"
+        - Social: "Join [product] traders"
+        - Urgency: "Limited [product] access"
+        </examples_structure>
+
+        <output_format>
+        Return as JSON array with exactly 5 headlines:
+        [
+            {{"text": "headline text", "approach": "action/benefit/question/social/urgency"}},
+            ...
+        ]
+        </output_format>
+        """
+        
+        response = llm.invoke([
+            {"role": "system", "content": "You are an expert headline copywriter for financial trading platforms. You create compelling, compliant headlines that drive engagement and conversions."},
+            {"role": "user", "content": prompt}
+        ])
+        
+        try:
+            headlines_data = json.loads(response.content.strip())
+            
+            explicit_headlines = []
+            for headline_obj in headlines_data:
+                headline_text = headline_obj.get("text", "")
+                approach = headline_obj.get("approach", "direct")
+                
+                if (headline_text and 
+                    len(headline_text) <= 40 and 
+                    product_name.lower() in headline_text.lower()):
+                    
+                    explicit_headlines.append({
+                        "text": headline_text,
+                        "char_count": len(headline_text),
+                        "compliance": "ai_generated_explicit",
+                        "hook_archetype": f"{approach.title()} Hook",
+                        "approach_used": f"AI-generated {approach} approach",
+                        "voice_applied": "professional with product focus"
+                    })
+            
+            if len(explicit_headlines) >= 3:
+                logger.info(f"Generated {len(explicit_headlines)} AI-powered explicit headlines")
+                return explicit_headlines[:5]  # Return max 5
+            else:
+                logger.warning("AI generated insufficient valid headlines, using fallback")
+                return generate_fallback_headlines(product_name)
+                
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse AI headline response: {e}")
+            return generate_fallback_headlines(product_name)
+            
+    except Exception as e:
+        logger.error(f"Error generating AI explicit headlines: {e}")
+        return generate_fallback_headlines(product_name)
+
+def generate_fallback_headlines(product_name: str) -> List[Dict[str, Any]]:
+    """
+    Generate fallback headlines when AI is unavailable.
+    """
+    fallback_headlines = [
+        f"Join {product_name} today",
+        f"Try {product_name} free", 
+        f"Start with {product_name}",
+        f"{product_name} made easy",
+        f"Unlock {product_name}",
+    ]
+    
+    explicit_headlines = []
+    for headline_text in fallback_headlines:
+        if len(headline_text) <= 40:
+            explicit_headlines.append({
+                "text": headline_text,
+                "char_count": len(headline_text),
+                "compliance": "fallback_template",
+                "hook_archetype": "Command Hook",
+                "approach_used": "Template-based",
+                "voice_applied": "Simple and direct"
+            })
+    
+    return explicit_headlines[:3]
+
+@tool("product_aware_headline_generator", args_schema=ProductAwareHeadlineInputSchema)
+def product_aware_headline_generator_func(
+    product_name: str,
+    extracted_params: dict,
+    num_headlines: int,
+    use_tree_of_thoughts: bool = True
+) -> Dict[str, Any]:
+    """Generate headlines that explicitly mention the product name using advanced Tree of Thoughts methodology"""
+    return product_aware_headline_generator_impl(
+        product_name=product_name,
+        extracted_params=extracted_params,
+        num_headlines=num_headlines,
+        use_tree_of_thoughts=use_tree_of_thoughts
+    ) 

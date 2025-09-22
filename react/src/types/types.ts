@@ -100,3 +100,12 @@ export type Model = {
   model: string
   url: string
 }
+
+// WhatsApp/Telegram Ad interface matching backend dataclass
+export interface WhatsAppTelegramAd {
+  headline: string
+  subHeadline: string
+  copy: string
+  image_url: string
+  visual_description: string
+}

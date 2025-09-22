@@ -10,7 +10,9 @@ from pydantic import BaseModel
 import json
 import os
 import tempfile
+from enum import Enum
 from pathlib import Path
+
 
 from services.claude_service import claude_service
 from services.compliance_service import compliance_service
@@ -70,6 +72,17 @@ class RegenerateResponse(BaseModel):
     success: bool
     new_content: Dict[str, Any]
     compliance_results: Dict[str, Any]
+
+class Whatsapp_Telegram_AdsRequest(BaseModel):
+    product_name: str
+    referral_url: Optional[str] = None
+
+class WhatsAppTelegramAdResponse(BaseModel):
+    headline: str
+    subHeadline: str
+    copy: str
+    image_url: str
+    visual_description: str 
 
 @router.post("/campaign/analyze", response_model=CampaignAnalysisResponse)
 async def analyze_campaign(request: CampaignAnalysisRequest):
@@ -600,25 +613,27 @@ async def optimize_cta(request: CampaignAnalysisRequest):
 
 @router.post("/generate-visual-ads")
 async def generate_visual_ads_endpoint(request: CampaignAnalysisRequest):
-    """Generate complete visual ads with images"""
+    """Generate complete visual ads with sophisticated image concepts using master.py methodology"""
     try:
         from services.visual_ad_generation_service import visual_ad_generation_service
-        
-        # Extract parameters
+
+        # Extract parameters with enhanced defaults
         document_content = request.campaign_description
         optional_text = request.context.get("optional_text", "") if request.context else ""
         target_audience = request.context.get("target_audience", "beginner_traders") if request.context else "beginner_traders"
-        num_ads = request.context.get("num_ads", 10) if request.context else 10
-        
-        # Generate visual ads
+        num_ads = min(request.context.get("num_ads", 10) if request.context else 10, 10)  # Limit to 10
+
+        logger.info(f"Generating {num_ads} visual ads using sophisticated master.py methodology")
+
+        # Generate visual ads using the enhanced service with sophisticated prompts
         ads = await visual_ad_generation_service.generate_visual_ads(
             document_content=document_content,
             optional_text=optional_text,
             target_audience=target_audience,
             num_ads=num_ads
         )
-        
-        # Convert to serializable format
+
+        # Convert to serializable format matching VisualAdGenerator.tsx interface
         serialized_ads = []
         for ad in ads:
             serialized_ads.append({
@@ -642,36 +657,110 @@ async def generate_visual_ads_endpoint(request: CampaignAnalysisRequest):
                 "image_url": ad.image_url,
                 "compliance_score": ad.compliance_score,
                 "compliance_level": ad.compliance_level,
-                "generated_at": ad.generated_at.isoformat() if ad.generated_at else None
+                "generated_at": ad.generated_at.isoformat() if ad.generated_at else None,
+                # Add metadata for debugging
+                "whipple_method_used": ad.content.visual_description.split('.')[0] if ad.content.visual_description else "unknown",
+                "has_coral_accent": "coral" in (ad.content.visual_description or "").lower()
             })
-        
+
+        logger.info(f"Successfully generated {len(serialized_ads)} visual ads")
+
         return {
             "success": True,
             "ads": serialized_ads,
-            "total_generated": len(serialized_ads)
+            "total_generated": len(serialized_ads),
+            "methodology": "sophisticated_master_py_prompts",
+            "whipple_methods_available": ["Metaphorical", "Conceptual", "Opposite", "Absolute", "Absurdist"]
         }
-        
+
     except Exception as e:
         logger.error(f"Error generating visual ads: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate visual ads: {str(e)}")
 
-@router.post("/regenerate-ad-variations")
-async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
-    """Generate variations of an existing ad"""
+
+
+@router.post("/generate-ads-enhanced", response_model=List[WhatsAppTelegramAdResponse])
+async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
+    """
+    Enhanced premium ad generation using Big Ideas Generator and Advanced Headline Generator.
+    
+    Workflow:
+    1. Retrieve product document
+    2. **BIG IDEAS GENERATION**: Generate Apple/Nike caliber concepts with psychological triggers
+    3. **ADVANCED HEADLINES**: Use Tree of Thoughts methodology for sophisticated headlines  
+    4. **COORDINATED STRATEGY**: Align all elements with big idea's psychological triggers and voices
+    5. **PREMIUM VISUALS**: Generate images aligned with big idea visual concepts
+    6. **REFINED COPY**: Create compelling copy that maintains big idea emotional impact
+    """
+    
     try:
         from services.visual_ad_generation_service import visual_ad_generation_service
         
+        # Extract parameters with defaults
+        product_name = request.get("product_name")
+        referral_link = request.get("referral_url", "")
+        num_ads = request.get("num_ads", 3)
+        image_aspect_ratio = request.get("image_aspect_ratio", "16:9")
+        
+        if not product_name:
+            raise HTTPException(status_code=400, detail="product_name is required")
+        
+        # Validate parameters
+        valid_aspect_ratios = ["1:1", "4:3", "3:4", "16:9", "9:16"]
+            
+        if image_aspect_ratio not in valid_aspect_ratios:
+            raise HTTPException(status_code=400, detail=f"Invalid image_aspect_ratio. Must be one of: {valid_aspect_ratios}")
+            
+        if not isinstance(num_ads, int) or num_ads < 1 or num_ads > 5:
+            raise HTTPException(status_code=400, detail="num_ads must be an integer between 1 and 5")
+        
+        # Generate enhanced premium ads
+        whatsapp_telegram_ads = await visual_ad_generation_service.generate_enhanced_simple_rag_based_whatsap_telegram_ads(
+            product_name=product_name,
+            referral_link=referral_link,
+            num_ads=num_ads,
+            image_aspect_ratio=image_aspect_ratio
+        )
+
+        # Convert dataclass objects to Pydantic response models
+        response_ads = []
+        for ad in whatsapp_telegram_ads:
+            response_ads.append(WhatsAppTelegramAdResponse(
+                headline=ad.headline,
+                subHeadline=ad.subHeadline,
+                copy=ad.copy,
+                image_url=ad.image_url,
+                visual_description=ad.visual_description
+            ))
+
+        return response_ads
+        
+    except ValueError as ve:
+        logger.error(f"Validation error in enhanced ad generation: {ve}")
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        logger.error(f"Error in generate_ads_enhanced_endpoint: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate enhanced WhatsApp/Telegram ads: {str(e)}")
+
+@router.post("/regenerate-ad-variations")
+async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
+    """Generate variations of an existing ad using sophisticated methodology"""
+    try:
+        from services.visual_ad_generation_service import visual_ad_generation_service
+
         # Extract parameters
         base_ad_data = request.get("base_ad")
         variation_type = request.get("variation_type", "headlines")  # "headlines" or "concepts"
-        
+
         if not base_ad_data:
             raise ValueError("base_ad is required")
-        
+
+        logger.info(f"Regenerating ad variations of type '{variation_type}' using sophisticated methodology")
+
         # Reconstruct the base ad object
         from services.visual_ad_generation_service import AdConcept, AdContent, GeneratedAd
         from datetime import datetime
-        
+
         concept = AdConcept(
             concept_name=base_ad_data["concept"]["name"],
             description=base_ad_data["concept"]["description"],
@@ -680,7 +769,7 @@ async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
             target_audience=base_ad_data["concept"]["target_audience"],
             inspiration=base_ad_data["concept"]["inspiration"]
         )
-        
+
         content = AdContent(
             headline=base_ad_data["content"]["headline"],
             subheadline=base_ad_data["content"]["subheadline"],
@@ -689,7 +778,7 @@ async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
             visual_description=base_ad_data["content"]["visual_description"],
             aspect_ratio=base_ad_data["content"]["aspect_ratio"]
         )
-        
+
         base_ad = GeneratedAd(
             id=base_ad_data["id"],
             concept=concept,
@@ -699,11 +788,11 @@ async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
             compliance_level=base_ad_data.get("compliance_level"),
             generated_at=datetime.fromisoformat(base_ad_data["generated_at"]) if base_ad_data.get("generated_at") else None
         )
-        
-        # Generate variations
+
+        # Generate variations using the enhanced service
         variations = await visual_ad_generation_service.regenerate_ad_variations(base_ad, variation_type)
-        
-        # Convert to serializable format
+
+        # Convert to serializable format with enhanced metadata
         serialized_variations = []
         for ad in variations:
             serialized_variations.append({
@@ -727,16 +816,23 @@ async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
                 "image_url": ad.image_url,
                 "compliance_score": ad.compliance_score,
                 "compliance_level": ad.compliance_level,
-                "generated_at": ad.generated_at.isoformat() if ad.generated_at else None
+                "generated_at": ad.generated_at.isoformat() if ad.generated_at else None,
+                # Add debug metadata
+                "variation_source": "sophisticated_regeneration",
+                "whipple_method_used": ad.content.visual_description.split('.')[0] if ad.content.visual_description else "unknown"
             })
-        
+
+        logger.info(f"Successfully generated {len(serialized_variations)} ad variations")
+
         return {
             "success": True,
             "variations": serialized_variations,
             "variation_type": variation_type,
-            "total_variations": len(serialized_variations)
+            "total_variations": len(serialized_variations),
+            "methodology": "sophisticated_master_py_prompts",
+            "base_ad_concept": base_ad.concept.concept_name
         }
-        
+
     except Exception as e:
         logger.error(f"Error generating ad variations: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate ad variations: {str(e)}")
@@ -746,17 +842,208 @@ async def get_visual_ad_concepts_endpoint():
     """Get available ad concept templates"""
     try:
         from services.visual_ad_generation_service import visual_ad_generation_service
-        
+
         concepts = visual_ad_generation_service.concept_templates
-        
+
         return {
             "success": True,
             "concepts": concepts
         }
-        
+
     except Exception as e:
         logger.error(f"Error getting ad concepts: {e}")
         raise HTTPException(status_code=500, detail="Failed to get ad concepts")
+
+# Advanced Generation Endpoints
+
+@router.get("/advanced/options")
+async def get_advanced_generation_options():
+    """Get available options for advanced generation"""
+    try:
+        return {
+            "success": True,
+            "options": {
+                "primary_objectives": {
+                    "brand_awareness": {
+                        "name": "Brand Awareness",
+                        "description": "Focus on visibility and recognition",
+                        "best_for": "Building market presence and recognition"
+                    },
+                    "lead_generation": {
+                        "name": "Lead Generation",
+                        "description": "Capture potential customers",
+                        "best_for": "Converting prospects into leads"
+                    },
+                    "drive_sales": {
+                        "name": "Drive Sales",
+                        "description": "Convert prospects to customers",
+                        "best_for": "Direct sales and conversions"
+                    },
+                    "customer_retention": {
+                        "name": "Customer Retention",
+                        "description": "Keep existing customers engaged",
+                        "best_for": "Loyalty and repeat engagement"
+                    },
+                    "engagement": {
+                        "name": "Engagement",
+                        "description": "Build community and interactions",
+                        "best_for": "Social media engagement and community building"
+                    }
+                },
+                "brand_tones": {
+                    "professional": {
+                        "name": "Professional",
+                        "description": "Clean, reliable business communication",
+                        "best_for": "Corporate and B2B audiences"
+                    },
+                    "casual_friendly": {
+                        "name": "Casual & Friendly",
+                        "description": "Approachable, warm communication",
+                        "best_for": "Consumer audiences and community building"
+                    },
+                    "urgent_action": {
+                        "name": "Urgent & Action-Oriented",
+                        "description": "Direct, compelling calls to action",
+                        "best_for": "Time-sensitive campaigns and sales"
+                    },
+                    "expert_authoritative": {
+                        "name": "Expert & Authoritative",
+                        "description": "Data-driven expertise with authority",
+                        "best_for": "Educational content and thought leadership"
+                    }
+                },
+                "target_audiences": {
+                    "beginner_traders": "New to trading, need education and support",
+                    "experienced_traders": "Have trading experience, want advanced tools",
+                    "professional_traders": "Full-time traders, need institutional-level tools",
+                    "retail_investors": "Long-term investors, focus on diversification",
+                    "young_professionals": "Tech-savvy, mobile-first generation",
+                    "high_net_worth": "Wealthy individuals, premium service focus"
+                },
+                "big_idea_frameworks": {
+                    "transformation": "Focus on personal/professional transformation",
+                    "rebellion": "Challenge status quo and traditional ways",
+                    "community": "Building communities and belonging",
+                    "innovation": "Leading with cutting-edge solutions",
+                    "empowerment": "Giving power and control to individuals"
+                }
+            }
+        }
+    except Exception as e:
+        logger.error(f"Error getting advanced options: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get advanced options")
+
+@router.post("/advanced/headlines")
+async def generate_advanced_headlines(request: Dict[str, Any]):
+    """Generate headlines using advanced Tree of Thoughts methodology"""
+    try:
+        from tools.advanced_headline_generator import advanced_headline_generator_func
+
+        campaign_description = request.get("campaign_description", "")
+        if not campaign_description:
+            raise HTTPException(status_code=400, detail="campaign_description is required")
+
+        primary_objective = request.get("primary_objective", "lead_generation")
+        brand_tone = request.get("brand_tone", "professional")
+        use_tree_of_thoughts = request.get("use_tree_of_thoughts", True)
+
+        result = advanced_headline_generator_func(
+            campaign_description=campaign_description,
+            primary_objective=primary_objective,
+            brand_tone=brand_tone,
+            use_tree_of_thoughts=use_tree_of_thoughts
+        )
+
+        return result
+
+    except Exception as e:
+        logger.error(f"Error generating advanced headlines: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate advanced headlines: {str(e)}")
+
+@router.post("/advanced/visual-concepts")
+async def generate_advanced_visual_concepts(request: Dict[str, Any]):
+    """Generate visual concepts for headlines using Whipple methodology"""
+    try:
+        from tools.visual_ad_generator import batch_visual_ad_generator_func
+
+        headlines = request.get("headlines", [])
+        if not headlines:
+            raise HTTPException(status_code=400, detail="headlines array is required")
+
+        campaign_context = request.get("campaign_context", "")
+        target_audience = request.get("target_audience", "traders")
+        brand_tone = request.get("brand_tone", "professional")
+
+        result = batch_visual_ad_generator_func(
+            headlines=headlines,
+            campaign_context=campaign_context,
+            target_audience=target_audience,
+            brand_tone=brand_tone
+        )
+
+        return result
+
+    except Exception as e:
+        logger.error(f"Error generating visual concepts: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate visual concepts: {str(e)}")
+
+@router.post("/advanced/big-ideas")
+async def generate_advanced_big_ideas(request: Dict[str, Any]):
+    """Generate big ideas using Apple/Nike style frameworks"""
+    try:
+        from tools.big_ideas_generator import big_ideas_generator_func, campaign_theme_generator_func
+
+        campaign_description = request.get("campaign_description", "")
+        if not campaign_description:
+            raise HTTPException(status_code=400, detail="campaign_description is required")
+
+        target_audience = request.get("target_audience", "traders")
+        brand_tone = request.get("brand_tone", "professional")
+        primary_objective = request.get("primary_objective", "drive_sales")
+        synthesis_approach = request.get("synthesis_approach", "3-layer")
+        num_ideas = min(request.get("num_ideas", 5), 10)  # Max 10
+
+        result = big_ideas_generator_func(
+            campaign_description=campaign_description,
+            target_audience=target_audience,
+            brand_tone=brand_tone,
+            primary_objective=primary_objective,
+            num_ideas=num_ideas,
+            synthesis_approach=synthesis_approach
+        )
+
+        return result
+
+    except Exception as e:
+        logger.error(f"Error generating big ideas: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate big ideas: {str(e)}")
+
+@router.post("/advanced/campaign-themes")
+async def generate_campaign_themes(request: Dict[str, Any]):
+    """Generate overarching campaign themes"""
+    try:
+        from tools.big_ideas_generator import campaign_theme_generator_func
+
+        core_message = request.get("core_message", "")
+        if not core_message:
+            raise HTTPException(status_code=400, detail="core_message is required")
+
+        target_audience = request.get("target_audience", "traders")
+        campaign_goals = request.get("campaign_goals", ["awareness", "acquisition"])
+        brand_values = request.get("brand_values", ["innovation", "transparency", "education"])
+
+        result = campaign_theme_generator_func(
+            core_message=core_message,
+            target_audience=target_audience,
+            campaign_goals=campaign_goals,
+            brand_values=brand_values
+        )
+
+        return result
+
+    except Exception as e:
+        logger.error(f"Error generating campaign themes: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate campaign themes: {str(e)}")
 
 # Generic Generate Request/Response Models
 class GenerateRequest(BaseModel):
@@ -771,13 +1058,28 @@ class GenerateResponse(BaseModel):
 
 @router.post("/generate", response_model=GenerateResponse)
 async def generate_content(request: GenerateRequest):
-    """Generic endpoint that routes to specific generation services based on content_type"""
+    """Generic endpoint that routes to specific generation services with enhanced parameters"""
     try:
+        # Enhanced context with parameters for our sophisticated tools
+        enhanced_context = request.context.copy() if request.context else {}
+
+        # Add default parameters for our advanced tools
+        if "primary_objective" not in enhanced_context:
+            enhanced_context["primary_objective"] = "lead_generation"
+        if "brand_tone" not in enhanced_context:
+            enhanced_context["brand_tone"] = "professional"
+        if "target_audience" not in enhanced_context:
+            enhanced_context["target_audience"] = "traders"
+        if "use_tree_of_thoughts" not in enhanced_context:
+            enhanced_context["use_tree_of_thoughts"] = True
+
+        logger.info(f"Enhanced context for {request.content_type}: {enhanced_context}")
+
         if request.content_type == "headlines":
-            # Route to headlines endpoint
+            # Route to headlines endpoint with enhanced context
             headlines_request = HeadlinesRequest(
                 campaign_description=request.campaign_description,
-                context=request.context
+                context=enhanced_context
             )
             result = await generate_headlines(headlines_request)
             return GenerateResponse(
@@ -785,13 +1087,13 @@ async def generate_content(request: GenerateRequest):
                 generated_content=result.headlines,
                 compliance_results=result.compliance_results
             )
-        
+
         elif request.content_type == "ads":
-            # Route to social ads endpoint  
+            # Route to social ads endpoint with enhanced context
             ads_request = SocialAdsRequest(
                 campaign_description=request.campaign_description,
-                headlines=[],  # Empty for now, could be populated from context
-                context=request.context
+                headlines=[],  # Will be generated by our tool if empty
+                context=enhanced_context
             )
             result = await generate_social_ads(ads_request)
             return GenerateResponse(
@@ -799,12 +1101,12 @@ async def generate_content(request: GenerateRequest):
                 generated_content=result.ads,
                 compliance_results=result.compliance_results
             )
-        
+
         elif request.content_type == "ideas":
-            # Route to big ideas endpoint
+            # Route to big ideas endpoint with enhanced context
             ideas_request = BigIdeasRequest(
                 campaign_description=request.campaign_description,
-                context=request.context
+                context=enhanced_context
             )
             result = await generate_big_ideas(ideas_request)
             return GenerateResponse(
@@ -812,13 +1114,13 @@ async def generate_content(request: GenerateRequest):
                 generated_content=result.big_ideas,
                 compliance_results=result.compliance_results
             )
-        
+
         else:
             raise HTTPException(
-                status_code=400, 
+                status_code=400,
                 detail=f"Invalid content_type: {request.content_type}. Must be 'headlines', 'ads', or 'ideas'"
             )
-            
+
     except Exception as e:
         logger.error(f"Error in generate_content: {e}")
         raise HTTPException(status_code=500, detail=f"Generation failed: {str(e)}")
