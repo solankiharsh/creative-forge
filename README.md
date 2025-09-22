@@ -99,10 +99,14 @@ LITELLM_BASE_URL=https://litellm.deriv.ai/v1
 # Anthropic Configuration
 
 # Discord Midjourney Configuration
-DISCORD_MIDJOURNEY_BOT_TOKEN=your_discord_bot_token_here
-DISCORD_MIDJOURNEY_APPLICATION_ID=your_discord_application_id_here
-DISCORD_MIDJOURNEY_CHANNEL_ID=your_discord_channel_id_here
-DISCORD_MIDJOURNEY_GUILD_ID=your_discord_guild_id_here
+# Configure Discord Midjourney settings in config.toml file
+# Edit server/user_data/config.toml and set:
+# [discord_midjourney]
+# bot_token = "your_discord_bot_token_here"
+# application_id = "your_discord_application_id_here"
+# channel_id = "your_discord_channel_id_here"
+# guild_id = "your_discord_guild_id_here"
+# is_custom = true
 
 # Recraft Configuration
 RECRAFT_API_KEY=your_recraft_api_key_here
