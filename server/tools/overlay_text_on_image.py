@@ -277,7 +277,7 @@ def create_branded_ad_v1(ad_image_base64, deriv_badge_path, faded_background_pat
             badge_aspect_ratio = original_badge_width / original_badge_height
             
             # Calculate target size (15% of smaller ad dimension)
-            target_size = min(ad_width * 0.15, ad_height * 0.15)
+            target_size = min(ad_width * 0.20, ad_height * 0.20)
             
             # Maintain aspect ratio when resizing
             if badge_aspect_ratio > 1:  # Badge is wider than tall
@@ -312,7 +312,7 @@ def create_branded_ad_v1(ad_image_base64, deriv_badge_path, faded_background_pat
             temp_badge = Image.open(badge_full_path).convert('RGBA')
             original_badge_width, original_badge_height = temp_badge.size
             badge_aspect_ratio = original_badge_width / original_badge_height
-            target_size = min(ad_width * 0.15, ad_height * 0.15)
+            target_size = min(ad_width * 0.20, ad_height * 0.20)
             
             if badge_aspect_ratio > 1:
                 actual_badge_height = int(target_size / badge_aspect_ratio)
@@ -499,7 +499,7 @@ def create_branded_ad_v2(ad_image_base64, deriv_badge_path, faded_background_pat
             badge_aspect_ratio = original_badge_width / original_badge_height
             
             # Calculate target size (15% of smaller ad dimension)
-            target_size = min(ad_width * 0.15, ad_height * 0.15)
+            target_size = min(ad_width * 0.20, ad_height * 0.20)
             
             # Maintain aspect ratio when resizing
             if badge_aspect_ratio > 1:  # Badge is wider than tall
@@ -661,7 +661,7 @@ def create_branded_ad_v2(ad_image_base64, deriv_badge_path, faded_background_pat
             
             # STEP 6: Overlay headline text
             logger.info("Step 6: Overlaying headline text")
-            headline_text_y = bg_y1 + headline_bg_padding
+            headline_text_y = bg_y1  # No padding needed without background
             current_y = headline_text_y
             
             for line in headline_lines:
@@ -756,7 +756,7 @@ def create_branded_ad_v2(ad_image_base64, deriv_badge_path, faded_background_pat
             
             # STEP 9: Overlay subheadline text
             logger.info("Step 9: Overlaying subheadline text")
-            subheadline_text_y = sub_bg_y1 + subheadline_bg_padding
+            subheadline_text_y = sub_bg_y1  # No padding needed without background
             current_y = subheadline_text_y
             
             for line in subheadline_lines:
@@ -883,7 +883,7 @@ def create_branded_ad_v3(ad_image_base64, deriv_badge_path, faded_background_pat
             badge_aspect_ratio = original_badge_width / original_badge_height
             
             # Calculate target size (15% of smaller ad dimension)
-            target_size = min(ad_width * 0.15, ad_height * 0.15)
+            target_size = min(ad_width * 0.20, ad_height * 0.20)
             
             # Maintain aspect ratio when resizing
             if badge_aspect_ratio > 1:  # Badge is wider than tall
@@ -1034,7 +1034,7 @@ def create_branded_ad_v3(ad_image_base64, deriv_badge_path, faded_background_pat
             
             # STEP 6: Overlay headline text
             logger.info("Step 6: Overlaying headline text")
-            headline_text_y = bg_y1 + headline_bg_padding
+            headline_text_y = bg_y1  # No padding needed without background
             current_y = headline_text_y
             
             for line in headline_lines:
@@ -1148,7 +1148,7 @@ def create_branded_ad_v3(ad_image_base64, deriv_badge_path, faded_background_pat
             
             # STEP 10: Overlay subheadline text
             logger.info("Step 10: Overlaying subheadline text")
-            subheadline_text_y = sub_bg_y1 + subheadline_bg_padding
+            subheadline_text_y = sub_bg_y1  # No padding needed without background
             current_y = subheadline_text_y
             
             for line in subheadline_lines:
@@ -1270,7 +1270,7 @@ def create_branded_ad_v4(ad_image_base64, deriv_badge_path, faded_background_pat
             badge_aspect_ratio = original_badge_width / original_badge_height
             
             # Calculate target size (15% of smaller ad dimension)
-            target_size = min(ad_width * 0.15, ad_height * 0.15)
+            target_size = min(ad_width * 0.20, ad_height * 0.20)
             
             # Maintain aspect ratio when resizing
             if badge_aspect_ratio > 1:  # Badge is wider than tall
@@ -1422,7 +1422,7 @@ def create_branded_ad_v4(ad_image_base64, deriv_badge_path, faded_background_pat
             
             # STEP 6: Overlay headline text
             logger.info("Step 6: Overlaying headline text")
-            headline_text_y = bg_y1 + headline_bg_padding
+            headline_text_y = bg_y1  # No padding needed without background
             current_y = headline_text_y
             
             for line in headline_lines:
@@ -1503,7 +1503,7 @@ def create_branded_ad_v4(ad_image_base64, deriv_badge_path, faded_background_pat
             
             # STEP 10: Overlay subheadline text (LEFT-ALIGNED in strip)
             logger.info("Step 10: Overlaying subheadline text (left-aligned)")
-            subheadline_text_y = sub_bg_y1 + subheadline_bg_padding
+            subheadline_text_y = sub_bg_y1  # No padding needed without background
             current_y = subheadline_text_y
             
             for line in subheadline_lines:
@@ -1654,7 +1654,7 @@ def create_branded_ad_v5(ad_image_base64, deriv_badge_path, faded_background_pat
             badge_aspect_ratio = original_badge_width / original_badge_height
             
             # Calculate target size (15% of smaller ad dimension)
-            target_size = min(ad_width * 0.15, ad_height * 0.15)
+            target_size = min(ad_width * 0.20, ad_height * 0.20)
             
             # Maintain aspect ratio when resizing
             if badge_aspect_ratio > 1:
@@ -1780,16 +1780,17 @@ def create_branded_ad_v5(ad_image_base64, deriv_badge_path, faded_background_pat
             
             # Draw TRANSPARENT headline background using alpha compositing
             logger.info(f"Drawing transparent headline background with opacity {headline_bg_color[3]}/255")
-            composite_image = draw_transparent_rounded_rectangle(
-                composite_image, bg_x1, bg_y1, bg_x2, bg_y2, 
-                headline_bg_corner_radius, headline_bg_color
-            )
+            # Background removed for cleaner look
+            # composite_image = draw_transparent_rounded_rectangle(
+            #     composite_image, bg_x1, bg_y1, bg_x2, bg_y2, 
+            #     headline_bg_corner_radius, headline_bg_color
+            # )
             
             # Draw headline text
             text_layer = Image.new('RGBA', composite_image.size, (0, 0, 0, 0))
             text_draw = ImageDraw.Draw(text_layer)
             
-            headline_text_y = bg_y1 + headline_bg_padding
+            headline_text_y = bg_y1  # No padding needed without background
             current_y = headline_text_y
             
             for line in headline_lines:
@@ -1851,17 +1852,18 @@ def create_branded_ad_v5(ad_image_base64, deriv_badge_path, faded_background_pat
             
             # Draw TRANSPARENT subheadline background strip using alpha compositing
             logger.info(f"Drawing transparent subheadline strip with opacity {subheadline_bg_color[3]}/255")
-            composite_image = draw_transparent_rectangle(
-                composite_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 
-                subheadline_bg_color
-            )
+            # Background removed for cleaner look
+            # composite_image = draw_transparent_rectangle(
+            #     composite_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 
+            #     subheadline_bg_color
+            # )
             
             # Draw subheadline text (left-aligned)
             text_layer = Image.new('RGBA', composite_image.size, (0, 0, 0, 0))
             text_draw = ImageDraw.Draw(text_layer)
             
             subheadline_text_x = text_margin
-            subheadline_text_y = sub_bg_y1 + subheadline_bg_padding
+            subheadline_text_y = sub_bg_y1  # No padding needed without background
             current_y = subheadline_text_y
             
             for line in subheadline_lines:
@@ -2189,7 +2191,7 @@ def create_branded_ad_v6(ad_image_base64, deriv_badge_path, faded_background_pat
             badge_aspect_ratio = original_badge_width / original_badge_height
             
             # Calculate target size (15% of smaller ad dimension)
-            target_size = min(ad_width * 0.15, ad_height * 0.15)
+            target_size = min(ad_width * 0.20, ad_height * 0.20)
             
             # Maintain aspect ratio when resizing
             if badge_aspect_ratio > 1:
@@ -2320,39 +2322,26 @@ def create_branded_ad_v6(ad_image_base64, deriv_badge_path, faded_background_pat
             # 2 Check if Black Headline can be used directly without headline_bg, else use color palette from ad_image_color_palette with highest contrast, set headline box to be fully transparent
             headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0)], headline_box_region_ad_image_color_palette)
             logger.info(f"Headline box region ad image color palette contrast: {headline_box_region_ad_image_color_palette_contrast}")
-            if headline_box_region_ad_image_color_palette_contrast[0][-1] >= (len(headline_box_region_ad_image_color_palette)//2):
-                headline_text_color = (0,0,0)
-                headline_bg_color = (0,0,0,0)
+            # Use high contrast text colors for direct overlay
+            if is_majority_dark(headline_box_region_ad_image_color_palette):
+                headline_text_color = (255, 255, 255)  # White text for dark backgrounds
             else:
-                # Compute using color palette from ad_image_color_palette with highest contrast
-                headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors(ad_image_color_palette, headline_box_region_ad_image_color_palette)
-                if headline_box_region_ad_image_color_palette_contrast[0][-1] >= len(ad_image_color_palette):
-                    # Use ad_image_color_palette if possible
-                    headline_text_color = headline_box_region_ad_image_color_palette_contrast[0][0]
-                    headline_bg_color = (0,0,0,0)
-                else:
-                    # Case 1: Use Coral Red if Coral Red is there + white text
-                    # Case 2: Use the background color from the color palette with highest contrast
-                    # Use the background color from the color palette with highest contrast
-                    # Set Headline Text color to either black or white
-                    headline_bg_color = headline_box_region_ad_image_color_palette_contrast[0][0]
-                    headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0), (255,255,255)], [headline_bg_color])
-                    headline_text_color = headline_box_region_ad_image_color_palette_contrast[0][0]
-                    headline_bg_color +=(128, )
+                headline_text_color = (0, 0, 0)  # Black text for light backgrounds
                     
             
             # Draw TRANSPARENT headline background using alpha compositing
             # logger.info(f"Drawing transparent headline background with opacity {headline_bg_color[3]}/255")
-            composite_image = draw_transparent_rounded_rectangle(
-                composite_image, bg_x1, bg_y1, bg_x2, bg_y2, 
-                headline_bg_corner_radius, headline_bg_color
-            )
+            # Background removed for cleaner look
+            # composite_image = draw_transparent_rounded_rectangle(
+            #     composite_image, bg_x1, bg_y1, bg_x2, bg_y2, 
+            #     headline_bg_corner_radius, headline_bg_color
+            # )
             
             # Draw headline text
             text_layer = Image.new('RGBA', composite_image.size, (0, 0, 0, 0))
             text_draw = ImageDraw.Draw(text_layer)
             
-            headline_text_y = bg_y1 + headline_bg_padding
+            headline_text_y = bg_y1  # No padding needed without background
             current_y = headline_text_y
             
             for line in headline_lines:
@@ -2418,33 +2407,27 @@ def create_branded_ad_v6(ad_image_base64, deriv_badge_path, faded_background_pat
             sub_headline_box_region_ad_image_color_palette = get_dominant_color_from_region(ad_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 10)
             # 2 Check if Black Headline can be used directly without headline_bg, else use color palette from ad_image_color_palette with highest contrast, set headline box to be fully transparent
             sub_headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0), (255, 255, 255)], sub_headline_box_region_ad_image_color_palette)
-            if sub_headline_box_region_ad_image_color_palette_contrast[0][-1] >= (len(sub_headline_box_region_ad_image_color_palette)):
-                subheadline_text_color = sub_headline_box_region_ad_image_color_palette_contrast[0][0]
-                subheadline_bg_color = (0,0,0,0) # Transparent, remove the strip
+            # Use high contrast text colors for direct overlay without background
+            if is_majority_dark(sub_headline_box_region_ad_image_color_palette):
+                subheadline_text_color = (255, 255, 255)  # White text for dark backgrounds
             else:
-                # TODO: Add Grey Transparent Strip to the subheadline region
-                # 1 COmpute if the region is dark, if so, use white transparent strip, else use black transparent strip
-                if is_majority_dark(sub_headline_box_region_ad_image_color_palette):
-                    subheadline_bg_color = (255, 255, 255, 150) # White transparent strip
-                    subheadline_text_color = (0,0,0)
-                else:
-                    subheadline_bg_color = (0, 0, 0, 150) # Black transparent strip
-                    subheadline_text_color = (255, 255, 255)
+                subheadline_text_color = (0, 0, 0)  # Black text for light backgrounds
                 
 
             # Draw TRANSPARENT subheadline background strip using alpha compositing
             # logger.info(f"Drawing transparent subheadline strip with opacity {subheadline_bg_color[3]}/255")
-            composite_image = draw_transparent_rectangle(
-                composite_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 
-                subheadline_bg_color
-            )
+            # Background removed for cleaner look
+            # composite_image = draw_transparent_rectangle(
+            #     composite_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 
+            #     subheadline_bg_color
+            # )
             
             # Draw subheadline text (left-aligned)
             text_layer = Image.new('RGBA', composite_image.size, (0, 0, 0, 0))
             text_draw = ImageDraw.Draw(text_layer)
             
             subheadline_text_x = text_margin
-            subheadline_text_y = sub_bg_y1 + subheadline_bg_padding
+            subheadline_text_y = sub_bg_y1  # No padding needed without background
             current_y = subheadline_text_y
             
             for line in subheadline_lines:
@@ -2557,7 +2540,7 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             badge_aspect_ratio = original_badge_width / original_badge_height
             
             # Calculate target size (15% of smaller ad dimension)
-            target_size = min(ad_width * 0.15, ad_height * 0.15)
+            target_size = min(ad_width * 0.20, ad_height * 0.20)
             
             # Maintain aspect ratio when resizing
             if badge_aspect_ratio > 1:
@@ -2688,39 +2671,26 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             # 2 Check if Black Headline can be used directly without headline_bg, else use color palette from ad_image_color_palette with highest contrast, set headline box to be fully transparent
             headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0)], headline_box_region_ad_image_color_palette)
             logger.info(f"Headline box region ad image color palette contrast: {headline_box_region_ad_image_color_palette_contrast}")
-            if headline_box_region_ad_image_color_palette_contrast[0][-1] >= (len(headline_box_region_ad_image_color_palette)//2):
-                headline_text_color = (0,0,0)
-                headline_bg_color = (0,0,0,0)
+            # Use high contrast text colors for direct overlay
+            if is_majority_dark(headline_box_region_ad_image_color_palette):
+                headline_text_color = (255, 255, 255)  # White text for dark backgrounds
             else:
-                # Compute using color palette from ad_image_color_palette with highest contrast
-                headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors(ad_image_color_palette, headline_box_region_ad_image_color_palette)
-                if headline_box_region_ad_image_color_palette_contrast[0][-1] >= len(ad_image_color_palette):
-                    # Use ad_image_color_palette if possible
-                    headline_text_color = headline_box_region_ad_image_color_palette_contrast[0][0]
-                    headline_bg_color = (0,0,0,0)
-                else:
-                    # Case 1: Use Coral Red if Coral Red is there + white text
-                    # Case 2: Use the background color from the color palette with highest contrast
-                    # Use the background color from the color palette with highest contrast
-                    # Set Headline Text color to either black or white
-                    headline_bg_color = headline_box_region_ad_image_color_palette_contrast[0][0]
-                    headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0), (255,255,255)], [headline_bg_color])
-                    headline_text_color = headline_box_region_ad_image_color_palette_contrast[0][0]
-                    headline_bg_color +=(128, )
+                headline_text_color = (0, 0, 0)  # Black text for light backgrounds
                     
             
             # Draw TRANSPARENT headline background using alpha compositing
             # logger.info(f"Drawing transparent headline background with opacity {headline_bg_color[3]}/255")
-            composite_image = draw_transparent_rounded_rectangle(
-                composite_image, bg_x1, bg_y1, bg_x2, bg_y2, 
-                headline_bg_corner_radius, headline_bg_color
-            )
+            # Background removed for cleaner look
+            # composite_image = draw_transparent_rounded_rectangle(
+            #     composite_image, bg_x1, bg_y1, bg_x2, bg_y2, 
+            #     headline_bg_corner_radius, headline_bg_color
+            # )
             
             # Draw headline text
             text_layer = Image.new('RGBA', composite_image.size, (0, 0, 0, 0))
             text_draw = ImageDraw.Draw(text_layer)
             
-            headline_text_y = bg_y1 + headline_bg_padding
+            headline_text_y = bg_y1  # No padding needed without background
             current_y = headline_text_y
             
             for line in headline_lines:
@@ -2795,32 +2765,26 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             sub_headline_box_region_ad_image_color_palette = get_dominant_color_from_region(ad_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 10)
             # 2 Check if Black Headline can be used directly without headline_bg, else use color palette from ad_image_color_palette with highest contrast, set headline box to be fully transparent
             sub_headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0), (255, 255, 255)], sub_headline_box_region_ad_image_color_palette)
-            if sub_headline_box_region_ad_image_color_palette_contrast[0][-1] >= (len(sub_headline_box_region_ad_image_color_palette)):
-                subheadline_text_color = sub_headline_box_region_ad_image_color_palette_contrast[0][0]
-                subheadline_bg_color = (0,0,0,0) # Transparent, remove the strip
+            # Use high contrast text colors for direct overlay without background
+            if is_majority_dark(sub_headline_box_region_ad_image_color_palette):
+                subheadline_text_color = (255, 255, 255)  # White text for dark backgrounds
             else:
-                # TODO: Add Grey Transparent Strip to the subheadline region
-                # 1 COmpute if the region is dark, if so, use white transparent strip, else use black transparent strip
-                if is_majority_dark(sub_headline_box_region_ad_image_color_palette):
-                    subheadline_bg_color = (255, 255, 255, 150) # White transparent strip
-                    subheadline_text_color = (0,0,0)
-                else:
-                    subheadline_bg_color = (0, 0, 0, 150) # Black transparent strip
-                    subheadline_text_color = (255, 255, 255)
+                subheadline_text_color = (0, 0, 0)  # Black text for light backgrounds
             
             # Draw TRANSPARENT subheadline background strip using alpha compositing
             # logger.info(f"Drawing transparent subheadline strip with opacity {subheadline_bg_color[3]}/255")
-            composite_image = draw_transparent_rectangle(
-                composite_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 
-                subheadline_bg_color
-            )
+            # Background removed for cleaner look
+            # composite_image = draw_transparent_rectangle(
+            #     composite_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 
+            #     subheadline_bg_color
+            # )
             
             # Draw subheadline text (left-aligned)
             text_layer = Image.new('RGBA', composite_image.size, (0, 0, 0, 0))
             text_draw = ImageDraw.Draw(text_layer)
             
             subheadline_text_x = text_margin
-            subheadline_text_y = sub_bg_y1 + subheadline_bg_padding
+            subheadline_text_y = sub_bg_y1  # No padding needed without background
             current_y = subheadline_text_y
             
             for line in subheadline_lines:
@@ -2917,23 +2881,36 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
                 disclaimer_box_region_ad_image_color_palette
             )
             
-            # Select the color with best contrast
-            if disclaimer_box_region_ad_image_color_palette_contrast:
-                disclaimer_text_color = disclaimer_box_region_ad_image_color_palette_contrast[0][0]
-                
-                # If the best contrast is still poor, check if we need a background
-                if disclaimer_box_region_ad_image_color_palette_contrast[0][-1] < (len(disclaimer_box_region_ad_image_color_palette) // 2):
-                    # Poor contrast - might need a subtle background
-                    # Check if region is dark or light
-                    if is_majority_dark(disclaimer_box_region_ad_image_color_palette):
-                        disclaimer_text_color = (255, 255, 255)  # White text for dark backgrounds
-                    else:
-                        disclaimer_text_color = (0, 0, 0)  # Black text for light backgrounds
-                
-                logger.info(f"Selected disclaimer text color: {disclaimer_text_color}")
+            # Always add a semi-transparent background for disclaimer visibility
+            # Determine background color based on region darkness
+            if is_majority_dark(disclaimer_box_region_ad_image_color_palette):
+                # Dark region - use dark semi-transparent background with white text
+                disclaimer_bg_color = (0, 0, 0, 180)  # Black with 70% opacity
+                disclaimer_text_color = (255, 255, 255)  # White text
             else:
-                # Fallback to light gray
-                disclaimer_text_color = 'lightgray'
+                # Light region - use light semi-transparent background with black text
+                disclaimer_bg_color = (255, 255, 255, 180)  # White with 70% opacity
+                disclaimer_text_color = (0, 0, 0)  # Black text
+            
+            logger.info(f"Disclaimer background: {disclaimer_bg_color}, text color: {disclaimer_text_color}")
+            
+            # Draw disclaimer background rectangle with rounded corners
+            disclaimer_padding = max(8, int(ad_width * 0.01))  # Responsive padding
+            disclaimer_bg_x1 = max(0, disclaimer_bg_x1 - disclaimer_padding)
+            disclaimer_bg_y1 = max(0, disclaimer_bg_y1 - disclaimer_padding)
+            disclaimer_bg_x2 = min(ad_width, disclaimer_bg_x2 + disclaimer_padding)
+            disclaimer_bg_y2 = min(ad_height, disclaimer_bg_y2 + disclaimer_padding)
+            
+            # Draw rounded rectangle background
+            disclaimer_radius = max(4, int(ad_width * 0.005))  # Responsive corner radius
+            disclaimer_bg_layer = Image.new('RGBA', composite_image.size, (0, 0, 0, 0))
+            disclaimer_bg_draw = ImageDraw.Draw(disclaimer_bg_layer)
+            draw_rounded_rectangle(
+                disclaimer_bg_draw, disclaimer_bg_x1, disclaimer_bg_y1, 
+                disclaimer_bg_x2, disclaimer_bg_y2, disclaimer_radius, 
+                fill=disclaimer_bg_color
+            )
+            composite_image = Image.alpha_composite(composite_image, disclaimer_bg_layer)
             
             # Now draw the disclaimer text with the determined color
             text_layer = Image.new('RGBA', composite_image.size, (0, 0, 0, 0))
