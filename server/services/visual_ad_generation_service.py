@@ -791,7 +791,7 @@ class VisualAdGenerationService:
                 target_platform="WhatsApp/Telegram",
                 campaign_goal="user acquisition and engagement"
             )
-            logger.info(f"Step 2: Campaign description generated for {campaign_result}")
+
             from tools.simple_platform_rag import assess_and_retrieve_platform_context
             
             # Step 2.5: Assess and retrieve platform context
@@ -852,6 +852,7 @@ class VisualAdGenerationService:
                 
                 # Generate subheadline and copy text using specific extracted parameters and platform context
                 copy_result = copy_text_generator_func(
+                    product_name=product_name,
                     headline=headline_text,
                     extracted_params=extracted_params,
                     platform_context=platform_context,  # Now includes actual platform context
@@ -906,8 +907,8 @@ class VisualAdGenerationService:
                     target_audience="traders and potential investors"
                 )
 
-                final_copy = generate_final_copy("confidence", campaign, enhanced_copy)
-                final_copy = finalize_copy(final_copy, referral_link)
+                # final_copy = generate_final_copy("confidence", campaign, enhanced_copy)
+                final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
                 
                 # Create branded ad with overlay
                 deriv_badge_path = "images/deriv-wordmark horizontal-25 years-english.png"
