@@ -2,7 +2,7 @@ from typing import Annotated, List, Dict, Any
 from pydantic import BaseModel, Field
 from langchain_core.tools import tool, InjectedToolCallId  # type: ignore
 from langchain_core.runnables import RunnableConfig
-from services.creative_forge_service import CreativeForgeService
+from services.discord_midjourney_service import DiscordMidjourneyService
 from tools.utils.image_canvas_utils import (
     save_image_to_canvas,
     send_image_start_notification,
@@ -72,21 +72,23 @@ async def generate_image_by_midjourney_jaaz(
                     f"Failed to process input image: {first_image}. Please check if the image exists and is valid."
                 )
 
-        # Create Creative Forge service and generate image
-        creative_forge_service = CreativeForgeService()
-        result = await creative_forge_service.generate_image_by_midjourney(
+        # Create Discord Midjourney service and generate image
+        discord_service = DiscordMidjourneyService()
+        result = await discord_service.generate_image(
             prompt=prompt,
-            model="midjourney",
-            input_images=processed_input_images,
+            input_image_url=processed_input_images[0] if processed_input_images else None,
         )
 
         if not result:
-            raise Exception("No result returned from Midjourney generation")
+            raise Exception("No result returned from Discord Midjourney generation")
+
+        if result.get('error'):
+            raise Exception(f"Discord Midjourney generation failed: {result['error']}")
 
         # Process multiple images from the result
         images = result.get('images', [])
         if not images or len(images) == 0:
-            raise Exception("No images found in Midjourney result")
+            raise Exception("No images found in Discord Midjourney result")
 
         print(f"🎨 Midjourney generated {len(images)} images")
 

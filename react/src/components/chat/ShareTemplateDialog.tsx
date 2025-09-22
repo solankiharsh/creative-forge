@@ -13,7 +13,7 @@ import { useCanvas } from "@/contexts/canvas"
 import type {
   ExcalidrawElement,
   ExcalidrawImageElement,
-} from "@excalidraw/excalidraw/types/element/types"
+} from "@excalidraw/excalidraw/dist/types/excalidraw/element/types"
 import { toast } from "sonner"
 import { Share2 } from "lucide-react"
 import { Message } from "@/types/types"

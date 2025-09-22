@@ -52,5 +52,19 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
+    rollupOptions: {
+      external: [],
+      output: {
+        manualChunks: {
+          'excalidraw': ['@excalidraw/excalidraw']
+        }
+      }
+    },
+    commonjsOptions: {
+      include: [/node_modules/]
+    }
   },
+  optimizeDeps: {
+    include: ['@excalidraw/excalidraw']
+  }
 })
