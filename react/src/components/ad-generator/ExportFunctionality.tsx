@@ -4,13 +4,13 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { 
-  Download, 
-  FileText, 
-  Image, 
-  FileImage, 
-  FilePdf, 
-  Share2, 
+import {
+  Download,
+  FileText,
+  Image,
+  FileImage,
+  FilePdf,
+  Share2,
   Copy,
   Check,
   Settings,
@@ -116,19 +116,19 @@ export default function ExportFunctionality({ data, className }: ExportFunctiona
   const exportAsPDF = useCallback(async () => {
     setIsExporting(true)
     setExportProgress(0)
-    
+
     try {
       // Simulate PDF generation progress
       for (let i = 0; i <= 100; i += 10) {
         setExportProgress(i)
         await new Promise(resolve => setTimeout(resolve, 100))
       }
-      
+
       // In a real implementation, you would use a library like jsPDF or Puppeteer
       // For now, we'll create a downloadable text file
       const pdfContent = generatePDFContent(data, exportOptions)
       downloadFile(pdfContent, 'campaign-report.pdf', 'application/pdf')
-      
+
     } catch (error) {
       console.error('PDF export failed:', error)
     } finally {
@@ -141,19 +141,19 @@ export default function ExportFunctionality({ data, className }: ExportFunctiona
   const exportAsImages = useCallback(async () => {
     setIsExporting(true)
     setExportProgress(0)
-    
+
     try {
       // Simulate image export progress
       for (let i = 0; i <= 100; i += 20) {
         setExportProgress(i)
         await new Promise(resolve => setTimeout(resolve, 150))
       }
-      
+
       // In a real implementation, you would capture canvas elements or generate images
       // For now, we'll create a placeholder
       const imageData = generateImageData(data)
       downloadFile(imageData, 'visual-ads.zip', 'application/zip')
-      
+
     } catch (error) {
       console.error('Image export failed:', error)
     } finally {
@@ -264,18 +264,16 @@ Description: ${idea.description}
               {exportFormats.map((format) => (
                 <Card
                   key={format.id}
-                  className={`cursor-pointer transition-all ${
-                    selectedFormat === format.id
+                  className={`cursor-pointer transition-all ${selectedFormat === format.id
                       ? 'bg-blue-900/20 border-blue-500'
                       : 'bg-slate-800 border-slate-700 hover:border-slate-600'
-                  }`}
+                    }`}
                   onClick={() => setSelectedFormat(format.id)}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-center gap-3">
-                      <div className={`p-2 rounded-lg ${
-                        selectedFormat === format.id ? 'bg-blue-500' : 'bg-slate-700'
-                      }`}>
+                      <div className={`p-2 rounded-lg ${selectedFormat === format.id ? 'bg-blue-500' : 'bg-slate-700'
+                        }`}>
                         {format.icon}
                       </div>
                       <div>
@@ -322,7 +320,7 @@ Description: ${idea.description}
                   />
                 </div>
               </div>
-              
+
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Layout Style</label>
@@ -428,7 +426,7 @@ export function QuickCopy({ data, className }: { data: ExportData, className?: s
     <div className={className}>
       <div className="space-y-4">
         <h3 className="text-lg font-semibold text-white">Quick Copy</h3>
-        
+
         {/* Headlines */}
         <div className="space-y-2">
           <h4 className="text-sm font-medium text-slate-300">Headlines</h4>
