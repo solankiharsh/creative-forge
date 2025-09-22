@@ -70,7 +70,7 @@ Return ONLY the polished copy as plain text, including the `<a href=referalLink>
     Brand Tone: {campaign.brand_tone}
     Target Audience: {campaign.target_audience}
 
-    Transform this copy into a 2 liner more compelling, action-oriented version that:
+    Transform this copy into a 2 liner (maximum 15 tokens) more compelling, action-oriented version that:
     1. Retains and enhances the `{psychology_technique}` psychological technique
     2. Resonates strongly with the target audience
     3. Includes the `<a href=referalLink>.....</a>` tag where users would naturally click to take action
@@ -135,6 +135,14 @@ Return ONLY the polished copy as plain text, including the `<a href=referalLink>
         
         return fallback_copy
 
-def finalize_copy(copy:str, referal_link:str) -> str:
-    return copy.replace("referalLink", f"\"{referal_link}\"")
+def finalize_copy(caption:str, referal_link:str, psychology_technique: str, campaign: AdCampaign, copy: SimpleCopy) -> str:
+    if is_valid_link_usage(caption):
+        # Just replace the referalLink with the referal_link
+        logger.info(f"Caption already contains the tag <a href=referalLink>.....</a>")
+        return caption.replace("referalLink", f"\"{referal_link}\"")
+    else:
+        # Use AI To inject the tag
+        logger.info(f"Additional Step to inject the tag <a href=referalLink>.....</a> into the copy")
+        final_copy = generate_final_copy(psychology_technique, campaign, copy)
+        return final_copy.replace("referalLink", f"\"{referal_link}\"")
 

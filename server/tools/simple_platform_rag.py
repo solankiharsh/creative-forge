@@ -50,6 +50,7 @@ def assess_context_needs(campaign: AdCampaign) -> PlatformContextAssessment:
 Available platforms for additional context: f{available_platforms}
 
 Campaign Strategy:
+- Campaign Brief: {campaign.campaign_brief}
 - Primary Objective: {campaign.primary_objective}
 - Brand Tone: {campaign.brand_tone}
 - Target Audience: {campaign.target_audience}
