@@ -95,6 +95,16 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'api_key': '',
         'is_custom': True,
     },
+    'discord_midjourney': {
+        'models': {
+            'midjourney-discord': {'type': 'image'},
+        },
+        'bot_token': '',
+        'application_id': '',
+        'channel_id': '',
+        'guild_id': '',
+        'is_custom': True,
+    },
 }
 
 SERVER_DIR = os.path.dirname(os.path.dirname(__file__))

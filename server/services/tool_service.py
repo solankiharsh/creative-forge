@@ -57,6 +57,11 @@ from tools.generate_video_by_freepik import generate_video_by_freepik
 from tools.generate_video_by_freepik_enhanced import generate_video_by_freepik_enhanced
 from tools.generate_image_by_freepik_imagen3 import generate_image_by_freepik_imagen3
 from tools.generate_image_by_midjourney_jaaz import generate_image_by_midjourney_jaaz
+from tools.generate_image_by_midjourney_enhanced import (
+    generate_image_by_midjourney_enhanced,
+    generate_midjourney_variations,
+    upscale_midjourney_image,
+)
 from services.config_service import config_service
 from services.db_service import db_service
 
@@ -114,6 +119,24 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "image",
         "provider": "creativeforge",
         "tool_function": generate_image_by_midjourney_jaaz,
+    },
+    "generate_image_by_midjourney_enhanced": {
+        "display_name": "Midjourney Enhanced",
+        "type": "image",
+        "provider": "creativeforge",
+        "tool_function": generate_image_by_midjourney_enhanced,
+    },
+    "generate_midjourney_variations": {
+        "display_name": "Midjourney Variations",
+        "type": "image",
+        "provider": "creativeforge",
+        "tool_function": generate_midjourney_variations,
+    },
+    "upscale_midjourney_image": {
+        "display_name": "Midjourney Upscale",
+        "type": "image",
+        "provider": "creativeforge",
+        "tool_function": upscale_midjourney_image,
     },
     "generate_image_by_doubao_seedream_3_jaaz": {
         "display_name": "Doubao Seedream 3",

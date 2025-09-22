@@ -1,0 +1,25 @@
+{
+  "discord_midjourney": {
+    "models": {
+      "midjourney-discord": {
+        "type": "image",
+        "description": "Discord Midjourney bot integration for high-quality image generation"
+      }
+    },
+    "bot_token": "",
+    "application_id": "936929561302675456",
+    "channel_id": "",
+    "guild_id": "",
+    "is_custom": true,
+    "settings": {
+      "default_timeout": 300,
+      "max_retries": 3,
+      "retry_delay": 5,
+      "supported_aspect_ratios": ["1:1", "16:9", "9:16", "4:3", "3:4", "2:3", "3:2"],
+      "supported_versions": ["v6", "v5.2", "v5.1"],
+      "default_version": "v6",
+      "default_quality": "1",
+      "default_style": "raw"
+    }
+  }
+}
