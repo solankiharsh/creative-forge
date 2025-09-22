@@ -334,24 +334,35 @@ def propose_creative_branches(
 
     prompt = f"""
     <objective>
-    Generate 5 distinct hook archetype approaches for headlines about: {extracted_params['core_concept']}
+    Generate 5 distinct psychological hook approaches for headlines about: {extracted_params['core_concept']}
+    Focus on creating curiosity and emotional connection WITHOUT directly mentioning the product name.
     </objective>
 
     <context>
-    Campaign: {extracted_params['core_concept']}
+    Product: {extracted_params.get('product_name', 'Trading Product')}
+    Core Concept: {extracted_params['core_concept']}
     Key Benefits: {', '.join(extracted_params.get('competitive_advantages', []))}
     Risk as Benefit: {extracted_params.get('risk_as_benefit', '')}
-    Target: WhatsApp/Telegram ads for trading products
+    Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
+    Platform: WhatsApp/Telegram ads for trading products
     </context>
 
-    <task>
-    Propose 5 DIFFERENT hook archetype branches:
+    <psychological_approach>
+    Headlines should create curiosity or emotional connection that makes users think:
+    - "What if I could...?"
+    - "How can I...?"
+    - "Why don't I...?"
+    The subheadline will later answer with product-specific benefits.
+    </psychological_approach>
 
-    Branch 1: Question Hook - Build intrigue through strategic questions
-    Branch 2: Negative Hook - Address fears and pain points directly
-    Branch 3: Hype/Trend Hook - Leverage social proof and trending momentum
-    Branch 4: Price/Value Hook - Lead with tangible rewards and benefits
-    Branch 5: Command Hook - Direct action with identity positioning
+    <task>
+    Propose 5 DIFFERENT psychological hook archetype branches:
+
+    Branch 1: Question Hook - Use direct questions that create curiosity
+    Branch 2: Statement Hook - Make bold, intriguing statements
+    Branch 3: Challenge Hook - Address current limitations and frustrations
+    Branch 4: Emotional Hook - Connect with desires, fears, and aspirations
+    Branch 5: Curiosity Hook - Hint at secrets, strategies, or exclusive knowledge
 
     Return ONLY valid JSON:
     {{
@@ -359,47 +370,47 @@ def propose_creative_branches(
             {{
                 "id": "b1",
                 "approach": "Question Hook",
-                "hook_pattern": "Questions (4 distinct types required)",
+                "hook_pattern": "What if...?/How can...?/Why don't...?/What's the secret...?",
                 "psychological_trigger": "curiosity",
-                "voice": "professional",
-                "direction": "Build intrigue through strategic questions",
-                "sample_headline": "Want bigger rewards?"
+                "voice": "intriguing",
+                "direction": "Use direct questions that create curiosity",
+                "sample_headline": "What if you could turn volatility into profit?"
             }},
             {{
                 "id": "b2",
-                "approach": "Negative Hook",
-                "hook_pattern": "Never/Stop/No more...",
-                "psychological_trigger": "loss_aversion",
-                "voice": "direct",
-                "direction": "Address fears and pain points directly",
-                "sample_headline": "Never lose again"
+                "approach": "Statement Hook",
+                "hook_pattern": "The secret to.../Some traders never.../The difference between.../The way to...",
+                "psychological_trigger": "intrigue",
+                "voice": "authoritative",
+                "direction": "Make bold, intriguing statements",
+                "sample_headline": "The secret to building wealth in uncertain times"
             }},
             {{
                 "id": "b3",
-                "approach": "Hype/Trend Hook",
-                "hook_pattern": "Market's/Everyone's/Now...",
-                "psychological_trigger": "FOMO",
-                "voice": "engaging",
-                "direction": "Leverage social proof and trending momentum",
-                "sample_headline": "Market's heating up"
+                "approach": "Challenge Hook",
+                "hook_pattern": "Stop.../Don't settle.../Your current.../Why are you...",
+                "psychological_trigger": "dissatisfaction",
+                "voice": "direct",
+                "direction": "Address current limitations and frustrations",
+                "sample_headline": "Stop letting market swings control your emotions"
             }},
             {{
                 "id": "b4",
-                "approach": "Price/Value Hook",
-                "hook_pattern": "$X/Win/Free...",
-                "psychological_trigger": "scarcity",
-                "voice": "Any",
-                "direction": "Lead with tangible rewards and benefits",
-                "sample_headline": "Win £2K today"
+                "approach": "Emotional Hook",
+                "hook_pattern": "Finally.../Your path to.../The way to.../Don't miss...",
+                "psychological_trigger": "desire",
+                "voice": "inspiring",
+                "direction": "Connect with desires, fears, and aspirations",
+                "sample_headline": "Finally, a way to profit in any market"
             }},
             {{
                 "id": "b5",
-                "approach": "Command Hook",
-                "hook_pattern": "Join/Start/Trade...",
-                "psychological_trigger": "altercasting",
-                "voice": "Any",
-                "direction": "Direct action with identity positioning",
-                "sample_headline": "Join 2.5M users"
+                "approach": "Curiosity Hook",
+                "hook_pattern": "What pros know.../The strategy that.../What's the difference.../The secret...",
+                "psychological_trigger": "exclusivity",
+                "voice": "mysterious",
+                "direction": "Hint at secrets, strategies, or exclusive knowledge",
+                "sample_headline": "What successful traders know that you don't"
             }}
         ]
     }}
@@ -540,24 +551,40 @@ def expand_single_branch(
     </hook_archetype_focus>
 
     <requirements>
-    - All headlines MUST follow this branch's hook archetype strictly
-    - Target 25-35 characters each (up to 40 acceptable)
+    - All headlines MUST follow this branch's psychological hook archetype strictly
+    - Create curiosity and emotional connection WITHOUT directly mentioning product name
+    - Target 25-40 characters each (WhatsApp/Telegram optimized)
     - British spelling, sentence case
     - No periods unless strong statements
-    - Each headline must be distinct but unified by the hook archetype
+    - Each headline must be distinct but unified by the psychological approach
+    - Headlines should make users think "What if...?" or "How can I...?"
     </requirements>
 
     <generation_context>
-    Core Idea: {extracted_params['core_concept']}
+    Product: {extracted_params.get('product_name', 'Trading Product')}
+    Core Concept: {extracted_params['core_concept']}
     Key Benefits: {', '.join(extracted_params.get('competitive_advantages', []))}
     Risk as Benefit: {extracted_params.get('risk_as_benefit', '')}
-    Target: WhatsApp/Telegram ads for trading products
-    Style: Professional, direct, sales-focused
+    Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
+    Platform: WhatsApp/Telegram ads for trading products
+    Approach: Psychological engagement, not direct product promotion
     </generation_context>
 
+    <psychological_focus>
+    Headlines should create curiosity about the benefits without naming the product.
+    The subheadline will later provide the product-specific answer.
+    Use specific hook patterns based on the branch approach:
+    - Question Hooks: "What if...?", "How can...?", "Why don't...?", "What's the secret...?"
+    - Statement Hooks: "The secret to...", "Some traders never...", "The difference between...", "The way to..."
+    - Challenge Hooks: "Stop...", "Don't settle...", "Your current...", "Why are you..."
+    - Emotional Hooks: "Finally...", "Your path to...", "The way to...", "Don't miss..."
+    - Curiosity Hooks: "What pros know...", "The strategy that...", "What's the difference...", "The secret..."
+    Focus on emotions, desires, challenges, and aspirations related to: {extracted_params['core_concept']}
+    </psychological_focus>
+
     <task>
-    Generate exactly 4 headlines that exemplify this hook archetype approach.
-    Each should be unique but unified by the hook strategy.
+    Generate exactly 4 headlines that exemplify this psychological hook archetype approach.
+    Each should create curiosity or emotional connection that makes users want to know more.
 
     Return ONLY valid JSON:
     {{
@@ -599,24 +626,40 @@ def generate_headlines_direct(
     """Generate headlines using direct approach (fallback)"""
 
     prompt = f"""
-    Generate {num_headlines} compelling headlines for this trading platform campaign:
+    Generate {num_headlines} psychological headlines for this trading platform campaign:
 
-    Core Idea: {extracted_params['core_concept']}
+    Product: {extracted_params.get('product_name', 'Trading Product')}
+    Core Concept: {extracted_params['core_concept']}
     Key Benefits: {', '.join(extracted_params.get('competitive_advantages', []))}
     Risk as Benefit: {extracted_params.get('risk_as_benefit', '')}
-    Target: WhatsApp/Telegram ads for trading products
-    Style: Professional, direct, sales-focused
+    Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
+    Platform: WhatsApp/Telegram ads for trading products
+
+    Psychological Approach:
+    - Create curiosity and emotional connection WITHOUT directly mentioning product name
+    - Use specific hook patterns: questions, statements, challenges, emotions, curiosity
+    - Make users think "What if...?" or "How can I...?" or "What's the secret...?"
+    - Focus on emotions, desires, challenges, and aspirations
+    - The subheadline will later provide the product-specific answer
+
+    Hook Patterns to Use:
+    1. Question Hooks: "What if...?", "How can...?", "Why don't...?", "What's the secret...?"
+    2. Statement Hooks: "The secret to...", "Some traders never...", "The difference between...", "The way to..."
+    3. Challenge Hooks: "Stop...", "Don't settle...", "Your current...", "Why are you..."
+    4. Emotional Hooks: "Finally...", "Your path to...", "The way to...", "Don't miss..."
+    5. Curiosity Hooks: "What pros know...", "The strategy that...", "What's the difference...", "The secret..."
 
     Requirements:
-    - Target 25-35 characters each (up to 40 acceptable)
+    - Target 25-40 characters each (WhatsApp/Telegram optimized)
     - British spelling, sentence case
-    - Use power words: profit, win, trade, earn, start, join
-    - Apply psychological triggers: FOMO, scarcity, social proof
+    - Use specific hook patterns above
+    - Focus on benefits and outcomes, not product features
+    - Stay within 40 chars and avoid fully spelling out the product
 
     Return exactly {num_headlines} headlines as JSON:
     {{
         "headlines": [
-            {{"text": "Headline here", "char_count": 20}}
+            {{"text": "What if you could turn volatility into profit?", "char_count": 40, "psychological_trigger": "curiosity"}}
         ]
     }}
     """
