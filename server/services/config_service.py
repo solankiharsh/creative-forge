@@ -99,10 +99,10 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'models': {
             'midjourney-discord': {'type': 'image'},
         },
-        'bot_token': '',
-        'application_id': '1418574131804246086',  # Your provided app ID
-        'channel_id': '1418572274247925762',  # Channel where the bot will send commands
-        'guild_id': '1418572272289054861',    # Discord server ID
+        'bot_token': os.getenv('DISCORD_MIDJOURNEY_BOT_TOKEN', ''),
+        'application_id': os.getenv('DISCORD_MIDJOURNEY_APPLICATION_ID', ''),
+        'channel_id': os.getenv('DISCORD_MIDJOURNEY_CHANNEL_ID', ''),
+        'guild_id': os.getenv('DISCORD_MIDJOURNEY_GUILD_ID', ''),
         'is_custom': True,
     },
 }
