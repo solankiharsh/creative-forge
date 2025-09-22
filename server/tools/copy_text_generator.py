@@ -229,7 +229,7 @@ def copy_text_generator_impl(
         1. Sub-Headline (7 to 15 tokens): Expand on the headline with product: {product_name}, and how it is relevant andcan help the user with the benefit
         2. Copy Body (10 to 15 tokens, maximum 15 tokens): 
            - Apply {technique['name']} psychological technique
-           - Include relevant platform context if provided, and platform name mentioning for benefit explanation
+           - Include relevant platform context and name mentioning for benefit explanation, if provided in the PLATFORM CONTEXT section if provided
            - Use {tone['copy_style']} voice
            - Include strategic emoji placement
            - End with clear call-to-action
