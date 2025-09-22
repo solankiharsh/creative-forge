@@ -89,57 +89,74 @@ def image_to_base64(image):
 
 
 def get_font(size, font_path=None, bold=False):
-    """Get Inter font with specified size and weight"""
+    """Get a reliable TrueType font with specified size and weight.
+
+    Robust lookup order:
+    1) Explicit `font_path` if provided
+    2) Bundled Inter static fonts (server/asset/Inter/static/...)
+    3) Bundled Inter variable font (server/asset/Inter/Inter-VariableFont_opsz,wght.ttf)
+    4) Common system fonts (Arial/DejaVu)
+    5) Final fallback: PIL default (note: fixed small size)
+    """
     try:
+        # 1) Explicit path
         if font_path and os.path.exists(font_path):
             return ImageFont.truetype(font_path, size)
-        
-        # Inter font options from asset directory
+
+        # 2) Bundled Inter static fonts
         script_dir = os.path.dirname(os.path.abspath(__file__))
         server_dir = os.path.dirname(script_dir)
         inter_dir = os.path.join(server_dir, "asset", "Inter")
-        
+        inter_static_dir = os.path.join(inter_dir, "static")
+
+        inter_static_bold = os.path.join(inter_static_dir, "Inter_24pt-ExtraBold.ttf")
+        inter_static_regular = os.path.join(inter_static_dir, "Inter_24pt-Regular.ttf")
+
+        candidate_paths = []
         if bold:
-            inter_bold_path = os.path.join(inter_dir, "Inter_24pt-ExtraBold.ttf")
-            if os.path.exists(inter_bold_path):
-                return ImageFont.truetype(inter_bold_path, size)
+            candidate_paths.append(inter_static_bold)
         else:
-            inter_regular_path = os.path.join(inter_dir, "Inter_24pt-Regular.ttf")
-            if os.path.exists(inter_regular_path):
-                return ImageFont.truetype(inter_regular_path, size)
-        
-        # Fallback to system Arial fonts if Inter not found
+            candidate_paths.append(inter_static_regular)
+
+        # 3) Inter variable font as a backup
+        inter_variable = os.path.join(inter_dir, "Inter-VariableFont_opsz,wght.ttf")
+        candidate_paths.append(inter_variable)
+
+        # 4) Common system fonts
         if bold:
-            arial_bold_options = [
-                "arialbd.ttf",              # Windows
-                "Arial Bold.ttf",           # macOS
-                "Arial-Bold.ttf",           # Alternative macOS
-                "Arial-BoldMT.ttf",         # Alternative
-                "/System/Library/Fonts/Arial Bold.ttf",  # Full macOS path
-                "C:/Windows/Fonts/arialbd.ttf"           # Full Windows path
-            ]
-            font_options = arial_bold_options
+            candidate_paths.extend([
+                "arialbd.ttf",  # Windows relative lookup
+                "/System/Library/Fonts/Arial Bold.ttf",  # macOS
+                "C:/Windows/Fonts/arialbd.ttf",          # Windows absolute
+                "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",  # Linux
+            ])
         else:
-            arial_regular_options = [
-                "arial.ttf",                # Windows
-                "Arial.ttf",                # macOS
-                "Arial.ttc",                # Alternative
-                "/System/Library/Fonts/Arial.ttf",       # Full macOS path
-                "C:/Windows/Fonts/arial.ttf"             # Full Windows path
-            ]
-            font_options = arial_regular_options
-        
-        for font_name in font_options:
+            candidate_paths.extend([
+                "arial.ttf",
+                "/System/Library/Fonts/Arial.ttf",
+                "C:/Windows/Fonts/arial.ttf",
+                "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            ])
+
+        for p in candidate_paths:
             try:
-                return ImageFont.truetype(font_name, size)
-            except:
+                if p and os.path.exists(p):
+                    logger.info(f"Loaded font: {p} size={size} bold={bold}")
+                    return ImageFont.truetype(p, size)
+                # Some platforms allow passing names (e.g., "arial.ttf") without exists()
+                font = ImageFont.truetype(p, size)
+                logger.info(f"Loaded system font by name: {p} size={size} bold={bold}")
+                return font
+            except Exception:
                 continue
-                
+
     except Exception as e:
         logger.warning(f"Font loading failed: {e}")
-    
-    # Fallback to default font
-    logger.info("Using default font (Inter/Arial not found)")
+
+    # 5) Final fallback: PIL default (fixed small size)
+    logger.warning("Falling back to PIL default font; text may appear small. Consider installing Inter/DejaVu.")
     return ImageFont.load_default()
 
 def wrap_text(text, font, max_width):
@@ -2539,8 +2556,8 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             original_badge_width, original_badge_height = badge.size
             badge_aspect_ratio = original_badge_width / original_badge_height
             
-            # Calculate target size (15% of smaller ad dimension)
-            target_size = min(ad_width * 0.20, ad_height * 0.20)
+            # Calculate target size (messaging previews need a larger badge footprint)
+            target_size = min(ad_width * 0.26, ad_height * 0.26)
             
             # Maintain aspect ratio when resizing
             if badge_aspect_ratio > 1:
@@ -2572,7 +2589,7 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             logger.error(f"Failed to overlay badge: {e}")
             # Set fallback badge boundaries
             margin = max(10, int(ad_width * 0.04))
-            fallback_size = int(min(ad_width * 0.15, ad_height * 0.15))
+            fallback_size = int(min(ad_width * 0.22, ad_height * 0.22))
             badge_boundaries = {
                 'x1': margin, 'y1': margin,
                 'x2': margin + fallback_size, 'y2': margin + fallback_size
@@ -2583,20 +2600,20 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
         min_dimension = min(ad_width, ad_height)
         
         # Spacing calculations
-        badge_headline_spacing = max(12, int(ad_height * 0.015))
-        subheadline_disclaimer_spacing = max(8, int(ad_height * 0.01))
+        badge_headline_spacing = max(14, int(ad_height * 0.02))
+        subheadline_disclaimer_spacing = max(10, int(ad_height * 0.012))
         
         # Font sizes relative to image size
-        headline_font_size = max(16, int(ad_width * 0.05))
-        subheadline_font_size = max(14, int(ad_width * 0.035))
-        disclaimer_font_size = max(10, int(ad_width * 0.025))
+        headline_font_size = max(20, int(ad_width * 0.065))
+        subheadline_font_size = max(18, int(ad_width * 0.048))
+        disclaimer_font_size = max(12, int(ad_width * 0.028))
         
         # Background padding calculations
-        headline_bg_padding = max(8, int(min_dimension * 0.02))
-        subheadline_bg_padding = max(6, int(min_dimension * 0.015))
+        headline_bg_padding = max(10, int(min_dimension * 0.024))
+        subheadline_bg_padding = max(8, int(min_dimension * 0.018))
         
         # Corner radius calculations
-        headline_bg_corner_radius = max(4, min(20, int(ad_width * 0.01)))
+        headline_bg_corner_radius = max(5, min(24, int(ad_width * 0.012)))
         
         logger.info(f"Transparency settings - Headline: RGBA{headline_bg_color}, Subheadline: RGBA{subheadline_bg_color}")
         
@@ -2738,7 +2755,7 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
                     total_subheadline_height += subheadline_line_spacing
             
             # Calculate spacing between headline and subheadline
-            headline_subheadline_spacing = max(10, int(ad_height * 0.02))
+            headline_subheadline_spacing = max(14, int(ad_height * 0.028))
             
             # Position subheadline below headline (accounting for headline's background rectangle)
             # If headline exists, use its bottom boundary (bg_y2), otherwise use the badge bottom + spacing
