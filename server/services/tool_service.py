@@ -4,6 +4,8 @@ from langchain_core.tools import BaseTool
 from models.tool_model import ToolInfo
 from tools.comfy_dynamic import build_tool
 from tools.write_plan import write_plan_tool
+from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
+from tools.enhanced_image_generation_tool import enhanced_image_generation_tool
 from tools.generate_image_by_gpt_image_1_jaaz import generate_image_by_gpt_image_1_jaaz
 from tools.generate_image_by_imagen_4_jaaz import generate_image_by_imagen_4_jaaz
 from tools.generate_image_by_imagen_4_replicate import (
@@ -50,7 +52,10 @@ from tools.generate_image_by_recraft_v3_replicate import (
     generate_image_by_recraft_v3_replicate,
 )
 from tools.generate_video_by_hailuo_02_jaaz import generate_video_by_hailuo_02_jaaz
-from tools.generate_video_by_veo3_fast_jaaz import generate_video_by_veo3_fast_jaaz
+from tools.generate_video_by_veo3_google import generate_video_by_veo3_google
+from tools.generate_video_by_freepik import generate_video_by_freepik
+from tools.generate_video_by_freepik_enhanced import generate_video_by_freepik_enhanced
+from tools.generate_image_by_freepik_imagen3 import generate_image_by_freepik_imagen3
 from tools.generate_image_by_midjourney_jaaz import generate_image_by_midjourney_jaaz
 from services.config_service import config_service
 from services.db_service import db_service
@@ -164,11 +169,29 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "provider": "volces",
         "tool_function": generate_video_by_seedance_v1_lite_i2v,
     },
-    "generate_video_by_veo3_fast_jaaz": {
-        "display_name": "Veo3 Fast",
+    "generate_video_by_veo3_google": {
+        "display_name": "Veo3 Google",
         "type": "video",
-        "provider": "creativeforge",
-        "tool_function": generate_video_by_veo3_fast_jaaz,
+        "provider": "google",
+        "tool_function": generate_video_by_veo3_google,
+    },
+    "generate_video_by_freepik": {
+        "display_name": "Freepik Video Animate",
+        "type": "video",
+        "provider": "freepik",
+        "tool_function": generate_video_by_freepik,
+    },
+    "generate_image_by_freepik_imagen3": {
+        "display_name": "Freepik Imagen3",
+        "type": "image",
+        "provider": "freepik",
+        "tool_function": generate_image_by_freepik_imagen3,
+    },
+    "generate_video_by_freepik_enhanced": {
+        "display_name": "Freepik Video Enhanced",
+        "type": "video",
+        "provider": "freepik",
+        "tool_function": generate_video_by_freepik_enhanced,
     },
     # ---------------
     # Replicate Tools
@@ -214,6 +237,23 @@ class ToolService:
             }
         except ImportError as e:
             print(f"❌ Failed to register required tools write_plan: {e}")
+
+        try:
+            self.tools["enhanced_intelligent_headline_tool"] = {
+                "provider": "system",
+                "tool_function": enhanced_intelligent_headline_tool,
+            }
+        except ImportError as e:
+            print(f"❌ Failed to register required tools enhanced_intelligent_headline_tool: {e}")
+
+        # Temporarily disable enhanced_image_generation_tool to debug "Thinking..." issue
+        # try:
+        #     self.tools["enhanced_image_generation_tool"] = {
+        #         "provider": "system",
+        #         "tool_function": enhanced_image_generation_tool,
+        #     }
+        # except ImportError as e:
+        #     print(f"❌ Failed to register required tools enhanced_image_generation_tool: {e}")
 
     def register_tool(self, tool_id: str, tool_info: ToolInfo):
         """Register a single tool"""

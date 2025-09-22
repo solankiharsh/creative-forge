@@ -34,10 +34,10 @@ class ClaudeService:
                     anthropic_config = config_service.app_config.get('anthropic', {})
                     self.api_key = anthropic_config.get('api_key', '')
                 except Exception as e:
-                    logger.warning(f"Could not load config service: {e}")
+                    logger.warning("Could not load config service")
             
             if not self.api_key:
-                logger.warning("ANTHROPIC_API_KEY not found in environment variables or config")
+                logger.warning("Anthropic API key not configured")
                 return False
                 
             self.client = AsyncAnthropic(api_key=self.api_key)
@@ -45,7 +45,7 @@ class ClaudeService:
             logger.info("Claude service initialized successfully")
             return True
         except Exception as e:
-            logger.error(f"Failed to initialize Claude service: {e}")
+            logger.error("Failed to initialize Claude service")
             return False
     
     def _get_emotional_triggers_prompt(self) -> str:

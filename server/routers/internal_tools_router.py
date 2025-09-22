@@ -6,7 +6,7 @@ Provides direct access to tool functions without cloud dependencies
 import logging
 from typing import Dict, Any, List, Optional
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # Import the tools directly (only the working ones)
 from tools.generate_image_by_flux_1_1_pro_jaaz import generate_image_by_flux_1_1_pro
@@ -20,8 +20,7 @@ from tools.generate_image_by_ideogram3_bal_jaaz import generate_image_by_ideogra
 from tools.generate_image_by_imagen_4_jaaz import generate_image_by_imagen_4_jaaz
 from tools.generate_image_by_gpt_image_1_jaaz import generate_image_by_gpt_image_1_jaaz
 from tools.generate_image_by_midjourney_jaaz import generate_image_by_midjourney_jaaz
-from tools.intelligent_headline_tool import intelligent_headline_tool
-from tools.create_scroll_stopping_headlines_by_azita import create_scroll_stopping_headlines_by_azita
+from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/internal-tools", tags=["internal-tools"])
@@ -38,13 +37,35 @@ class ImageGenerationResponse(BaseModel):
     error: Optional[str] = None
 
 class HeadlineGenerationRequest(BaseModel):
-    campaign_description: str
-    num_headlines: int = 10
-    style: str = "professional"
+    campaign_objective: str = Field(
+        default="drive_sales",
+        description="Campaign objective: brand_awareness, lead_generation, customer_retention, engagement, drive_sales, or talent_acquisition"
+    )
+    unique_selling_proposition: str = Field(
+        description="The main USP or value proposition for the headline"
+    )
+    brand_tone: str = Field(
+        default="professional",
+        description="Brand tone: expert_authoritative, professional, casual_friendly, trendy_hip, fun_playful, or urgent_action"
+    )
+    target_audience: str = Field(
+        default="general",
+        description="Target audience description"
+    )
+    competitive_context: Optional[str] = Field(
+        default=None,
+        description="Competitive positioning context"
+    )
+    synthesis_approach: str = Field(
+        default="auto",
+        description="Synthesis approach: 2_layer, 3_layer, or auto"
+    )
 
 class HeadlineGenerationResponse(BaseModel):
     success: bool
-    headlines: List[str] = []
+    headlines: List[Dict[str, Any]] = []
+    method: str = ""
+    quality_score: float = 0.0
     error: Optional[str] = None
 
 # Image Generation Endpoints
@@ -370,7 +391,7 @@ async def generate_image_midjourney(request: ImageGenerationRequest):
 # Headline Generation Endpoints
 @router.post("/generate-headlines/intelligent", response_model=HeadlineGenerationResponse)
 async def generate_intelligent_headlines(request: HeadlineGenerationRequest):
-    """Generate intelligent headlines"""
+    """Generate intelligent headlines using enhanced synthesis methodology"""
     try:
         config = {
             'configurable': {
@@ -379,50 +400,26 @@ async def generate_intelligent_headlines(request: HeadlineGenerationRequest):
             }
         }
         
-        result = await intelligent_headline_tool(
-            campaign_description=request.campaign_description,
-            num_headlines=request.num_headlines,
-            style=request.style,
+        result = await enhanced_intelligent_headline_tool(
+            campaign_objective=request.campaign_objective,
+            unique_selling_proposition=request.unique_selling_proposition,
+            brand_tone=request.brand_tone,
+            target_audience=request.target_audience,
+            competitive_context=request.competitive_context,
+            synthesis_approach=request.synthesis_approach,
             config=config,
             tool_call_id="internal-call"
         )
         
         return HeadlineGenerationResponse(
             success=True,
-            headlines=result if isinstance(result, list) else [str(result)]
+            headlines=result.get("headlines", []),
+            method=result.get("method", ""),
+            quality_score=result.get("quality_score", 0.0),
+            error=result.get("error")
         )
     except Exception as e:
         logger.error(f"Error generating intelligent headlines: {e}")
-        return HeadlineGenerationResponse(
-            success=False,
-            error=str(e)
-        )
-
-@router.post("/generate-headlines/scroll-stopping", response_model=HeadlineGenerationResponse)
-async def generate_scroll_stopping_headlines(request: HeadlineGenerationRequest):
-    """Generate scroll-stopping headlines by Azita"""
-    try:
-        config = {
-            'configurable': {
-                'canvas_id': 'internal-tools',
-                'session_id': 'internal-session'
-            }
-        }
-        
-        result = await create_scroll_stopping_headlines_by_azita(
-            campaign_description=request.campaign_description,
-            num_headlines=request.num_headlines,
-            style=request.style,
-            config=config,
-            tool_call_id="internal-call"
-        )
-        
-        return HeadlineGenerationResponse(
-            success=True,
-            headlines=result if isinstance(result, list) else [str(result)]
-        )
-    except Exception as e:
-        logger.error(f"Error generating scroll-stopping headlines: {e}")
         return HeadlineGenerationResponse(
             success=False,
             error=str(e)
@@ -448,6 +445,6 @@ async def list_available_tools():
         ],
         "headline_generation": [
             "intelligent",
-            "scroll-stopping"
+            # "scroll-stopping"
         ]
     }

@@ -11,10 +11,13 @@ import json
 import os
 import tempfile
 from enum import Enum
+from pathlib import Path
+
 
 from services.claude_service import claude_service
 from services.compliance_service import compliance_service
 from services.document_service import document_service
+from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +41,8 @@ class HeadlinesResponse(BaseModel):
     success: bool
     headlines: List[str]
     compliance_results: Dict[str, Any]
+    method: Optional[str] = None
+    quality_score: Optional[float] = None
 
 class SocialAdsRequest(BaseModel):
     campaign_description: str
@@ -117,13 +122,47 @@ async def analyze_campaign(request: CampaignAnalysisRequest):
 
 @router.post("/headlines", response_model=HeadlinesResponse)
 async def generate_headlines(request: HeadlinesRequest):
-    """Generate 10 trading-compliant headlines"""
+    """Generate 10 trading-compliant headlines using enhanced synthesis methodology"""
     try:
-        # Generate headlines using Claude
-        headlines = await claude_service.generate_headlines(
-            request.campaign_description,
-            request.context
+        # Use our enhanced intelligent headline tool instead of Claude service
+        config = {
+            'configurable': {
+                'canvas_id': 'ad-generation',
+                'session_id': 'ad-generation-session'
+            }
+        }
+        
+        # Map the request to our enhanced tool parameters
+        result = await enhanced_intelligent_headline_tool(
+            campaign_objective="drive_sales",  # Default for trading campaigns
+            unique_selling_proposition=request.campaign_description,
+            brand_tone="professional",  # Default for trading platforms
+            target_audience="traders",
+            competitive_context=json.dumps(request.context) if request.context else None,
+            synthesis_approach="auto",
+            config=config,
+            tool_call_id="ad-generation-call"
         )
+        
+        # Extract headlines from the result
+        if result.get("error"):
+            raise HTTPException(status_code=500, detail=result["error"])
+        
+        headlines_data = result.get("headlines", [])
+        headlines = [h["headline"] for h in headlines_data if h.get("is_valid", False)]
+        
+        # If we don't have enough valid headlines, fall back to Claude service
+        if len(headlines) < 5:
+            logger.warning("Not enough valid headlines from enhanced tool, falling back to Claude service")
+            headlines = await claude_service.generate_headlines(
+                request.campaign_description,
+                request.context
+            )
+            method = "Claude service (fallback)"
+            quality_score = 0.5
+        else:
+            method = result.get("method", "Enhanced synthesis with embedded intelligence")
+            quality_score = result.get("quality_score", 0.0)
         
         # Validate compliance
         compliance_results = compliance_service.validate_headlines(headlines)
@@ -131,7 +170,9 @@ async def generate_headlines(request: HeadlinesRequest):
         return HeadlinesResponse(
             success=True,
             headlines=headlines,
-            compliance_results=compliance_results
+            compliance_results=compliance_results,
+            method=method,
+            quality_score=quality_score
         )
         
     except Exception as e:
@@ -243,9 +284,25 @@ async def upload_document(file: UploadFile = File(...)):
         if not file.filename.lower().endswith(('.pdf', '.txt')):
             raise HTTPException(status_code=400, detail="Only PDF and TXT files are supported")
         
+        # Add file size validation
+        MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+        if hasattr(file, 'size') and file.size > MAX_FILE_SIZE:
+            raise HTTPException(status_code=413, detail="File too large")
+            
+        # Read file in chunks to prevent memory exhaustion
+        content = b''
+        while chunk := await file.read(8192):  # Read in 8KB chunks
+            if len(content) + len(chunk) > MAX_FILE_SIZE:
+                raise HTTPException(status_code=413, detail="File too large")
+            content += chunk
+        
         # Create temporary file
-        with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename)[1]) as temp_file:
-            content = await file.read()
+        # Sanitize filename - extract only the extension
+        safe_extension = Path(file.filename).suffix if file.filename else '.tmp'
+        if safe_extension not in ['.pdf', '.txt']:
+            safe_extension = '.tmp'
+        
+        with tempfile.NamedTemporaryFile(delete=False, suffix=safe_extension) as temp_file:
             temp_file.write(content)
             temp_file_path = temp_file.name
         
@@ -260,7 +317,8 @@ async def upload_document(file: UploadFile = File(...)):
                 "success": True,
                 "filename": file.filename,
                 "analysis": result["analysis"],
-                "extracted_text": result["extracted_text"][:1000] + "..." if len(result["extracted_text"]) > 1000 else result["extracted_text"]
+                "content_length": len(result["extracted_text"]),
+                "content_preview": result["extracted_text"][:100] + "..." if len(result["extracted_text"]) > 100 else result["extracted_text"]
             }
             
         finally:
