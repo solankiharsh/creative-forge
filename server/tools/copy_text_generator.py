@@ -202,17 +202,25 @@ def copy_text_generator_impl(
         """
         
         user_prompt = f"""
-        Create compelling WhatsApp/Telegram copy using sophisticated psychological persuasion:
+        Create compelling WhatsApp/Telegram copy that COMPLEMENTS the psychological headline:
         
-        HEADLINE: "{headline}"
+        PSYCHOLOGICAL HEADLINE: "{headline}"
+        (This headline creates curiosity/emotional connection - your subheadline must ANSWER it with product benefits)
         
-        CAMPAIGN FOUNDATION:
+        PRODUCT INFORMATION:
+        Product: {extracted_params.get('product_name', 'Trading Product')}
         Core Concept: {extracted_params['core_concept']}
         Risk as Benefit: {extracted_params['risk_as_benefit']}
-        Emotional Payoffs: {extracted_params.get('emotional_payoffs', '')}
-        Conversion Triggers: {', '.join(extracted_params.get('conversion_triggers', []))}
+        Key Benefits: {', '.join(extracted_params.get('competitive_advantages', []))}
+
         Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
         Brand Voice: {extracted_params.get('brand_voice', 'Professional')}
+        
+        DERIV VALUE PROPOSITIONS TO CONVEY:
+        - Why trade with Deriv? (Trust & credibility)
+        - Why create a free demo account? (Risk-free learning)
+        - Why trade forex/crypto/gold/synthetics? (Product diversity)
+        - Why trust Deriv with deposits/withdrawals? (Security)
         
         {platform_context_text}
         
@@ -220,17 +228,17 @@ def copy_text_generator_impl(
         {technique['name']}: {technique['copy_approach']}
         Use power words: {', '.join(technique['power_words'])}
         
-        OBJECTIVES:
-        Primary Goal: drive_sales
-        Platform: WhatsApp/Telegram (social messaging, informal, direct)
-        Target: Traders and potential investors
-        
-        COPY REQUIREMENTS:
-        1. Sub-Headline (7 to 15 tokens): Expand on the headline with product: {product_name}, and how it is relevant andcan help the user with the benefit
-        2. Copy Body (10 to 15 tokens, maximum 15 tokens): 
+        CRITICAL REQUIREMENTS:
+        1. Sub-Headline (60-160 chars): 
+           - ANSWER the curiosity created by the headline
+           - CONVEY the product and its benefits clearly
+           - Include product name ({extracted_params.get('product_name', 'Trading Product')})
+           - Explain the value proposition
+           
+        2. Copy Body (20-30 tokens): 
+           - Reinforce the headline-subheadline story
+           - Include Deriv's trust factors and benefits
            - Apply {technique['name']} psychological technique
-           - Include relevant platform context and name mentioning for benefit explanation, if provided in the PLATFORM CONTEXT section if provided
-           - Use {tone['copy_style']} voice
            - Include strategic emoji placement
            - End with clear call-to-action
            - British spelling throughout
@@ -238,16 +246,14 @@ def copy_text_generator_impl(
            - Insert the tag `<a href=referalLink>.....</a>` exactly once, in the most natural spot for a clickable call-to-action.
            - **DO NOT** change "referalLink"—use precisely `<a href=referalLink>.....</a>` (post-processing will handle the URL).
         
-        SOPHISTICATED PERSUASION ELEMENTS:
-        - Lead with emotional benefit, support with logical reasons
-        - Include subtle social proof or authority indicators
-        - Create sense of {technique['copy_approach'].lower()}
-        - Address potential objections preemptively
-        - Build trust through specificity and authenticity
+        HEADLINE-SUBHEADLINE COHESION:
+        - Headline creates curiosity → Subheadline provides the answer
+        - Headline is emotional → Subheadline is logical/informative
+        - Together they tell a complete story about the product
         
         Return ONLY valid JSON:
         {{
-            "sub_headline": "Supporting headline detail here",
+            "sub_headline": "Answer to headline curiosity with product benefits",
             "copy_body": "Compelling WhatsApp copy body with emojis and clear CTA",
             "psychological_elements_used": "Brief explanation of persuasion techniques applied",
             "tone_applied": "How the brand tone was implemented"

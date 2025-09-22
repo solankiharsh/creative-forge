@@ -834,6 +834,9 @@ class VisualAdGenerationService:
             from tools.simple_copy_refiner import generate_final_copy, finalize_copy
             from tools.overlay_text_on_image import create_branded_ad
             import base64
+
+            # Add product_name to extracted_params for copy generation
+            extracted_params['product_name'] = product_name
             
             # Convert platform summaries to dictionary format expected by copy_text_generator_func
             platform_context = []
