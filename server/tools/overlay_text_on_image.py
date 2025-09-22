@@ -2599,18 +2599,21 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
         text_margin = max(10, int(ad_width * 0.02))
         min_dimension = min(ad_width, ad_height)
         
-        # Spacing calculations
-        badge_headline_spacing = max(14, int(ad_height * 0.02))
-        subheadline_disclaimer_spacing = max(10, int(ad_height * 0.012))
+        # Spacing calculations (revert to previous defaults)
+        badge_headline_spacing = max(12, int(ad_height * 0.015))
+        subheadline_disclaimer_spacing = max(8, int(ad_height * 0.01))
         
-        # Font sizes relative to image size
-        headline_font_size = max(20, int(ad_width * 0.065))
-        subheadline_font_size = max(18, int(ad_width * 0.048))
-        disclaimer_font_size = max(12, int(ad_width * 0.028))
+        # Font sizes relative to image size (previous values)
+        # Headline: min 16px, 5% of width
+        # Subheadline: min 14px, 3.5% of width
+        # Disclaimer: min 10px, 2.5% of width
+        headline_font_size = max(16, int(ad_width * 0.05))
+        subheadline_font_size = max(14, int(ad_width * 0.035))
+        disclaimer_font_size = max(10, int(ad_width * 0.025))
         
-        # Background padding calculations
-        headline_bg_padding = max(10, int(min_dimension * 0.024))
-        subheadline_bg_padding = max(8, int(min_dimension * 0.018))
+        # Background padding calculations (previous values)
+        headline_bg_padding = max(8, int(min_dimension * 0.02))
+        subheadline_bg_padding = max(6, int(min_dimension * 0.015))
         
         # Corner radius calculations
         headline_bg_corner_radius = max(5, min(24, int(ad_width * 0.012)))
@@ -2754,8 +2757,8 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
                 if i < len(subheadline_lines) - 1:
                     total_subheadline_height += subheadline_line_spacing
             
-            # Calculate spacing between headline and subheadline
-            headline_subheadline_spacing = max(14, int(ad_height * 0.028))
+            # Calculate spacing between headline and subheadline (previous value)
+            headline_subheadline_spacing = max(10, int(ad_height * 0.02))
             
             # Position subheadline below headline (accounting for headline's background rectangle)
             # If headline exists, use its bottom boundary (bg_y2), otherwise use the badge bottom + spacing
