@@ -97,7 +97,26 @@ LITELLM_API_KEY=your_litellm_api_key_here
 LITELLM_BASE_URL=https://litellm.deriv.ai/v1
 
 # Anthropic Configuration
-ANTHROPIC_API_KEY=your_anthropic_api_key_here
+
+# Discord Midjourney Configuration
+DISCORD_MIDJOURNEY_BOT_TOKEN=your_discord_bot_token_here
+DISCORD_MIDJOURNEY_APPLICATION_ID=your_discord_application_id_here
+DISCORD_MIDJOURNEY_CHANNEL_ID=your_discord_channel_id_here
+DISCORD_MIDJOURNEY_GUILD_ID=your_discord_guild_id_here
+
+# Recraft Configuration
+RECRAFT_API_KEY=your_recraft_api_key_here
+
+# Freepik Configuration
+FREEPIK_API_KEY=your_freepik_api_key_here
+
+# ComfyUI Configuration
+COMFYUI_URL=http://127.0.0.1:8188
+COMFYUI_API_KEY=your_comfyui_api_key_here
+
+# Ollama Configuration
+OLLAMA_URL=http://localhost:11434
+OLLAMA_API_KEY=your_ollama_api_key_hereANTHROPIC_API_KEY=your_anthropic_api_key_here
 
 # Recraft Configuration
 RECRAFT_API_KEY=your_recraft_api_key_here
