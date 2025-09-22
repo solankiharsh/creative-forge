@@ -229,13 +229,13 @@ def copy_text_generator_impl(
         Use power words: {', '.join(technique['power_words'])}
         
         CRITICAL REQUIREMENTS:
-        1. Sub-Headline (60-160 chars): 
+        1. Sub-Headline (7 to 15 tokens): 
            - ANSWER the curiosity created by the headline
-           - CONVEY the product and its benefits clearly
+           - CONVEY the product and its benefits clearly and how it is relevant
            - Include product name ({extracted_params.get('product_name', 'Trading Product')})
            - Explain the value proposition
            
-        2. Copy Body (20-30 tokens): 
+        2. Copy Body (10 to 15 tokens, maximum 15 tokens): 
            - Reinforce the headline-subheadline story
            - Include Deriv's trust factors and benefits
            - Apply {technique['name']} psychological technique
