@@ -178,14 +178,7 @@ async def serve_react_app():
         return JSONResponse(
             content={
                 "message": "Creative Forge API Server",
-                "status": "running",
-                "note": "React frontend not built. Run 'npm run build' in the react directory.",
-                "api_endpoints": {
-                    "health": "/health",
-                    "ad_generation": "/api/ad-generation/",
-                    "compliance": "/api/ad-generation/compliance/",
-                    "document_upload": "/api/ad-generation/document/upload"
-                }
+                "status": "running"
             },
             status_code=200
         )

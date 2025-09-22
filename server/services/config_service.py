@@ -87,6 +87,14 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'api_key': '',
         'max_tokens': 8192,
     },
+    'freepik': {
+        'models': {
+            'freepik-video-animate': {'type': 'video'},
+        },
+        'url': 'https://api.freepik.com',
+        'api_key': '',
+        'is_custom': True,
+    },
 }
 
 SERVER_DIR = os.path.dirname(os.path.dirname(__file__))

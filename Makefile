@@ -93,7 +93,7 @@ quickstart: ## Quick start both servers (backend in background) using Poetry
 	@echo "Installing dependencies with Poetry..."
 	cd server && poetry install
 	@echo "Starting backend server..."
-	cd server && poetry run python3 main.py &
+	cd server && poetry run python3 main.py --port 57988 &
 	@sleep 3
 	@echo "Starting frontend server..."
 	cd react && FRONTEND_PORT=$(FRONTEND_PORT) BACKEND_PORT=$(BACKEND_PORT) npm run dev
