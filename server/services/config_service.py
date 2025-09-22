@@ -99,10 +99,10 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'models': {
             'midjourney-discord': {'type': 'image'},
         },
-        'bot_token': os.getenv('DISCORD_MIDJOURNEY_BOT_TOKEN', ''),
-        'application_id': os.getenv('DISCORD_MIDJOURNEY_APPLICATION_ID', ''),
-        'channel_id': os.getenv('DISCORD_MIDJOURNEY_CHANNEL_ID', ''),
-        'guild_id': os.getenv('DISCORD_MIDJOURNEY_GUILD_ID', ''),
+        'bot_token': '',
+        'application_id': '',
+        'channel_id': '',
+        'guild_id': '',
         'is_custom': True,
     },
 }
