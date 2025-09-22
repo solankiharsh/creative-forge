@@ -2,6 +2,7 @@
 Claude Service for Trading Platform Ad Generation
 Handles Claude AI integration for generating headlines, social ads, and big ideas
 with trading platform compliance and emotional triggers.
+Now integrated with sophisticated tools from master.py
 """
 
 import os
@@ -177,12 +178,54 @@ class ClaudeService:
         """
     
     async def generate_headlines(self, campaign_description: str, context: Optional[Dict] = None) -> List[str]:
-        """Generate 10 headlines for trading platform campaigns"""
+        """Generate 10 headlines for trading platform campaigns using advanced Tree of Thoughts methodology"""
         if not self.initialized:
             await self.initialize()
-        
+
         if not self.client:
             raise Exception("Claude service not initialized")
+
+        try:
+            # Use our sophisticated advanced headline generator
+            from tools.advanced_headline_generator import advanced_headline_generator_func
+
+            # Extract parameters from context
+            primary_objective = context.get("primary_objective", "lead_generation") if context else "lead_generation"
+            brand_tone = context.get("brand_tone", "professional") if context else "professional"
+            use_tot = context.get("use_tree_of_thoughts", True) if context else True
+
+            logger.info(f"Using advanced headline generator with objective: {primary_objective}, tone: {brand_tone}, ToT: {use_tot}")
+
+            # Call the advanced headline generator tool
+            result = advanced_headline_generator_func(
+                campaign_description=campaign_description,
+                primary_objective=primary_objective,
+                brand_tone=brand_tone,
+                use_tree_of_thoughts=use_tot
+            )
+
+            if result.get("success", False) and result.get("headlines"):
+                headlines = []
+                for headline_item in result["headlines"]:
+                    if isinstance(headline_item, dict):
+                        headlines.append(headline_item.get("text", str(headline_item)))
+                    else:
+                        headlines.append(str(headline_item))
+
+                logger.info(f"Advanced generator produced {len(headlines)} headlines")
+                return headlines[:10]  # Ensure max 10
+            else:
+                logger.warning(f"Advanced generator failed: {result.get('error', 'Unknown error')}")
+                # Fall back to original method
+                return await self._generate_headlines_fallback(campaign_description, context)
+
+        except Exception as e:
+            logger.error(f"Error with advanced headline generator: {e}")
+            # Fall back to original method
+            return await self._generate_headlines_fallback(campaign_description, context)
+
+    async def _generate_headlines_fallback(self, campaign_description: str, context: Optional[Dict] = None) -> List[str]:
+        """Fallback headline generation using original Claude method"""
         
         system_prompt = f"""
         You are an expert copywriter specializing in trading platform marketing.
@@ -271,12 +314,64 @@ class ClaudeService:
             raise
     
     async def generate_social_ads(self, campaign_description: str, headlines: List[str], context: Optional[Dict] = None) -> List[Dict[str, Any]]:
-        """Generate 10 social media ads using the provided headlines"""
+        """Generate 10 social media ads with visual concepts using sophisticated methodology"""
         if not self.initialized:
             await self.initialize()
-        
+
         if not self.client:
             raise Exception("Claude service not initialized")
+
+        try:
+            # Use our sophisticated visual ad generator
+            from tools.visual_ad_generator import complete_social_ad_generator_func
+
+            # Extract parameters from context
+            target_audience = context.get("target_audience", "traders") if context else "traders"
+            brand_tone = context.get("brand_tone", "professional") if context else "professional"
+            num_ads = min(context.get("num_ads", 10) if context else 10, 10)  # Max 10
+
+            logger.info(f"Using complete social ad generator with {len(headlines)} headlines, audience: {target_audience}")
+
+            # Call the complete social ad generator
+            result = complete_social_ad_generator_func(
+                campaign_description=campaign_description,
+                headlines=headlines if headlines else None,
+                target_audience=target_audience,
+                brand_tone=brand_tone,
+                num_ads=num_ads
+            )
+
+            if result.get("success", False) and result.get("social_ads"):
+                social_ads = result["social_ads"]
+
+                # Convert to expected format for the existing API
+                formatted_ads = []
+                for ad in social_ads:
+                    formatted_ad = {
+                        "headline": ad.get("headline", "Learn to Trade"),
+                        "description": ad.get("copy", "Discover professional trading education"),
+                        "cta": ad.get("cta", "Get Started"),
+                        "target_audience": ad.get("target_audience", target_audience),
+                        "emotional_trigger": "Learning and Growth",
+                        "visual_description": ad.get("visual_concept", {}).get("visual", "Professional trading environment"),
+                        "visual_method": ad.get("visual_method", "Metaphorical"),
+                        "compliance_score": ad.get("compliance_score", 85),
+                        "compliance_level": ad.get("compliance_level", "green")
+                    }
+                    formatted_ads.append(formatted_ad)
+
+                logger.info(f"Complete social ad generator produced {len(formatted_ads)} ads")
+                return formatted_ads[:10]  # Ensure max 10
+            else:
+                logger.warning(f"Complete social ad generator failed: {result.get('error', 'Unknown error')}")
+                return await self._generate_social_ads_fallback(campaign_description, headlines, context)
+
+        except Exception as e:
+            logger.error(f"Error with complete social ad generator: {e}")
+            return await self._generate_social_ads_fallback(campaign_description, headlines, context)
+
+    async def _generate_social_ads_fallback(self, campaign_description: str, headlines: List[str], context: Optional[Dict] = None) -> List[Dict[str, Any]]:
+        """Fallback social ads generation using original Claude method"""
         
         system_prompt = f"""
         You are an expert social media copywriter for trading platforms.
@@ -405,12 +500,65 @@ class ClaudeService:
             raise
     
     async def generate_big_ideas(self, campaign_description: str, context: Optional[Dict] = None) -> List[Dict[str, Any]]:
-        """Generate big ideas in Apple 'Think Different' or Nike style for trading platforms"""
+        """Generate big ideas in Apple 'Think Different' or Nike style using sophisticated frameworks"""
         if not self.initialized:
             await self.initialize()
-        
+
         if not self.client:
             raise Exception("Claude service not initialized")
+
+        try:
+            # Use our sophisticated big ideas generator
+            from tools.big_ideas_generator import big_ideas_generator_func
+
+            # Extract parameters from context
+            target_audience = context.get("target_audience", "traders") if context else "traders"
+            brand_tone = context.get("brand_tone", "professional") if context else "professional"
+            primary_objective = context.get("primary_objective", "drive_sales") if context else "drive_sales"
+            synthesis_approach = context.get("synthesis_approach", "3-layer") if context else "3-layer"
+            num_ideas = min(context.get("num_ideas", 5) if context else 5, 5)  # Max 5
+
+            logger.info(f"Using big ideas generator with audience: {target_audience}, objective: {primary_objective}, synthesis: {synthesis_approach}")
+
+            # Call the big ideas generator
+            result = big_ideas_generator_func(
+                campaign_description=campaign_description,
+                target_audience=target_audience,
+                brand_tone=brand_tone,
+                primary_objective=primary_objective,
+                num_ideas=num_ideas,
+                synthesis_approach=synthesis_approach
+            )
+
+            if result.get("success", False) and result.get("big_ideas"):
+                big_ideas = result["big_ideas"]
+
+                # Convert to expected format for the existing API
+                formatted_ideas = []
+                for idea in big_ideas:
+                    formatted_idea = {
+                        "concept": idea.get("concept", "Trade with Confidence"),
+                        "tagline": idea.get("taglines", ["Trade Smart"])[0] if idea.get("taglines") else "Trade Smart",
+                        "description": idea.get("message", "Empower your trading journey"),
+                        "target_emotion": idea.get("emotional_impact", "Empowerment"),
+                        "visual_style": idea.get("visual_concept", "Professional, clean design"),
+                        "framework": idea.get("framework", "empowerment"),
+                        "compliance_notes": idea.get("compliance_notes", "Educational focus")
+                    }
+                    formatted_ideas.append(formatted_idea)
+
+                logger.info(f"Big ideas generator produced {len(formatted_ideas)} ideas")
+                return formatted_ideas[:5]  # Ensure max 5
+            else:
+                logger.warning(f"Big ideas generator failed: {result.get('error', 'Unknown error')}")
+                return await self._generate_big_ideas_fallback(campaign_description, context)
+
+        except Exception as e:
+            logger.error(f"Error with big ideas generator: {e}")
+            return await self._generate_big_ideas_fallback(campaign_description, context)
+
+    async def _generate_big_ideas_fallback(self, campaign_description: str, context: Optional[Dict] = None) -> List[Dict[str, Any]]:
+        """Fallback big ideas generation using original Claude method"""
         
         system_prompt = f"""
         You are a creative director specializing in inspirational trading platform campaigns.

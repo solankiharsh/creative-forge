@@ -1,6 +1,9 @@
 """
-Visual Ad Generation Service
-Orchestrates the complete workflow for generating visual trading platform ads.
+Visual Ad Generation Service with Sophisticated Prompts from master.py
+Orchestrates the complete workflow for generating visual trading platform ads using:
+- Whipple methodology (5 visual approaches)
+- Tree of Thoughts framework
+- Sophisticated prompt engineering from master.py
 """
 
 import logging
@@ -16,8 +19,175 @@ from services.tool_service import tool_service
 from services.document_service import document_service
 from services.compliance_service import compliance_service
 from tools.utils.image_generation_core import generate_image_with_provider
+import base64
 
 logger = logging.getLogger(__name__)
+
+# Sophisticated Visual Generation Methodology from master.py
+IMAGE_GENERATION_PROMPT = """
+<objective>
+You are a highly imaginative creative director with a track record of award-winning social campaigns.
+Core principle: Push beyond finance clichés into unexpected human moments that surprise and dont use common stock images.
+</objective>
+
+<creative_permission>
+You have full creative freedom to interpret this headline.
+Don't analyze individual words - understand the feeling and benefit.
+Your goal: Create something so interesting and delightful as well as believable that viewers screenshot it.
+Rules are guidelines, not prison bars. Break them if it serves the idea.
+Choose freely between human moments and powerful object/environment metaphors - whatever tells the story best.
+</creative_permission>
+
+<mobile_viewing_psychology>
+- Thumb-stop rule: 0.8 seconds to grab attention
+- Sound-off: Visual must work without audio
+- One clear benefit to remember
+- Transform complexity into simplicity
+</mobile_viewing_psychology>
+
+<deriv_voice>
+- Confident but approachable
+- Modern fintech savvy
+- Global clarity (works across cultures)
+Never: Jargony, elitist, intimidating
+</deriv_voice>
+
+<analysis_and_method_selection>
+STEP 1: UNDERSTAND THE HEADLINE'S CORE MESSAGE
+- What is the primary benefit/promise?
+- What emotion should viewers feel?
+- What action do we want to inspire?
+
+STEP 1.5: ABSURDIST TRIGGER DETECTION
+Check if headline contains these trigger patterns:
+- "Zero effort" / "No effort" → Show ultimate laziness (sloth, sleeping)
+- "Anyone can" / "Everyone can" → Show literally ANYONE (animals, babies)
+- "Autopilot" / "Automatic" → Show no human involvement needed
+- "Set and forget" → Show forgotten/dusty but still working
+- "So easy" / "Simple" / "Effortless" → Push to absurd extremes
+- "Same results" / "Same profit" → Show unlikely subjects achieving same
+- "While you sleep" / "In your sleep" → Show literally sleeping
+- Superlatives about ease: "easiest", "simplest" → Maximum absurdity
+
+If ANY of these patterns detected → STRONGLY CONSIDER Absurdist Take
+
+STEP 2: CONTEXTUAL METHOD SELECTION
+Instead of keyword triggers, choose based on MEANING:
+
+FOR METAPHORICAL (use when):
+- Headline has clear action/benefit that objects can embody
+- Sports/competition/achievement themes
+- Time-sensitive benefits
+- Simple, singular concepts
+Examples: "beating markets" → winning race, "perfect timing" → catching toast
+
+FOR CONCEPTUAL MANIPULATION (use when):
+- Headline explicitly mentions transformation/change
+- Clear before/after story exists
+- TWO distinct states need showing
+REALITY FILTER: Both states must exist in same plausible location
+
+FOR OPPOSITE VIEW (use when):
+- Headline addresses fears/problems
+- "Without X" stories are powerful
+- Showing consequences adds urgency
+- Loss/missing out themes
+
+FOR ABSOLUTE CLAIM (use when):
+- Genuinely extreme benefits
+- "Ultimate/best/top" with visual proof needed
+- Records/achievements to celebrate
+
+STEP 3: PLAUSIBILITY CHECK
+Before confirming method:
+- Could this happen in real life?
+- Would viewers instantly understand?
+- Does it feel relatable, not alien?
+You must use different methods in rotation.
+If NO → Default to METAPHORICAL
+</analysis_and_method_selection>
+
+<whipple_methods>
+1. METAPHORICAL_THINKING
+   - Toast popping = perfect timing
+   - Mountain reflection = seeing full opportunity
+   - Knife precision = sharp prices
+   - Rule: Object must BE the benefit, not symbolize it
+
+2. CONCEPTUAL_MANIPULATION
+   - Split scenes showing transformation
+   - Multiple perspectives of same moment
+   - Before/after in single frame
+   - Rule: Make abstract concepts physically visible
+
+3. THE_OPPOSITE_VIEW
+   - Empty tennis court = missed opportunities
+   - Overflowing coffee = losing on spreads
+   - Melting ice cream = money loss
+   - Rule: Show consequence of NOT having the benefit
+
+4. THE_ABSOLUTE_CLAIM
+   - Splitting rice grain = ultimate precision
+   - Bullet train vs runner = ultimate speed
+   - Ancient oak in storm = ultimate reliability
+   - Rule: Show impossible levels of the benefit
+
+5. THE_ABSURDIST_TAKE
+   - Sloth achieving same returns = ultimate ease (LITERALLY trading, returns visible)
+   - Cat executing perfect trades = no skill required (sitting at desk like trader)
+   - Baby making profits = so simple a baby can do it (actually using the app)
+   - Houseplant earning returns = zero effort needed (phone propped, profits shown)
+   - Rule: Stage unlikely subjects AS ACTUAL TRADERS with visible success
+   - CRITICAL: Must be photographically convincing and naturally believable despite being absurd
+</whipple_methods>
+
+<visual_standards>
+Photorealistic everyday moments (no CGI/stylized)
+- Human presence when concept requires (25-60 years, diverse)
+- Real-world settings (cafés, markets, homes, urban environments)
+- Natural lighting (golden hour, soft daylight)
+- ONE coral-red (#FF444F) accent item
+- NO charts, trading screens, or Deriv branding
+
+Composition rules:
+- Rule of thirds for focal point placement
+- Leading lines toward benefit/action
+- Negative space for clarity at highway speeds
+- Depth via foreground/middle/background layers
+- Single focal action, multiple supporting details
+- High contrast focal point for peripheral vision
+</visual_standards>
+
+<instructions>
+1. Extract core benefit from headline
+2. Follow analysis steps above for method selection
+3. Create 100-150 word photorealistic description
+4. Ensure instant understanding without audio
+5. Include coral-red accent naturally
+6. Output in JSON format
+</instructions>
+
+<document_template>
+{
+    "headline": "[original headline]",
+    "concept": {
+        "method": "[Metaphorical/Manipulation/Opposite/Absolute/Absurdist]",
+        "visual": "[100-150 word photorealistic description]",
+        "placement": "reels",
+        "safe_zones": {
+            "top_margin": "14%",
+            "bottom_margin": "14%",
+            "text_position": "center"
+        },
+        "overlay_plan": "minimal_top",
+        "sound_off_clear": true,
+        "benefit_integration": "[how benefit appears naturally]",
+        "coral_accent": "[specific coral-red item]",
+        "instant_understanding": "[what viewer realizes immediately]"
+    }
+}
+</document_template>
+"""
 
 @dataclass
 class AdConcept:
@@ -46,6 +216,41 @@ class GeneratedAd:
     compliance_score: Optional[int] = None
     compliance_level: Optional[str] = None
     generated_at: Optional[datetime] = None
+
+@dataclass
+class AdCampaign:
+    campaign_brief: str
+    primary_objective: str
+    brand_tone: str
+    target_audience: str
+
+@dataclass
+class PlatformContextAssessment:
+    """Model for context assessment results"""
+    needs_additional_context: bool
+    relevant_platforms: List[str]
+    reasoning: str
+
+@dataclass
+class PlatformContextSummary:
+    """Model for summarized platform context"""
+    platform_name: str
+    relevant_content: str
+    key_features: List[str]
+
+@dataclass
+class SimpleCopy:
+    headline: str
+    subHeadline: str
+    copy: str
+
+@dataclass
+class WhatsAppTelegramAd:
+    headline: str
+    subHeadline: str
+    copy: str
+    image_url: str
+    visual_description: str
 
 class VisualAdGenerationService:
     def __init__(self):
@@ -200,7 +405,9 @@ class VisualAdGenerationService:
             """
             
             concepts_response = await self._generate_content_with_claude(concepts_prompt)
-            
+            logger.info("*****************CONCEPTS RESPONSE START*****************")
+            logger.info(concepts_response)
+            logger.info("*****************CONCEPTS RESPONSE END*****************")
             # Parse the response and create AdConcept objects
             concepts = []
             try:
@@ -496,7 +703,6 @@ class VisualAdGenerationService:
         except Exception as e:
             logger.error(f"Error generating content with Claude: {e}")
             return "Generated content"
-            return self._get_fallback_concepts(base_concept.target_audience)[:3]
 
     async def _generate_image_with_internal_tools(self, prompt: str, aspect_ratio: str) -> str:
         """Generate image using the same approach as canvas system"""
@@ -554,6 +760,188 @@ class VisualAdGenerationService:
         except Exception as e:
             logger.error(f"Error generating image with internal tools: {e}")
             return None
+
+
+
+    async def generate_enhanced_simple_rag_based_whatsap_telegram_ads(
+        self,
+        product_name: str,
+        referral_link: str,
+        num_ads: int = 3,
+        image_aspect_ratio: str = "16:9"
+    ) -> List[WhatsAppTelegramAd]:
+        """
+        SIMPLIFIED workflow for generating premium visual trading platform ads:
+        Product → Parameters → Headlines → Subheadlines → Copy → Images
+        """
+        try:
+            logger.info(f"Starting SIMPLIFIED ad generation for {product_name} - {num_ads} ads")
+            
+            # Step 1: Retrieve product document
+            from tools.simple_platform_rag import get_product_document
+            product_doc = get_product_document(product_name)
+            logger.info("Step 1: Product document retrieved")
+            
+            # Step 2: Extract structured parameters from product document
+            from tools.campaign_description_generator import campaign_description_generator_func
+            
+            campaign_result = campaign_description_generator_func(
+                product_name=product_name,
+                product_document=product_doc,
+                target_platform="WhatsApp/Telegram",
+                campaign_goal="user acquisition and engagement"
+            )
+
+            from tools.simple_platform_rag import assess_and_retrieve_platform_context
+            
+            # Step 2.5: Assess and retrieve platform context
+            assessment, platform_summaries = assess_and_retrieve_platform_context(campaign_result)
+            logger.info(f"Platform context assessment: {assessment.needs_additional_context}, platforms: {assessment.relevant_platforms}")
+            
+            if not campaign_result.get("success", False):
+                error_msg = campaign_result.get("error", "Unknown error")
+                raise ValueError(f"Failed to extract structured parameters from {product_name} document: {error_msg}")
+
+            extracted_params = campaign_result["extracted_parameters"]
+                
+            logger.info(f"Step 2: Structured parameters extracted for {product_name}")
+            
+            # Step 3: Generate multiple headlines directly (no concept layer)
+            from tools.product_aware_headline_generator import product_aware_headline_generator_impl
+            
+            # Pass extracted parameters directly to headline generation
+            headlines_result = product_aware_headline_generator_impl(
+                product_name=product_name,
+                extracted_params=extracted_params,
+                num_headlines=num_ads,
+                use_tree_of_thoughts=True
+            )
+            
+            if not headlines_result.get("success", False):
+                error_msg = headlines_result.get("error", "Unknown error")
+                raise ValueError(f"Failed to generate headlines for {product_name}: {error_msg}")
+            
+            headlines = headlines_result.get("headlines", [])
+            if len(headlines) != num_ads:
+                raise ValueError(f"Generated {len(headlines)} headlines, but {num_ads} requested for {product_name}")
+            
+            logger.info(f"Generated {len(headlines)} headlines")
+            
+            # Step 4: Generate copy and images for each headline
+            from tools.copy_text_generator import copy_text_generator_func
+            from tools.visual_description_generator import visual_description_generator_func
+            from tools.simple_image_generator import generate_simple_image
+            from tools.simple_copy_refiner import generate_final_copy, finalize_copy
+            from tools.overlay_text_on_image import create_branded_ad
+            import base64
+
+            # Add product_name to extracted_params for copy generation
+            extracted_params['product_name'] = product_name
+            
+            # Convert platform summaries to dictionary format expected by copy_text_generator_func
+            platform_context = []
+            for summary in platform_summaries:
+                platform_context.append({
+                    "platform_name": summary.platform_name,
+                    "relevant_content": summary.relevant_content,
+                    "key_features": summary.key_features
+                })
+            
+            whatsapp_telegram_ads = []
+            
+            for i, headline_data in enumerate(headlines):
+                headline_text = headline_data["text"] if isinstance(headline_data, dict) else str(headline_data)
+                logger.info(f"Processing headline {i+1}: {headline_text}")
+                
+                # Generate subheadline and copy text using specific extracted parameters and platform context
+                copy_result = copy_text_generator_func(
+                    product_name=product_name,
+                    headline=headline_text,
+                    extracted_params=extracted_params,
+                    platform_context=platform_context,  # Now includes actual platform context
+                    psychological_trigger="confidence"  # Fixed value
+                )
+                
+                if not copy_result.get("success", False):
+                    error_msg = copy_result.get("error", "Unknown error")
+                    raise ValueError(f"Failed to generate copy for headline '{headline_text}': {error_msg}")
+                
+                sub_headline = copy_result["sub_headline"]
+                copy_text = copy_result["copy_body"]
+                logger.info(f"Generated copy using {copy_result.get('psychological_elements_used', 'unknown')} approach")
+                
+                # Generate visual description
+                visual_result = visual_description_generator_func(
+                    product_name=product_name,
+                    core_concept=extracted_params['core_concept'],
+                    risk_as_benefit=extracted_params['risk_as_benefit'],
+                    competitive_advantages=extracted_params['competitive_advantages'],
+                    target_audience=extracted_params['target_audience_segments'],
+                    brand_voice=extracted_params['brand_voice'],
+                    headline=headline_text,
+                    concept_message=extracted_params['core_concept']
+                )
+                
+                if not visual_result.get("success", False):
+                    error_msg = visual_result.get("error", "Unknown error")
+                    raise ValueError(f"Failed to generate visual description for headline '{headline_text}': {error_msg}")
+                
+                visual_description = visual_result["visual_description"]
+                
+                # Generate image
+                image_data = await generate_simple_image(visual_description, image_aspect_ratio)
+                if not image_data.get("success", False):
+                    error_msg = image_data.get("error", "Unknown error")
+                    raise ValueError(f"Failed to generate image for headline '{headline_text}': {error_msg}")
+                
+                image_url = image_data["base64"]
+                
+                # Add referral link to copy
+                enhanced_copy = SimpleCopy(
+                    headline=headline_text,
+                    subHeadline=sub_headline,
+                    copy=copy_text
+                )
+                
+                campaign = AdCampaign(
+                    campaign_brief=f"{extracted_params['core_concept']}: {extracted_params['risk_as_benefit']}",
+                    primary_objective="drive_sales",
+                    brand_tone="professional",
+                    target_audience="traders and potential investors"
+                )
+
+                # final_copy = generate_final_copy("confidence", campaign, enhanced_copy)
+                final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
+                
+                # Create branded ad with overlay
+                deriv_badge_path = "images/partner-hub.png"
+                faded_background_path = "images/white-top.png"
+                disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
+                
+                final_ad_image_base64 = create_branded_ad(
+                    image_url, deriv_badge_path, faded_background_path, 
+                    enhanced_copy.headline, enhanced_copy.subHeadline, disclaimer
+                )
+                final_image_url = f"data:image/png;base64,{final_ad_image_base64}"
+                
+                # Create final ad
+                ad = WhatsAppTelegramAd(
+                    headline=enhanced_copy.headline,
+                    subHeadline=enhanced_copy.subHeadline,
+                    copy=final_copy,
+                    image_url=final_image_url,
+                    visual_description=visual_description
+                )
+                whatsapp_telegram_ads.append(ad)
+                
+                logger.info(f"Generated ad {len(whatsapp_telegram_ads)}: {enhanced_copy.headline}")
+            
+            logger.info(f"SIMPLIFIED ad generation completed: {len(whatsapp_telegram_ads)} ads generated")
+            return whatsapp_telegram_ads
+            
+        except Exception as e:
+            logger.error(f"Error in SIMPLIFIED visual ad generation workflow: {e}")
+            raise
 
 # Create singleton instance
 visual_ad_generation_service = VisualAdGenerationService()
