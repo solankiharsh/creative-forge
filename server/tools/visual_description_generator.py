@@ -252,6 +252,13 @@ Additional for WhatsApp/Telegram:
 - Real trading environments (home office, professional desk)
 </visual_standards>
 
+<visual_layout_guideline>
+- CRITICAL: Keep top 40% of image clear for text overlay
+- No important visual elements in top half of frame
+- Main action/focal point positioned in bottom 60% of image
+- Sky, walls, or simple backgrounds preferred for top area (top 40% of image)
+</visual_layout_guideline>
+
 <text_exclusion_rules>
 ALLOWED VISUAL ASSETS (without visible text):
 - Physical cash notes (angled/folded to hide denominations)
