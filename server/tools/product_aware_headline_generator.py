@@ -35,12 +35,12 @@ def product_aware_headline_generator_impl(
     
     try:
         logger.info(f"Starting product-aware headline generation for product: {product_name}")
-        
-        # Enhance the extracted parameters to emphasize product name
+
+        # Enhance the extracted parameters for psychological approach
         enhanced_params = extracted_params.copy()
         enhanced_params['product_name'] = product_name
-        enhanced_params['mandatory_requirement'] = f"Every headline must include '{product_name}'"
-        
+        enhanced_params['psychological_approach'] = f"Create psychological hooks that make users curious about {product_name} benefits"
+
         # Call the existing advanced headline generator with extracted parameters
         result = advanced_headline_generator_func(
             extracted_params=enhanced_params,
@@ -51,55 +51,18 @@ def product_aware_headline_generator_impl(
         if not result.get("success", False):
             logger.warning("Advanced headline generator failed, returning error")
             return result
-        
-        # Validate and filter headlines to ensure they mention the product name
-        original_headlines = result.get("headlines", [])
-        product_aware_headlines = []
-        product_aware_headlines = original_headlines
-        
-        # for headline in original_headlines:
-        #     headline_text = headline.get("text", headline) if isinstance(headline, dict) else str(headline)
-            
-        #     # Check if product name is mentioned (case-insensitive)
-        #     if product_name.lower() in headline_text.lower():
-        #         product_aware_headlines.append(headline)
-        #         logger.info(f"✓ Product-aware headline: {headline_text}")
-        #     else:
-        #         # Try to intelligently inject the product name using AI
-        #         enhanced_headline = inject_product_name_with_ai(headline_text, product_name, extracted_params)
-        #         if enhanced_headline:
-        #             if isinstance(headline, dict):
-        #                 enhanced_headline_obj = headline.copy()
-        #                 enhanced_headline_obj["text"] = enhanced_headline
-        #                 enhanced_headline_obj["char_count"] = len(enhanced_headline)
-        #                 enhanced_headline_obj["compliance"] = "enhanced_with_product"
-        #             else:
-        #                 enhanced_headline_obj = {
-        #                     "text": enhanced_headline,
-        #                     "char_count": len(enhanced_headline),
-        #                     "compliance": "enhanced_with_product"
-        #                 }
-        #             product_aware_headlines.append(enhanced_headline_obj)
-        #             logger.info(f"✓ Enhanced headline: {enhanced_headline}")
-        #         else:
-        #             logger.warning(f"✗ Skipping headline without product mention: {headline_text}")
-        
-        # # If we don't have enough product-aware headlines, generate more specifically
-        # if len(product_aware_headlines) < num_headlines:
-        #     logger.info("Generating additional product-specific headlines...")
-        #     additional_headlines = generate_explicit_product_headlines(
-        #         product_name, extracted_params
-        #     )
-        #     product_aware_headlines.extend(additional_headlines)
-        
+
+        # Use psychological headlines directly (no product name validation needed)
+        psychological_headlines = result.get("headlines", [])
+
         # Update the result - return exactly the number requested
-        result["headlines"] = product_aware_headlines[:num_headlines]
+        result["headlines"] = psychological_headlines[:num_headlines]
         result["product_name"] = product_name
-        result["product_mentions"] = len(product_aware_headlines[:num_headlines])
-        result["methodology"] = f"{result.get('methodology', 'unknown')}_product_aware"
-        
-        logger.info(f"Generated {len(product_aware_headlines[:num_headlines])} product-aware headlines for {product_name}")
-        
+        result["psychological_approach"] = True
+        result["methodology"] = f"{result.get('methodology', 'unknown')}_psychological"
+
+        logger.info(f"Generated {len(psychological_headlines[:num_headlines])} psychological headlines for {product_name}")
+
         return result
         
     except Exception as e:
