@@ -827,51 +827,64 @@ def visual_description_generator_impl(
         if not api_key:
             raise ValueError("OpenAI API key is not configured")
         
-        # Product-specific visual metaphorss
+        # Product-specific visual metaphors with more variety
         PRODUCT_VISUAL_METAPHORS = {
             "CFDs": {
-                "leverage": "Small lever moving large object, see-saw balance",
-                "risk_control": "Safety net, shield, or protective barrier",
-                "flexibility": "Multiple paths, crossroads, or choice options",
-                "balance": "Scale, see-saw, or balance beam showing risk/reward",
-                "control": "Steering wheel, control panel"
+                "leverage": ["Small lever moving large object", "See-saw balance", "Archimedes lever", "Crane lifting heavy load"],
+                "risk_control": ["Safety net", "Shield", "Protective barrier", "Airbag", "Safety harness"],
+                "flexibility": ["Multiple paths", "Crossroads", "Choice options", "Swiss army knife", "Transformable object"],
+                "balance": ["Scale", "See-saw", "Balance beam", "Tightrope walker", "Yin-yang symbol"],
+                "control": ["Steering wheel", "Control panel", "Remote control", "Dimmer switch", "Volume knob"]
             },
             "Digital Options": {
-                "binary_choice": "Clear up/down arrows, yes/no buttons, or binary switches",
-                "simplicity": "Simple visual, clean design, minimal elements",
-                "time_pressure": "Clock, countdown timer, or hourglass",
-                "fixed_payout": "Money bag, reward box, or guaranteed outcome",
-                "prediction": "Crystal ball, target, or prediction interface",
-                "decision": "Fork in road, choice point, or decision tree"
+                "binary_choice": ["Up/down arrows", "Yes/no buttons", "Binary switches", "Light switch", "On/off toggle"],
+                "simplicity": ["Simple visual", "Clean design", "Minimal elements", "One button", "Single switch"],
+                "time_pressure": ["Clock", "Countdown timer", "Hourglass", "Stopwatch", "Sundial"],
+                "fixed_payout": ["Money bag", "Reward box", "Guaranteed outcome", "Treasure chest", "Gift box"],
+                "prediction": ["Crystal ball", "Target", "Prediction interface", "Dart board", "Fortune teller"],
+                "decision": ["Fork in road", "Choice point", "Decision tree", "Crossroads", "Y-junction"]
             },
             "Turbos": {
-                "acceleration": "Rocket, speed lines, or turbo symbols",
-                "barrier": "Wall, line to cross, or breakthrough point",
-                "momentum": "Moving objects, directional arrows, or flow",
-                "boost": "Lightning bolt, power surge, or energy burst",
-                "movement": "Dynamic motion, speed, or velocity",
-                "breakthrough": "Breaking through barrier, explosion, or release"
+                "acceleration": ["Rocket", "Speed lines", "Turbo symbols", "Race car", "Jet engine"],
+                "barrier": ["Wall", "Line to cross", "Breakthrough point", "Finish line", "Checkpoint"],
+                "momentum": ["Moving objects", "Directional arrows", "Flow", "Waterfall", "Avalanche"],
+                "boost": ["Lightning bolt", "Power surge", "Energy burst", "Explosion", "Fireworks"],
+                "movement": ["Dynamic motion", "Speed", "Velocity", "Racing", "Sprinting"],
+                "breakthrough": ["Breaking through barrier", "Explosion", "Release", "Bursting bubble", "Cracking egg"]
             }
         }
         
         # Get product-specific metaphors
         product_metaphors = PRODUCT_VISUAL_METAPHORS.get(product_name, {})
-            
+        
+        import random
+        
+        # Randomly select visual method for diversity
+        visual_methods = ["METAPHORICAL", "CONCEPTUAL", "OPPOSITE_VIEW", "ABSOLUTE_CLAIM", "ABSURDIST"]
+        selected_method = random.choice(visual_methods)
+        
+        # Randomly select specific metaphors for variety
+        selected_metaphors = {}
+        for key, metaphor_list in product_metaphors.items():
+            if metaphor_list:
+                selected_metaphors[key] = random.choice(metaphor_list)
+        
         llm = ChatOpenAI(
             model="gpt-4.1",
             api_key=SecretStr(api_key),
-            temperature=0.8,  # High creativity for visual concepts
+            temperature=random.uniform(0.9, 1.2),  # Higher creativity and randomization for visual concepts
             base_url=openai_config.get('url'),
             max_tokens=openai_config.get('max_tokens', 8192)
         )
         
         system_prompt = f"""
-        You are a highly imaginative creative director specializing in product-specific visual metaphors for financial trading products.
+        You are a highly imaginative creative director specializing in SALES-FOCUSED visual metaphors for financial trading products.
         
         {IMAGE_GENERATION_PROMPT}
         
-        Your task is to create a visual concept that clearly represents the {product_name} product and makes viewers understand what it is and how it works.
-        Use product-specific visual metaphors to convey the product's unique characteristics.
+        Your task is to create a visual concept that SELLS the {product_name} product by making traders think "I NEED this product!"
+        Use product-specific visual metaphors that create EMOTIONAL CONNECTION to the headline's psychological hook.
+        Focus on making traders feel their current pain/frustration, then see the solution/relief.
         """
         
         # Build product-specific context
@@ -889,18 +902,41 @@ def visual_description_generator_impl(
             context_info += f"\nCONCEPT MESSAGE: {concept_message}"
         
         user_prompt = f"""
-        Create a product-specific visual description for {product_name} that clearly represents what the product is and how it works:
+        Create a SALES-FOCUSED visual description for {product_name} that makes traders think "I NEED this product!":
         
         {context_info}
 
         PSYCHOLOGICAL HEADLINE: {headline}
         (This headline creates psychological/emotional connection - your visual must SUPPORT this psychological hook)
         
-        HEADLINE-VISUAL COHESION:
-        - If headline creates curiosity → Visual should intrigue and make them want to know more
-        - If headline challenges → Visual should show the transformation/solution
-        - If headline promises transformation → Visual should show the "after" state
-        - Visual must support the psychological hook created by the headline
+        SELECTED VISUAL METHOD: {selected_method}
+        (Use this specific approach to ensure diversity from previous generations)
+        
+        SELECTED METAPHORS FOR {product_name}:
+        {selected_metaphors}
+        (Use these specific metaphors to create unique visual concepts)
+        
+        DIVERSITY REQUIREMENTS:
+        - AVOID generic "woman in doorway" or "person with remote" compositions
+        - AVOID repetitive cycling/outdoor activity backgrounds
+        - Create UNIQUE visual concepts that haven't been used before
+        - Use different settings, objects, and compositions for each generation
+        - Focus on the {selected_method} approach with the selected metaphors
+        
+        HEADLINE-VISUAL SALES CONNECTION:
+        - If headline creates curiosity → Visual should show the SECRET/INSIDER KNOWLEDGE they're missing
+        - If headline challenges → Visual should show their CURRENT LIMITATIONS vs the SOLUTION
+        - If headline promises transformation → Visual should show the BEFORE (struggle) and AFTER (success)
+        - If headline creates urgency → Visual should show what they're MISSING OUT ON
+        - If headline creates desire → Visual should show the LIFESTYLE/BENEFITS they want
+        - Visual must make traders think "This solves MY exact problem!"
+        
+        VISUAL DIVERSITY STRATEGIES:
+        1. METAPHORICAL: Use objects that embody the benefit (scales for balance, shield for protection, etc.)
+        2. CONCEPTUAL: Show transformation or before/after states
+        3. OPPOSITE VIEW: Show what happens without the benefit
+        4. ABSOLUTE CLAIM: Show impossible levels of the benefit
+        5. ABSURDIST: Push ease claims to absurd extremes
         
         REQUIREMENTS:
         1. Use product-specific visual metaphors that immediately convey what {product_name} is
@@ -909,12 +945,18 @@ def visual_description_generator_impl(
         4. Focus on product visualization, not generic trading concepts
         5. The image should explain the benefit/gain of the product visually
         6. Do not use any explicit text, icons, charts, trading screens
-
+        7. CREATE UNIQUE COMPOSITIONS - avoid repetitive human/outdoor scenes
+        8. Use different objects, settings, and visual metaphors each time
+        9. Apply the {selected_method} approach with the selected metaphors
         
         VISUAL APPROACH:
         - Push beyond obvious finance imagery
         - Object must BE the benefit, not symbolize it
         - Make traders think: "Yes, that's exactly what it feels like, I need to get this!"
+        - Create EMOTIONAL CONNECTION to the headline's psychological trigger
+        - Focus on SELLING the product by addressing the trader's pain point
+        - Ensure each visual is DISTINCTLY DIFFERENT from previous generations
+        - Use the {selected_method} method with the provided metaphors
         
         Return the JSON exactly as specified in the template:
         """

@@ -216,21 +216,17 @@ def advanced_headline_generator_impl(
         # Use extracted parameters directly (no double extraction needed)
         logger.info("Using pre-extracted parameters from PDF...")
 
-        if use_tree_of_thoughts:
+        # Add randomization for diversity - sometimes use direct generation even when ToT is enabled
+        import random
+        if use_tree_of_thoughts and random.random() > 0.2:  # 80% ToT, 20% direct for variety
             # Step 2-4: Tree of Thoughts methodology
             logger.info("Step 2-4: Using Tree of Thoughts methodology...")
-            try:
-                headlines_result = generate_headlines_with_tot(
-                    llm, extracted_params, num_headlines
-                )
-            except Exception as tot_error:
-                logger.warning(f"Tree of Thoughts failed, falling back to direct generation: {tot_error}")
-                headlines_result = generate_headlines_direct(
-                    llm, extracted_params, num_headlines
-                )
+            headlines_result = generate_headlines_with_tot(
+                llm, extracted_params, num_headlines
+            )
         else:
-            # Direct generation method
-            logger.info("Using direct generation method...")
+            # Direct generation method for diversity
+            logger.info("Using direct generation method for diversity...")
             headlines_result = generate_headlines_direct(
                 llm, extracted_params, num_headlines
             )
@@ -306,8 +302,18 @@ def generate_headlines_with_tot(
         # Step 2: Evaluate branches
         evaluation = evaluate_branches(llm, branches)
 
-        # Step 3: Expand top branches
-        top_branches = evaluation.get("recommended_branches", branches[:3])
+        # Step 3: Expand top branches with randomization for diversity
+        recommended_branches = evaluation.get("recommended_branches", branches[:3])
+        
+        # Add randomization to ensure diversity - don't always pick the same top branches
+        import random
+        if len(recommended_branches) >= 3:
+            # Randomly select 2-3 branches from top recommendations for variety
+            num_to_select = random.randint(2, min(3, len(recommended_branches)))
+            top_branches = random.sample(recommended_branches, num_to_select)
+        else:
+            top_branches = recommended_branches
+            
         all_headlines = expand_branches(llm, branches, top_branches, extracted_params, num_headlines)
 
         return {
@@ -557,7 +563,8 @@ def expand_single_branch(
     - British spelling, sentence case
     - No periods unless strong statements
     - Each headline must be distinct but unified by the psychological approach
-    - Headlines should make users think "What if...?" or "How can I...?"
+    - Use the specific hook pattern for this archetype: {branch.get("hook_pattern", "N/A")}
+    - Psychological trigger: {branch.get("psychological_trigger", "N/A")}
     </requirements>
 
     <generation_context>
@@ -623,10 +630,59 @@ def generate_headlines_direct(
     extracted_params: dict,
     num_headlines: int
 ) -> Dict[str, Any]:
-    """Generate headlines using direct approach (fallback)"""
+    """Generate headlines using direct approach with randomized psychological hooks"""
+
+    import random
+    
+    # Randomly select psychological hook types for diversity
+    hook_types = [
+        {
+            "name": "Question Hook",
+            "pattern": "What if...?/How can...?/Why don't...?/What's the secret...?",
+            "trigger": "curiosity",
+            "examples": ["What if you could win in any market?", "How can you turn risk into reward?"]
+        },
+        {
+            "name": "Statement Hook", 
+            "pattern": "The secret to.../Some traders never.../The difference between.../The way to...",
+            "trigger": "intrigue",
+            "examples": ["The secret to building wealth", "Some traders never lose"]
+        },
+        {
+            "name": "Challenge Hook",
+            "pattern": "Stop.../Don't settle.../Your current.../Why are you...",
+            "trigger": "dissatisfaction", 
+            "examples": ["Stop letting markets control you", "Don't settle for average returns"]
+        },
+        {
+            "name": "Emotional Hook",
+            "pattern": "Finally.../Your path to.../The way to.../Don't miss...",
+            "trigger": "desire",
+            "examples": ["Finally, a way to profit consistently", "Your path to financial freedom"]
+        },
+        {
+            "name": "Curiosity Hook",
+            "pattern": "What pros know.../The strategy that.../What's the difference.../The secret...",
+            "trigger": "exclusivity",
+            "examples": ["What pros know about risk management", "The strategy that changed everything"]
+        }
+    ]
+    
+    # Select random hook types for diversity
+    selected_hooks = random.sample(hook_types, min(3, len(hook_types)))
+    
+    hook_instructions = "\n".join([
+        f"- {hook['name']}: {hook['pattern']} (Trigger: {hook['trigger']})"
+        for hook in selected_hooks
+    ])
+    
+    hook_examples = "\n".join([
+        f"- {hook['name']}: {', '.join(hook['examples'])}"
+        for hook in selected_hooks
+    ])
 
     prompt = f"""
-    Generate {num_headlines} psychological headlines for this trading platform campaign:
+    Generate {num_headlines} DIVERSE psychological headlines for this trading platform campaign:
 
     Product: {extracted_params.get('product_name', 'Trading Product')}
     Core Concept: {extracted_params['core_concept']}
@@ -635,31 +691,30 @@ def generate_headlines_direct(
     Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
     Platform: WhatsApp/Telegram ads for trading products
 
-    Psychological Approach:
-    - Create curiosity and emotional connection WITHOUT directly mentioning product name
-    - Use specific hook patterns: questions, statements, challenges, emotions, curiosity
-    - Make users think "What if...?" or "How can I...?" or "What's the secret...?"
+    PSYCHOLOGICAL DIVERSITY REQUIREMENT:
+    - Use DIFFERENT psychological hook types for variety
+    - Create emotional connection WITHOUT directly mentioning product name
     - Focus on emotions, desires, challenges, and aspirations
     - The subheadline will later provide the product-specific answer
 
-    Hook Patterns to Use:
-    1. Question Hooks: "What if...?", "How can...?", "Why don't...?", "What's the secret...?"
-    2. Statement Hooks: "The secret to...", "Some traders never...", "The difference between...", "The way to..."
-    3. Challenge Hooks: "Stop...", "Don't settle...", "Your current...", "Why are you..."
-    4. Emotional Hooks: "Finally...", "Your path to...", "The way to...", "Don't miss..."
-    5. Curiosity Hooks: "What pros know...", "The strategy that...", "What's the difference...", "The secret..."
+    SELECTED HOOK TYPES TO USE:
+    {hook_instructions}
 
-    Requirements:
+    HOOK EXAMPLES:
+    {hook_examples}
+
+    REQUIREMENTS:
     - Target 25-40 characters each (WhatsApp/Telegram optimized)
     - British spelling, sentence case
-    - Use specific hook patterns above
+    - Use DIFFERENT hook types for variety (not all questions)
     - Focus on benefits and outcomes, not product features
     - Stay within 40 chars and avoid fully spelling out the product
+    - Ensure psychological diversity across headlines
 
     Return exactly {num_headlines} headlines as JSON:
     {{
         "headlines": [
-            {{"text": "What if you could turn volatility into profit?", "char_count": 40, "psychological_trigger": "curiosity"}}
+            {{"text": "Headline text", "char_count": 35, "psychological_trigger": "curiosity", "hook_type": "Question Hook"}}
         ]
     }}
     """

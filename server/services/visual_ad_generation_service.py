@@ -914,7 +914,7 @@ class VisualAdGenerationService:
                 final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
                 
                 # Create branded ad with overlay
-                deriv_badge_path = "images/deriv-wordmark horizontal-25 years-english.png"
+                deriv_badge_path = "images/partner-hub.png"
                 faded_background_path = "images/white-top.png"
                 disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
                 
