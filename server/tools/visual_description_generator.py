@@ -881,7 +881,6 @@ def visual_description_generator_impl(
         RISK AS BENEFIT: {risk_as_benefit}
         COMPETITIVE ADVANTAGES: {', '.join(competitive_advantages)}
         TARGET AUDIENCE: {', '.join(target_audience)}
-        BRAND VOICE: {brand_voice}
         """
         
         if headline:
@@ -894,7 +893,14 @@ def visual_description_generator_impl(
         
         {context_info}
 
+        PSYCHOLOGICAL HEADLINE: {headline}
+        (This headline creates psychological/emotional connection - your visual must SUPPORT this psychological hook)
         
+        HEADLINE-VISUAL COHESION:
+        - If headline creates curiosity → Visual should intrigue and make them want to know more
+        - If headline challenges → Visual should show the transformation/solution
+        - If headline promises transformation → Visual should show the "after" state
+        - Visual must support the psychological hook created by the headline
         
         REQUIREMENTS:
         1. Use product-specific visual metaphors that immediately convey what {product_name} is
