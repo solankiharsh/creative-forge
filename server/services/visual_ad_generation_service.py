@@ -807,11 +807,10 @@ class VisualAdGenerationService:
             logger.info(f"Step 2: Structured parameters extracted for {product_name}")
             
             # Step 3: Generate multiple headlines directly (no concept layer)
-            from tools.product_aware_headline_generator import product_aware_headline_generator_impl
+            from tools.advanced_headline_generator import advanced_headline_generator_func
             
             # Pass extracted parameters directly to headline generation
-            headlines_result = product_aware_headline_generator_impl(
-                product_name=product_name,
+            headlines_result = advanced_headline_generator_func(
                 extracted_params=extracted_params,
                 num_headlines=num_ads,
                 use_tree_of_thoughts=True

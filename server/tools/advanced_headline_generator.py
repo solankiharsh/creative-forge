@@ -341,7 +341,7 @@ def propose_creative_branches(
     prompt = f"""
     <objective>
     Generate 5 distinct psychological hook approaches for headlines about: {extracted_params['core_concept']}
-    Focus on creating curiosity and emotional connection WITHOUT directly mentioning the product name.
+    Focus on creating psychological and emotional connection WITHOUT directly mentioning the product name.
     </objective>
 
     <context>
@@ -354,11 +354,18 @@ def propose_creative_branches(
     </context>
 
     <psychological_approach>
-    Headlines should create curiosity or emotional connection that makes users think:
-    - "What if I could...?"
-    - "How can I...?"
-    - "Why don't I...?"
-    The subheadline will later answer with product-specific benefits.
+    Analyze the core concept "{extracted_params['core_concept']}" and determine which psychological triggers would be most effective for this specific trading concept.
+
+    Consider these psychological approaches based on the concept's nature:
+    - If it's about RISK/SECURITY → Focus on loss aversion: "Never lose again", "Stop missing out"
+    - If it's about OPPORTUNITY/PROFIT → Focus on curiosity: "What if I could...?", "How can I...?"
+    - If it's about TRENDS/MARKET → Focus on FOMO: "Everyone's doing it", "Don't miss out"
+    - If it's about EXCLUSIVE/PREMIUM → Focus on scarcity: "Limited access", "Exclusive opportunity"
+    - If it's about EDUCATION/SKILLS → Focus on authority: "What pros know", "Expert strategy"
+
+    Choose the 2-3 most relevant psychological triggers that would create the strongest emotional connection for this specific concept, rather than forcing generic variety.
+
+    The subheadline will later answer with product-specific benefits that match the psychological trigger you've chosen.
     </psychological_approach>
 
     <task>
@@ -451,10 +458,11 @@ def evaluate_branches(
     </objective>
 
     <scoring_criteria>
-    - Originality (1-10): How fresh/unexpected is this approach?
-    - Brand Fit (1-10): How well does it match professional WhatsApp/Telegram style?
-    - Sales Alignment (1-10): How well does it drive sales for trading products?
-    - Diversity Potential (1-10): How many unique headlines could this generate?
+    - Platform Value Proposition (1-10): How well does this approach convey "Why trade with us?" - trust, credibility, regulation, reputation
+    - Product Differentiation (1-10): How well does it communicate "Why trade our products with us?" - product diversity, market access, asset variety
+    - Trust & Security (1-10): How well does it address "Why trust us?" - security, reliability, fund protection, regulatory compliance
+    - Trading Psychology (1-10): How well does it connect with trader emotions, pain points, and aspirations?
+    - WhatsApp/Telegram Fit (1-10): How well does it work in mobile chat format - concise, scannable, engaging, attention-grabbing?
     </scoring_criteria>
 
     <branches>
