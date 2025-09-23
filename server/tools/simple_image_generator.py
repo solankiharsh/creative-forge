@@ -55,14 +55,19 @@ async def generate_simple_image(visual_description: str, aspect_ratio: str) -> D
         # Prepare payload for Google Imagen API
 
         extra_prompt = """
-        - NO charts, trading screens, or Deriv branding
-        <visual_layout_guideline>
-        - CRITICAL: Keep top 40% of image clear for text overlay
-        - No important visual elements in top half of frame
-        - Main action/focal point positioned in bottom 60% of image
-        - Sky, walls, or simple backgrounds preferred for top area (top 40% of image)
-        </visual_layout_guideline>
-        """
+                UNIVERSAL POSITIONING RULE:
+
+                NO EXCEPTIONS. If it's visible and focused, it stays below 60%.
+
+                FRAMING: Wide shot with everything compressed into bottom portion.
+
+                THIS APPLIES TO:
+                - Every object (coins, bars, money)
+                - Every human element (hands, heads, full bodies)
+                - Every prop (scales, safes, containers)
+                - Every environmental detail
+                - Every shadow and reflection
+                """
         payload = {
             "instances": [{"prompt": extra_prompt+visual_description}],
             "parameters": {
