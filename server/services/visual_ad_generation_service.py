@@ -249,7 +249,8 @@ class WhatsAppTelegramAd:
     headline: str
     subHeadline: str
     copy: str
-    image_url: str
+    display_img_url: str
+    original_img_url: str
     visual_description: str
 
 class VisualAdGenerationService:
@@ -953,7 +954,8 @@ class VisualAdGenerationService:
                     headline=enhanced_copy.headline,
                     subHeadline=enhanced_copy.subHeadline,
                     copy=final_copy,
-                    image_url=final_image_url,
+                    display_img_url=final_image_url,
+                    original_img_url=image_url,
                     visual_description=visual_description
                 )
                 whatsapp_telegram_ads.append(ad)

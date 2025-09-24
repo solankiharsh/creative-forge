@@ -729,7 +729,7 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
                 headline=ad.headline,
                 subHeadline=ad.subHeadline,
                 copy=ad.copy,
-                image_url=ad.image_url,
+                image_url=ad.display_img_url,
                 visual_description=ad.visual_description
             ))
 
