@@ -459,7 +459,7 @@ def evaluate_branches(
 
     <scoring_criteria>
     - Platform Value Proposition (1-10): How well does this approach convey "Why trade with us?" - trust, credibility, regulation, reputation
-    - Product Differentiation (1-10): How well does it communicate "Why trade our products with us?" - product diversity, market access, asset variety
+    - Product Differentiation (1-10): How well does it communicate "Why trade {extracted_params['product_name']} with us?" - product diversity, market access, asset variety
     - Trust & Security (1-10): How well does it address "Why trust us?" - security, reliability, fund protection, regulatory compliance
     - Trading Psychology (1-10): How well does it connect with trader emotions, pain points, and aspirations?
     - WhatsApp/Telegram Fit (1-10): How well does it work in mobile chat format - concise, scannable, engaging, attention-grabbing?
