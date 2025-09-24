@@ -52,6 +52,7 @@ lxml = "^6.0.1"
 pymupdf = "^1.26.4"
 pytesseract = "^0.3.13"
 discord-py = "^2.6.3"
+loguru = "^0.7.3"
 
 [tool.poetry.group.dev.dependencies]
 pyinstaller = "^6.15.0"

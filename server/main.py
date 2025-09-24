@@ -55,10 +55,16 @@ from services.compliance_service import compliance_service
 from services.document_service import document_service
 from services.ad_generation_config import ad_generation_config
 
+print('Importing logging service')
+from services.supabase_logging_service import supabase_logging_service
+
 
 async def initialize():
     print('Initializing config_service')
     await config_service.initialize()
+    
+    print('Initializing Supabase logging service')
+    await supabase_logging_service.initialize()
     print('Initializing broadcast_init_done')
     await broadcast_init_done()
     print('Initializing claude_service')

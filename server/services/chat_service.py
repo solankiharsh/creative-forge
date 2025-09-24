@@ -5,6 +5,7 @@ import asyncio
 import time
 import json
 from typing import Dict, Any, List, Optional
+from datetime import datetime, timezone
 
 # Import service modules
 from models.tool_model import ToolInfoJson
@@ -13,6 +14,8 @@ from services.langgraph_service import langgraph_multi_agent
 from services.websocket_service import send_to_websocket
 from services.stream_service import add_stream_task, remove_stream_task
 from models.config_model import ModelInfo
+from services.supabase_logging_service import supabase_logging_service, BotLogData
+from loguru import logger
 
 
 async def handle_chat(data: Dict[str, Any]) -> None:
@@ -41,11 +44,16 @@ async def handle_chat(data: Dict[str, Any]) -> None:
     canvas_id: str = data.get('canvas_id', '')
     text_model: ModelInfo = data.get('text_model', {})
     tool_list: List[ToolInfoJson] = data.get('tool_list', [])
+    user_id: str = data.get('user_id', 'anonymous')
 
     print('👇 chat_service got tool_list', tool_list)
 
     # TODO: save and fetch system prompt from db or settings config
     system_prompt: Optional[str] = data.get('system_prompt')
+
+    # Logging setup
+    request_timestamp = datetime.now(timezone.utc).isoformat()
+    start_time = time.time()
 
     # If there is only one message, create a new chat session
     if len(messages) == 1:
@@ -62,11 +70,129 @@ async def handle_chat(data: Dict[str, Any]) -> None:
 
     # Register the task in stream_tasks (for possible cancellation)
     add_stream_task(session_id, task)
+    
     try:
         # Await completion of the langgraph_agent task
         await task
+        
+        # Log successful chat interaction
+        if supabase_logging_service.enabled:
+            duration = time.time() - start_time
+            response_timestamp = datetime.now(timezone.utc).isoformat()
+            
+            # Extract user message and system prompt
+            user_message = None
+            if messages:
+                for msg in reversed(messages):
+                    if msg.get('role') == 'user':
+                        user_message = msg.get('content', '')
+                        break
+            
+            log_data = BotLogData(
+                request_timestamp=request_timestamp,
+                response_timestamp=response_timestamp,
+                user_message=user_message,
+                system_prompt=system_prompt,
+                response_text="Chat interaction completed successfully",
+                input_attachments={
+                    "type": "chat",
+                    "url": [],
+                    "message_count": len(messages),
+                    "canvas_id": canvas_id,
+                    "text_model": text_model,
+                    "tool_count": len(tool_list)
+                },
+                output_attachments={
+                    "type": "response",
+                    "content": ["Chat processing completed"]
+                },
+                chat_history_length=len(messages),
+                duration=duration,
+                thread_id=session_id,
+                additional_metadata={
+                    "session_id": session_id,
+                    "canvas_id": canvas_id,
+                    "interaction_type": "chat",
+                    "model_provider": text_model.get('provider'),
+                    "model_name": text_model.get('model'),
+                    "tools_used": [tool.get('name', 'unknown') for tool in tool_list]
+                }
+            )
+            
+            # Log asynchronously
+            asyncio.create_task(supabase_logging_service.log_interaction(log_data, user_id))
+            
     except asyncio.exceptions.CancelledError:
         print(f"🛑Session {session_id} cancelled during stream")
+        
+        # Log cancelled interaction
+        if supabase_logging_service.enabled:
+            duration = time.time() - start_time
+            response_timestamp = datetime.now(timezone.utc).isoformat()
+            
+            log_data = BotLogData(
+                request_timestamp=request_timestamp,
+                response_timestamp=response_timestamp,
+                user_message=messages[-1].get('content', '') if messages else None,
+                system_prompt=system_prompt,
+                response_text="Chat interaction cancelled",
+                input_attachments={
+                    "type": "chat",
+                    "url": [],
+                    "message_count": len(messages)
+                },
+                output_attachments={
+                    "type": "cancelled",
+                    "content": ["Chat processing was cancelled"]
+                },
+                chat_history_length=len(messages),
+                duration=duration,
+                thread_id=session_id,
+                additional_metadata={
+                    "session_id": session_id,
+                    "interaction_type": "chat_cancelled",
+                    "cancellation_reason": "user_cancelled"
+                }
+            )
+            
+            asyncio.create_task(supabase_logging_service.log_interaction(log_data, user_id))
+            
+    except Exception as e:
+        logger.error(f"Error in chat processing: {e}")
+        
+        # Log error interaction
+        if supabase_logging_service.enabled:
+            duration = time.time() - start_time
+            response_timestamp = datetime.now(timezone.utc).isoformat()
+            
+            log_data = BotLogData(
+                request_timestamp=request_timestamp,
+                response_timestamp=response_timestamp,
+                user_message=messages[-1].get('content', '') if messages else None,
+                system_prompt=system_prompt,
+                response_text=f"Error: {str(e)}",
+                input_attachments={
+                    "type": "chat",
+                    "url": [],
+                    "message_count": len(messages)
+                },
+                output_attachments={
+                    "type": "error",
+                    "content": [f"Chat processing failed: {str(e)}"]
+                },
+                chat_history_length=len(messages),
+                duration=duration,
+                thread_id=session_id,
+                additional_metadata={
+                    "session_id": session_id,
+                    "interaction_type": "chat_error",
+                    "error": str(e),
+                    "error_type": type(e).__name__
+                }
+            )
+            
+            asyncio.create_task(supabase_logging_service.log_interaction(log_data, user_id))
+            
     finally:
         # Always remove the task from stream_tasks after completion/cancellation
         remove_stream_task(session_id)
