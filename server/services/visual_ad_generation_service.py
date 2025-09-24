@@ -888,13 +888,33 @@ class VisualAdGenerationService:
                 visual_description = visual_result["visual_description"]
                 
                 # Generate image
-                image_data = await generate_simple_image(visual_description, image_aspect_ratio)
-                if not image_data.get("success", False):
-                    error_msg = image_data.get("error", "Unknown error")
-                    raise ValueError(f"Failed to generate image for headline '{headline_text}': {error_msg}")
-                
-                image_url = image_data["base64"]
-                
+                try:
+                    # Lower-level: Try to generate image
+                    image_data = await generate_simple_image(visual_description, image_aspect_ratio)
+                    if not image_data.get("success", False):
+                        # This triggers the fallback
+                        raise ValueError(image_data.get("error", "Unknown error"))
+                    image_url = image_data["base64"] 
+                except Exception as img_err:
+                    import mimetypes
+                    # Fallback when generation fails
+                    print(f"Image generation failed: {img_err}, using fallback.")
+                    fallback_img_path = "images/Black_colour.jpg.webp"
+                    # Open the file in binary mode and read its content
+                        # Guess the image's MIME type based on its extension
+                    mime_type, _ = mimetypes.guess_type(fallback_img_path)
+                    if mime_type is None:
+                        # fallback default
+                        mime_type = 'image/png'
+
+                    with open(fallback_img_path, "rb") as image_file:
+                        encoded_bytes = base64.b64encode(image_file.read())
+                        base64_string = encoded_bytes.decode('utf-8')
+
+                    # Build the proper data URI for the frontend
+                    image_url = f"data:{mime_type};base64,{base64_string}"
+                    
+        
                 # Add referral link to copy
                 enhanced_copy = SimpleCopy(
                     headline=headline_text,
@@ -913,8 +933,13 @@ class VisualAdGenerationService:
                 final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
                 
                 # Create branded ad with overlay
-                deriv_badge_path = "images/partner-hub.png"
-                faded_background_path = "images/white-top.png"
+                deriv_badge_path = "images/preprocessed-partner-hub.png"
+                if image_aspect_ratio in ["16:9", "1:1", "4:3"]:
+                    # Use larger white top faded overlay for 16:9, 1:1, 4:3
+                    faded_background_path = "images/enlarged-white-top.png"
+                else:
+                    faded_background_path = "images/white-top.png"
+                
                 disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
                 
                 final_ad_image_base64 = create_branded_ad(

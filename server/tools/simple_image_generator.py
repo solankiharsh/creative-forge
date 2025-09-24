@@ -68,6 +68,8 @@ async def generate_simple_image(visual_description: str, aspect_ratio: str) -> D
                 - Every environmental detail
                 - Every shadow and reflection
                 """
+        # extra_prompt = ""
+                
         payload = {
             "instances": [{"prompt": extra_prompt+visual_description}],
             "parameters": {
