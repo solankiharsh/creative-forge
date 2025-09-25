@@ -4,6 +4,8 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 import textwrap
 import logging
+from datetime import datetime
+from typing import Optional, Dict, Any
 
 logger = logging.getLogger(__name__)
 
@@ -540,7 +542,9 @@ def draw_transparent_rectangle(image, x1, y1, x2, y2, fill_color):
 def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path, 
                      headline, subheadline, disclaimer,
                      headline_bg_color=(255, 255, 255, 128),  # More transparent: white with 50% opacity
-                     subheadline_bg_color=(240, 240, 240, 102)):  # More transparent: light gray with 40% opacity
+                     subheadline_bg_color=(240, 240, 240, 102),  # More transparent: light gray with 40% opacity
+                     check_compliance: bool = True,
+                     compliance_guidelines: str = "internal_marketing") -> Dict[str, Any]:
     """
     Create a branded advertisement with proper semi-transparent backgrounds
     that allow the underlying image to show through.
@@ -555,6 +559,16 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
     - 64 = 75% transparent
     - 32 = 87.5% transparent
     - 0 = fully transparent (invisible)
+    
+    COMPLIANCE CHECKING:
+    - check_compliance: Whether to run compliance check on final image
+    - compliance_guidelines: Guidelines to use ('internal_marketing' or 'affiliates')
+    
+    Returns:
+        Dict containing:
+        - image_base64: Base64 encoded final image
+        - compliance_result: Compliance check result (if enabled)
+        - image_id: Unique identifier for the image
     """
     try:
         # logger.info("Starting branded ad creation with proper transparency support")
@@ -1043,7 +1057,53 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             logger.info(f"Disclaimer text complete with color: {disclaimer_text_color}")
         
         logger.info("Successfully created branded ad with proper semi-transparent backgrounds")
-        return image_to_base64(composite_image)
+        
+        # Generate final base64 image
+        final_image_base64 = image_to_base64(composite_image)
+        
+        # Generate unique image ID
+        image_id = f"ad_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{hash(final_image_base64) % 10000:04d}"
+        
+        result = {
+            "image_base64": final_image_base64,
+            "image_id": image_id,
+            "compliance_result": None
+        }
+        
+        # Run compliance check if enabled
+        if check_compliance:
+            try:
+                logger.info(f"Running compliance check for image {image_id}")
+                from services.cobocop_client import CobocopClient
+                from models.compliance_model import ComplianceResult, ComplianceStatus, ComplianceCategory, ComplianceSeverity
+                
+                cobocop_client = CobocopClient()
+                compliance_response = cobocop_client.check_image_base64_compliance(
+                    final_image_base64, 
+                    compliance_guidelines
+                )
+                
+                # Convert response to our compliance model
+                compliance_result = ComplianceResult(
+                    status=ComplianceStatus(compliance_response["status"]),
+                    category=ComplianceCategory(compliance_response["category"]),
+                    evidence=compliance_response["evidence"],
+                    severity=ComplianceSeverity(compliance_response.get("severity", "N/A")),
+                    recommendation=compliance_response.get("recommendation"),
+                    guidelines=compliance_guidelines,
+                    checked_at=datetime.now().isoformat(),
+                    raw_response=compliance_response.get("raw_response")
+                )
+                
+                result["compliance_result"] = compliance_result
+                logger.info(f"Compliance check completed: {compliance_result.status}")
+                
+            except Exception as e:
+                logger.error(f"Compliance check failed: {e}")
+                # Don't fail the entire function if compliance check fails
+                result["compliance_error"] = str(e)
+        
+        return result
         
     except Exception as e:
         logger.error(f"Critical error creating branded ad: {e}")
