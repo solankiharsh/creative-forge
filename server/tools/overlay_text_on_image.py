@@ -566,7 +566,7 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
         # STEP 1: Load the base ad image
         # logger.info("Step 1: Loading base ad image")
         ad_image = base64_to_image(ad_image_base64)
-        ad_image_color_palette = generate_color_palette_simple(ad_image, 10)
+        ad_image_color_palette = generate_color_palette_simple(ad_image, 30)
         ad_width, ad_height = ad_image.size
         
         # Convert to RGBA if not already (essential for transparency)
@@ -588,6 +588,10 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
         except Exception as e:
             logger.error(f"Failed to overlay faded background: {e}")
         
+        # DYNAMIC CALCULATIONS - Move text_margin calculation here for badge alignment
+        text_margin = max(10, int(ad_width * 0.02))
+        min_dimension = min(ad_width, ad_height)
+        
         # STEP 3: Overlay deriv badge and store its boundaries
         logger.info("Step 3: Overlaying deriv badge and calculating boundaries")
         badge_boundaries = {'x1': 0, 'y1': 0, 'x2': 0, 'y2': 0}
@@ -596,15 +600,15 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             badge_full_path = resolve_asset_path(deriv_badge_path)
             badge = Image.open(badge_full_path).convert('RGBA')
             
-            # Calculate responsive sizing while maintaining aspect ratio
-            margin = max(10, int(ad_width * 0.04))
+            # Calculate responsive sizing while maintaining aspect ratio - use text_margin for alignment
+            margin = text_margin  # Use text_margin to align with headline and subheadline
             
             # Get original badge dimensions
             original_badge_width, original_badge_height = badge.size
             badge_aspect_ratio = original_badge_width / original_badge_height
             
             # Calculate target size (messaging previews need a larger badge footprint)
-            target_size = min(ad_width * 0.26, ad_height * 0.26)
+            target_size = min(ad_width * 0.20, ad_height * 0.20)
             
             # Maintain aspect ratio when resizing
             if badge_aspect_ratio > 1:
@@ -634,17 +638,13 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             
         except Exception as e:
             logger.error(f"Failed to overlay badge: {e}")
-            # Set fallback badge boundaries
-            margin = max(10, int(ad_width * 0.04))
+            # Set fallback badge boundaries - use text_margin for alignment
             fallback_size = int(min(ad_width * 0.22, ad_height * 0.22))
             badge_boundaries = {
-                'x1': margin, 'y1': margin,
-                'x2': margin + fallback_size, 'y2': margin + fallback_size
+                'x1': text_margin, 'y1': text_margin,
+                'x2': text_margin + fallback_size, 'y2': text_margin + fallback_size
             }
-        
-        # DYNAMIC CALCULATIONS
-        text_margin = max(10, int(ad_width * 0.02))
-        min_dimension = min(ad_width, ad_height)
+
         
         # Spacing calculations (revert to previous defaults)
         badge_headline_spacing = max(12, int(ad_height * 0.015))
@@ -733,47 +733,42 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             
             # TODO: TO MIGRATE
             # 1 Compute the color at the headline box region
-            headline_box_region_ad_image_color_palette = get_dominant_color_from_region(ad_image, bg_x1, bg_y1, bg_x2, bg_y2, 10)
+            headline_box_region_ad_image_color_palette = get_dominant_color_from_region(composite_image, bg_x1, bg_y1, bg_x2, bg_y2, 10)
             logger.info(f"Headline box region ad image color palette: {headline_box_region_ad_image_color_palette}")
             # 2 Check if Black Headline can be used directly without headline_bg, else use color palette from ad_image_color_palette with highest contrast, set headline box to be fully transparent
-            headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0)], headline_box_region_ad_image_color_palette)
+            # headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors(ad_image_color_palette+[(0,0,0)], headline_box_region_ad_image_color_palette)
+            headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors(ad_image_color_palette, headline_box_region_ad_image_color_palette)
             logger.info(f"Headline box region ad image color palette contrast: {headline_box_region_ad_image_color_palette_contrast}")
             
             # Safety check for empty contrast results
             if headline_box_region_ad_image_color_palette_contrast and len(headline_box_region_ad_image_color_palette_contrast) > 0:
                 if headline_box_region_ad_image_color_palette_contrast[0][-1] >= (len(headline_box_region_ad_image_color_palette)//2):
-                    headline_text_color = (0,0,0)
+                    # Black Text can be used directly without headline_bg
+                    headline_text_color = headline_box_region_ad_image_color_palette_contrast[0][0]
                     headline_bg_color = (0,0,0,0)
                 else:
                     # Compute using color palette from ad_image_color_palette with highest contrast
                     headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors(ad_image_color_palette, headline_box_region_ad_image_color_palette)
                     if headline_box_region_ad_image_color_palette_contrast and len(headline_box_region_ad_image_color_palette_contrast) > 0:
                         if headline_box_region_ad_image_color_palette_contrast[0][-1] >= len(ad_image_color_palette):
-                            # Use ad_image_color_palette if possible
+                            # Use ad_image_color_palette if possible without headline_bg
                             headline_text_color = headline_box_region_ad_image_color_palette_contrast[0][0]
                             headline_bg_color = (0,0,0,0)
                         else:
-                            # Case 1: Use Coral Red if Coral Red is there + white text
-                            # Case 2: Use the background color from the color palette with highest contrast
-                            # Use the background color from the color palette with highest contrast
-                            # Set Headline Text color to either black or white
-                            headline_bg_color = headline_box_region_ad_image_color_palette_contrast[0][0]
-                            headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0), (255,255,255)], [headline_bg_color])
-                            if headline_box_region_ad_image_color_palette_contrast and len(headline_box_region_ad_image_color_palette_contrast) > 0:
-                                headline_text_color = headline_box_region_ad_image_color_palette_contrast[0][0]
-                            else:
-                                headline_text_color = (255, 255, 255)  # Default to white
-                            headline_bg_color +=(128, )
+                            # Use highest contrast color from ad_image_color_palette relative to headline_box_region_ad_image_color_palette as TEXT color
+                            headline_text_color = headline_box_region_ad_image_color_palette_contrast[0][0]
+                            # Set the background color to be semi_transparent White
+                            headline_bg_color = (255, 255, 255, 128)
                     else:
                         # Fallback when no good contrast found
                         logger.warning("No good contrast found for headline, using defaults")
-                        headline_text_color = (255, 255, 255)  # White text
-                        headline_bg_color = (0, 0, 0, 128)  # Semi-transparent black background
+                        headline_text_color = (0, 0, 0)  # Black text
+                        headline_bg_color = (255, 255, 255, 128)  # Semi-transparent white background
             else:
                 # Fallback when contrast analysis fails completely
                 logger.warning("Headline contrast analysis failed, using defaults")
-                headline_text_color = (255, 255, 255)  # White text
-                headline_bg_color = (0, 0, 0, 128)  # Semi-transparent black background
+                headline_text_color = (0, 0, 0)  # Black Text
+                headline_bg_color = (255, 255, 255, 128)  # Semi-transparent white background
                     
             
             # Draw TRANSPARENT headline background using alpha compositing
@@ -834,8 +829,8 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
                 if i < len(subheadline_lines) - 1:
                     total_subheadline_height += subheadline_line_spacing
             
-            # Calculate spacing between headline and subheadline (previous value)
-            headline_subheadline_spacing = max(10, int(ad_height * 0.02))
+            # Calculate spacing between headline and subheadline (removed gap for seamless connection)
+            headline_subheadline_spacing = 0  # Remove gap between headline and subheadline boxes
             
             # Position subheadline below headline (accounting for headline's background rectangle)
             # If headline exists, use its bottom boundary (bg_y2), otherwise use the badge bottom + spacing
@@ -859,46 +854,42 @@ def create_branded_ad(ad_image_base64, deriv_badge_path, faded_background_path,
             
             # TODO: TO MIGRATE
             # 1 Compute the color at the headline box region
-            sub_headline_box_region_ad_image_color_palette = get_dominant_color_from_region(ad_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 10)
+            sub_headline_box_region_ad_image_color_palette = get_dominant_color_from_region(composite_image, sub_bg_x1, sub_bg_y1, sub_bg_x2, sub_bg_y2, 30)
+            logger.info(f"Subheadline box region ad image color palette: {sub_headline_box_region_ad_image_color_palette}")
             # 2 Check if Black Headline can be used directly without headline_bg, else use color palette from ad_image_color_palette with highest contrast, set headline box to be fully transparent
-            sub_headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0), (255, 255, 255)], sub_headline_box_region_ad_image_color_palette, 4.0)
-            
+            sub_headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors([(0,0,0), (255, 255, 255)], sub_headline_box_region_ad_image_color_palette, 4.5)
+            logger.info(f"Subheadline box region ad image color palette contrast: {sub_headline_box_region_ad_image_color_palette_contrast}")
             # Safety check for empty contrast results
             if sub_headline_box_region_ad_image_color_palette_contrast and len(sub_headline_box_region_ad_image_color_palette_contrast) > 0:
                 if sub_headline_box_region_ad_image_color_palette_contrast[0][-1] >= (len(sub_headline_box_region_ad_image_color_palette)):
-                    # For white and black only without strip
+                    # Best case: For white and black only without strip
                     subheadline_text_color = sub_headline_box_region_ad_image_color_palette_contrast[0][0]
                     subheadline_bg_color = (0,0,0,0) # Transparent, remove the strip
                 else:
                     # Try other color from image color palettes
-                    sub_headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors(ad_image_color_palette, sub_headline_box_region_ad_image_color_palette, 4.0)
+                    sub_headline_box_region_ad_image_color_palette_contrast = get_high_contrast_colors(ad_image_color_palette, sub_headline_box_region_ad_image_color_palette, 4.5)
                     if sub_headline_box_region_ad_image_color_palette_contrast and len(sub_headline_box_region_ad_image_color_palette_contrast) > 0:
                         if sub_headline_box_region_ad_image_color_palette_contrast[0][-1] >= (len(sub_headline_box_region_ad_image_color_palette)):
+                            # Best Case: Use the highest contrast color from ad_image_color_palette relative to sub_headline_box_region_ad_image_color_palette as TEXT color WITHOUT BACKGROUND STRIP
                             subheadline_text_color = sub_headline_box_region_ad_image_color_palette_contrast[0][0]
                             subheadline_bg_color = (0,0,0,0) # Transparent, remove the strip
                         else:
-                            # TODO: Add Grey Transparent Strip to the subheadline region
-                            # 1 COmpute if the region is dark, if so, use white transparent strip, else use black transparent strip
-                            if is_majority_dark(sub_headline_box_region_ad_image_color_palette):
-                                subheadline_bg_color = (255, 255, 255, 150) # White transparent strip
-                                subheadline_text_color = (0,0,0)
-                            else:
-                                subheadline_bg_color = (0, 0, 0, 150) # Black transparent strip
-                                subheadline_text_color = (255, 255, 255)
+                            # FALLBACK: Add Grey Transparent Strip to the subheadline region
+                            # USE BLACK TEXT WITH WHITE STRIP
+                            subheadline_bg_color = (255, 255, 255, 128) # White transparent strip
+                            subheadline_text_color = (0,0,0)
                     else:
                         # Fallback when no good contrast found
                         logger.warning("No good contrast found for subheadline, using defaults")
-                        if is_majority_dark(sub_headline_box_region_ad_image_color_palette):
-                            subheadline_bg_color = (255, 255, 255, 150) # White transparent strip
-                            subheadline_text_color = (0,0,0)
-                        else:
-                            subheadline_bg_color = (0, 0, 0, 150) # Black transparent strip
-                            subheadline_text_color = (255, 255, 255)
+                        # FALLBACK: Add SEMI-WHITE Transparent Strip to the subheadline region
+                        # USE BLACK TEXT WITH WHITE STRIP
+                        subheadline_bg_color = (255, 255, 255, 128) # White transparent strip
+                        subheadline_text_color = (0,0,0)
             else:
                 # Fallback when contrast analysis fails completely
                 logger.warning("Subheadline contrast analysis failed, using defaults")
-                subheadline_bg_color = (0, 0, 0, 150) # Black transparent strip
-                subheadline_text_color = (255, 255, 255)
+                subheadline_bg_color = (255, 255, 255, 128) # White semi transparent strip
+                subheadline_text_color = (0, 0, 0) # Black Text
             
             # Draw TRANSPARENT subheadline background strip using alpha compositing
             # logger.info(f"Drawing transparent subheadline strip with opacity {subheadline_bg_color[3]}/255")
