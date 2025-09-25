@@ -814,7 +814,9 @@ class VisualAdGenerationService:
             
             # Step 2: Extract structured parameters from product document
             from tools.campaign_description_generator import campaign_description_generator_func
-            
+            # Rename Cfds to CFDs
+            if product_name.lower() == "cfds":
+                product_name = "CFDs"
             campaign_result = campaign_description_generator_func(
                 product_name=product_name,
                 product_document=product_doc,
@@ -833,14 +835,15 @@ class VisualAdGenerationService:
                 raise ValueError(f"Failed to extract structured parameters from {product_name} document: {error_msg}")
 
             extracted_params = campaign_result["extracted_parameters"]
+            extracted_params["product_name"] = product_name
                 
             logger.info(f"Step 2: Structured parameters extracted for {product_name}")
             
             # Step 3: Generate multiple headlines directly (no concept layer)
-            from tools.advanced_headline_generator import advanced_headline_generator_func
+            from tools.advanced_headline_generator import advanced_headline_generator_impl
             
             # Pass extracted parameters directly to headline generation
-            headlines_result = advanced_headline_generator_func(
+            headlines_result = advanced_headline_generator_impl(
                 extracted_params,
                 num_ads,
                 True
