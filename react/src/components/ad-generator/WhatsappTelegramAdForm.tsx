@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,6 +17,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { listProducts, Product } from '@/api/products'
 
 interface WhatsappTelegramAdFormProps {
     onGenerate?: (productName: string, referralUrl: string) => void // Keep for compatibility but won't be used
@@ -29,12 +30,7 @@ interface EnhancedOptions {
     image_aspect_ratio: string
 }
 
-// Available product options
-const PRODUCT_OPTIONS = [
-    { value: 'CFDs', label: 'CFDs' },
-    { value: 'Digital Options', label: 'Digital Options' },
-    { value: 'Turbos', label: 'Turbos' }
-]
+// Product options will be loaded dynamically
 
 // Number of ads options
 const NUM_ADS_OPTIONS = [
@@ -59,9 +55,12 @@ export default function WhatsappTelegramAdForm({
     onGenerateEnhanced,
     isGenerating
 }: WhatsappTelegramAdFormProps) {
-    const [productName, setProductName] = useState('')
+    const [selectedCategory, setSelectedCategory] = useState('')
+    const [selectedSubcategory, setSelectedSubcategory] = useState('')
     const [referralUrl, setReferralUrl] = useState('')
     const [showAdvanced, setShowAdvanced] = useState(false)
+    const [products, setProducts] = useState<Record<string, Product>>({})
+    const [loading, setLoading] = useState(true)
 
     // Enhanced options state - simplified
     const [enhancedOptions, setEnhancedOptions] = useState<EnhancedOptions>({
@@ -69,12 +68,53 @@ export default function WhatsappTelegramAdForm({
         image_aspect_ratio: '1:1'
     })
 
+    // Load products on component mount
+    useEffect(() => {
+        const loadProducts = async () => {
+            try {
+                setLoading(true)
+                const productsResponse = await listProducts()
+
+                if (productsResponse.success) {
+                    setProducts(productsResponse.products)
+                } else {
+                    console.error('Failed to load products:', productsResponse.error)
+                }
+            } catch (error) {
+                console.error('Error loading products:', error)
+            } finally {
+                setLoading(false)
+            }
+        }
+
+        loadProducts()
+    }, [])
+
+    // Handle category selection
+    const handleCategoryChange = (category: string) => {
+        setSelectedCategory(category)
+        setSelectedSubcategory('') // Reset subcategory when category changes
+    }
+
+    // Handle subcategory selection
+    const handleSubcategoryChange = (subcategory: string) => {
+        setSelectedSubcategory(subcategory)
+    }
+
+    // Get the final product name for submission
+    const getProductName = () => {
+        if (selectedSubcategory) {
+            return `${selectedCategory}/${selectedSubcategory}`
+        }
+        return selectedCategory
+    }
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
 
         // Always use enhanced mode now
         if (onGenerateEnhanced) {
-            onGenerateEnhanced(productName, referralUrl, enhancedOptions)
+            onGenerateEnhanced(getProductName(), referralUrl, enhancedOptions)
         }
     }
 
@@ -99,27 +139,85 @@ export default function WhatsappTelegramAdForm({
                 </div>
             </div>
 
-            {/* Product Selection */}
-            <div className="space-y-2">
-                <Label htmlFor="product-name" className="text-white">
-                    Product Name *
-                </Label>
-                <Select value={productName} onValueChange={setProductName} required>
-                    <SelectTrigger className="bg-slate-700 border-slate-600 text-white focus:border-blue-500">
-                        <SelectValue placeholder="Select a product..." />
-                    </SelectTrigger>
-                    <SelectContent className="bg-slate-700 border-slate-600">
-                        {PRODUCT_OPTIONS.map((product) => (
-                            <SelectItem
-                                key={product.value}
-                                value={product.value}
-                                className="text-white hover:bg-slate-600 focus:bg-slate-600"
-                            >
-                                {product.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+            {/* Product Selection - Two Level Dropdown */}
+            <div className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="product-category" className="text-white">
+                        Product Category *
+                    </Label>
+                    <Select
+                        value={selectedCategory}
+                        onValueChange={handleCategoryChange}
+                        required
+                        disabled={loading}
+                    >
+                        <SelectTrigger className="bg-slate-700 border-slate-600 text-white focus:border-blue-500">
+                            <SelectValue placeholder={loading ? "Loading categories..." : "Select a category..."} />
+                        </SelectTrigger>
+                        <SelectContent className="bg-slate-700 border-slate-600">
+                            {Object.values(products).map((product) => (
+                                <SelectItem
+                                    key={product.value}
+                                    value={product.value}
+                                    className="text-white hover:bg-slate-600 focus:bg-slate-600"
+                                >
+                                    {product.name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+
+                {/* Subcategory Selection - Only show if category has subcategories */}
+                {selectedCategory && products[selectedCategory]?.subcategories?.length > 0 && (
+                    <div className="space-y-2">
+                        <Label htmlFor="product-subcategory" className="text-white">
+                            {selectedCategory} Type *
+                        </Label>
+                        <Select
+                            value={selectedSubcategory}
+                            onValueChange={handleSubcategoryChange}
+                            required
+                        >
+                            <SelectTrigger className="bg-slate-700 border-slate-600 text-white focus:border-blue-500">
+                                <SelectValue placeholder={`Select ${selectedCategory} type...`} />
+                            </SelectTrigger>
+                            <SelectContent className="bg-slate-700 border-slate-600">
+                                {products[selectedCategory].subcategories.map((subcategory) => (
+                                    <SelectItem
+                                        key={subcategory.value}
+                                        value={subcategory.name}
+                                        className="text-white hover:bg-slate-600 focus:bg-slate-600"
+                                    >
+                                        {subcategory.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
+
+                {loading && (
+                    <div className="flex items-center space-x-2 text-sm text-slate-400">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Loading products...</span>
+                    </div>
+                )}
+
+                {/* Show selected product */}
+                {selectedCategory && (
+                    <div className="p-3 bg-slate-800 rounded-lg border border-slate-600">
+                        <div className="text-sm text-slate-300">
+                            <span className="font-medium">Selected Product:</span>
+                        </div>
+                        <div className="text-white font-medium">
+                            {selectedSubcategory
+                                ? `${selectedCategory} - ${selectedSubcategory}`
+                                : selectedCategory
+                            }
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Referral URL */}
@@ -214,7 +312,7 @@ export default function WhatsappTelegramAdForm({
             {/* Generate Button */}
             <Button
                 type="submit"
-                disabled={isGenerating || !productName}
+                disabled={isGenerating || !selectedCategory || (products[selectedCategory]?.subcategories?.length > 0 && !selectedSubcategory)}
                 className="w-full text-white bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700"
             >
                 {isGenerating ? (
