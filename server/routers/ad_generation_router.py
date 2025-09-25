@@ -18,8 +18,37 @@ from services.claude_service import claude_service
 from services.compliance_service import compliance_service
 from services.document_service import document_service
 from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
+from services.supabase_logging_service import supabase_logging_service, BotLogData
+from services.config_service import config_service
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
+
+def _validate_api_keys_for_ad_generation():
+    """Validate that required API keys are configured for ad generation"""
+    missing_keys = []
+    
+    # Check OpenAI API key (needed for text generation)
+    openai_config = config_service.app_config.get('openai', {})
+    if not openai_config.get('api_key'):
+        missing_keys.append("OpenAI API key")
+    
+    # Check Google API key (needed for image generation)
+    google_config = config_service.app_config.get('google', {})
+    if not google_config.get('api_key'):
+        missing_keys.append("Google API key")
+    
+    # Check Anthropic API key (needed for Claude service)
+    # anthropic_config = config_service.app_config.get('anthropic', {})
+    # if not anthropic_config.get('api_key'):
+    #     missing_keys.append("Anthropic API key")
+    
+    if missing_keys:
+        missing_keys_str = ", ".join(missing_keys)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Missing API keys: {missing_keys_str}. Go to Settings (top right corner) → Configure API keys and save."
+        )
 
 router = APIRouter(prefix="/api/ad-generation", tags=["ad-generation"])
 
@@ -124,6 +153,9 @@ async def analyze_campaign(request: CampaignAnalysisRequest):
 async def generate_headlines(request: HeadlinesRequest):
     """Generate 10 trading-compliant headlines using enhanced synthesis methodology"""
     try:
+        # Validate required API keys
+        _validate_api_keys_for_ad_generation()
+        
         # Use our enhanced intelligent headline tool instead of Claude service
         config = {
             'configurable': {
@@ -175,6 +207,9 @@ async def generate_headlines(request: HeadlinesRequest):
             quality_score=quality_score
         )
         
+    except HTTPException as he:
+        # Re-raise HTTP exceptions (like API key validation errors) as-is
+        raise he
     except Exception as e:
         logger.error(f"Error generating headlines: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -694,6 +729,9 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
     """
     
     try:
+        # Validate required API keys
+        _validate_api_keys_for_ad_generation()
+        
         from services.visual_ad_generation_service import visual_ad_generation_service
         
         # Extract parameters with defaults
@@ -735,6 +773,9 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
 
         return response_ads
         
+    except HTTPException as he:
+        # Re-raise HTTP exceptions (like API key validation errors) as-is
+        raise he
     except ValueError as ve:
         logger.error(f"Validation error in enhanced ad generation: {ve}")
         raise HTTPException(status_code=400, detail=str(ve))

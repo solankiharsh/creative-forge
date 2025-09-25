@@ -203,7 +203,8 @@ function AdGenerator() {
       }
     } catch (error) {
       console.error('Error generating enhanced WhatsApp/Telegram ads:', error)
-      alert('Failed to generate enhanced WhatsApp/Telegram ads. Please try again.')
+      const errorMessage = error instanceof Error ? error.message : 'Failed to generate enhanced WhatsApp/Telegram ads. Please try again.'
+      alert(errorMessage)
     } finally {
       setIsGeneratingEnhanced(false)
     }
