@@ -28,18 +28,102 @@ def get_platform_context(platform_name: str) -> str:
 
 def get_product_document(product_name: str) -> str:
     """Get product document content for a given product name"""
-    PRODUCT_DOCS = {
-        "Digital Options": "documents/products/Digital Options_ Trading Guide.docx",
-        "CFDs": "documents/products/CFD_ Trading Guide.docx",
-        "Turbos": "documents/products/Turbos_ Trading Guide.docx"
-    }
-    if product_name not in PRODUCT_DOCS:
-        raise ValueError(f"Product {product_name} not found in available products")
-    return load_docx_text(PRODUCT_DOCS[product_name])
+    import os
+    from pathlib import Path
+    
+    # Define the base products directory
+    base_dir = Path("documents/products")
+    
+    # Handle hierarchical product structure
+    if "/" in product_name:
+        # This is a subcategory (e.g., "Digital Options/Digits")
+        category, subcategory = product_name.split("/", 1)
+        if category == "Digital Options":
+            # For Digital Options subcategories, use the specific naming pattern
+            product_path = base_dir / "digital-options" / f"Digital Options_ {subcategory} Trading Guide.docx"
+        else:
+            # For other categories with subcategories (future expansion)
+            product_path = base_dir / category.lower().replace(" ", "-") / f"{subcategory}_ Trading Guide.docx"
+    else:
+        # This is a main category
+        if product_name == "Digital Options":
+            # For main Digital Options, use the general guide
+            product_path = base_dir / "digital-options" / "Digital Options_ Trading Guide.docx"
+        else:
+            # Map other main categories
+            category_mapping = {
+                "CFDs": "cfds",
+                "Turbos": "turbos",
+                "Accumulators": "accumulators",
+                "Lookbacks": "lookbacks",
+                "Multipliers": "multipliers",
+                "Options": "options",
+                "Business": "business"
+            }
+            category_dir = category_mapping.get(product_name, product_name.lower().replace(" ", "-"))
+            product_path = base_dir / category_dir / f"{product_name}_ Trading Guide.docx"
+    
+    if not product_path.exists():
+        raise ValueError(f"Product document not found: {product_path}")
+    
+    return load_docx_text(str(product_path))
 
 def get_available_platforms() -> List[str]:
     """Get list of available platform names"""
-    return list(PLATFORM_CONTEXT.keys()) 
+    return list(PLATFORM_CONTEXT.keys())
+
+def get_available_products() -> Dict[str, Any]:
+    """Get hierarchical list of available products and their subcategories"""
+    import os
+    from pathlib import Path
+    
+    base_dir = Path("documents/products")
+    products = {}
+    
+    if not base_dir.exists():
+        return products
+    
+    # Scan all directories in the products folder
+    for item in base_dir.iterdir():
+        if item.is_dir():
+            category_name = item.name.replace("-", " ").replace("_", " ").title()
+            
+            # Special handling for digital-options directory
+            if item.name == "digital-options":
+                category_name = "Digital Options"
+                subcategories = []
+                
+                # Look for subcategory documents
+                for doc_file in item.iterdir():
+                    if doc_file.is_file() and doc_file.suffix == ".docx":
+                        filename = doc_file.stem
+                        if filename.startswith("Digital Options_") and filename != "Digital Options_ Trading Guide":
+                            # Extract subcategory name
+                            subcategory = filename.replace("Digital Options_ ", "").replace(" Trading Guide", "")
+                            subcategories.append({
+                                "name": subcategory,
+                                "value": f"Digital Options/{subcategory}",
+                                "path": str(doc_file)
+                            })
+                
+                products[category_name] = {
+                    "name": category_name,
+                    "value": category_name,
+                    "path": str(item / "Digital Options_ Trading Guide.docx"),
+                    "subcategories": subcategories
+                }
+            else:
+                # Other categories
+                main_doc = item / f"{category_name}_ Trading Guide.docx"
+                if main_doc.exists():
+                    products[category_name] = {
+                        "name": category_name,
+                        "value": category_name,
+                        "path": str(main_doc),
+                        "subcategories": []
+                    }
+    
+    return products 
 
 def assess_context_needs(campaign: AdCampaign) -> PlatformContextAssessment:
     """Analyze campaign to determine if additional platform context is needed"""
