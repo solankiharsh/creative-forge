@@ -300,7 +300,7 @@ def generate_headlines_with_tot(
         branches = propose_creative_branches(llm, extracted_params)
 
         # Step 2: Evaluate branches
-        evaluation = evaluate_branches(llm, branches)
+        evaluation = evaluate_branches(llm, extracted_params, branches)
 
         # Step 3: Expand top branches with randomization for diversity
         recommended_branches = evaluation.get("recommended_branches", branches[:3])
@@ -448,6 +448,7 @@ def propose_creative_branches(
 
 def evaluate_branches(
     llm: ChatOpenAI,
+    extracted_params: dict,
     branches: List[Dict[str, Any]]
 ) -> Dict[str, Any]:
     """Evaluate branches for headline generation potential"""
