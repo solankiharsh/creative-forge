@@ -38,6 +38,7 @@ def get_product_document(product_name: str) -> str:
     if "/" in product_name:
         # This is a subcategory (e.g., "Digital Options/Digits")
         category, subcategory = product_name.split("/", 1)
+        
         if category == "Digital Options":
             # For Digital Options subcategories, use the specific naming pattern
             product_path = base_dir / "digital-options" / f"Digital Options_ {subcategory} Trading Guide.docx"
@@ -87,7 +88,6 @@ def get_available_products() -> Dict[str, Any]:
     for item in base_dir.iterdir():
         if item.is_dir():
             category_name = item.name.replace("-", " ").replace("_", " ").title()
-            
             # Special handling for digital-options directory
             if item.name == "digital-options":
                 category_name = "Digital Options"
@@ -359,3 +359,4 @@ def assess_and_retrieve_platform_context(
                     continue
         
         return assessment, platform_summaries
+
