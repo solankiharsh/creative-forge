@@ -814,7 +814,9 @@ class VisualAdGenerationService:
             
             # Step 2: Extract structured parameters from product document
             from tools.campaign_description_generator import campaign_description_generator_func
-            
+            # Rename Cfds to CFDs
+            if product_name.lower() == "cfds":
+                product_name = "CFDs"
             campaign_result = campaign_description_generator_func(
                 product_name=product_name,
                 product_document=product_doc,
