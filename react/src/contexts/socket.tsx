@@ -133,7 +133,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     <SocketContext.Provider value={value}>
       {children}
 
-      {error && (
+      {/* {error && (
         <div className="fixed top-4 right-4 z-50 bg-red-500 text-white px-3 py-2 rounded-md shadow-lg">
           {socketManagerRef.current?.isMaxReconnectAttemptsReached()
             ? t('socket.maxRetriesReached')
@@ -143,7 +143,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
               error
             })}
         </div>
-      )}
+      )} */}
     </SocketContext.Provider>
   )
 }
