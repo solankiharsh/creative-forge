@@ -19,6 +19,7 @@ from services.tool_service import tool_service
 from services.document_service import document_service
 from services.compliance_service import compliance_service
 from tools.utils.image_generation_core import generate_image_with_provider
+from services.config_service import config_service
 import base64
 
 logger = logging.getLogger(__name__)
@@ -523,6 +524,31 @@ class VisualAdGenerationService:
                 generated_at=datetime.now()
             )
 
+    def _validate_required_api_keys(self):
+        """Validate that required API keys are configured for ad generation"""
+        missing_keys = []
+        
+        # Check OpenAI API key (needed for text generation)
+        openai_config = config_service.app_config.get('openai', {})
+        if not openai_config.get('api_key'):
+            missing_keys.append("OpenAI API key")
+        
+        # Check Google API key (needed for image generation)
+        google_config = config_service.app_config.get('google', {})
+        if not google_config.get('api_key'):
+            missing_keys.append("Google API key")
+        
+        # Check Anthropic API key (needed for Claude service)
+        # anthropic_config = config_service.app_config.get('anthropic', {})
+        # if not anthropic_config.get('api_key'):
+        #     missing_keys.append("Anthropic API key")
+        
+        if missing_keys:
+            missing_keys_str = ", ".join(missing_keys)
+            raise ValueError(
+                f"Missing API keys: {missing_keys_str}. Go to Settings (top right corner) → Configure API keys and save."
+            )
+
     def _create_image_prompt(self, concept: AdConcept, content: AdContent, extracted_info: Dict[str, Any]) -> str:
         """Create a detailed prompt for image generation"""
         prompt = f"""
@@ -776,6 +802,9 @@ class VisualAdGenerationService:
         Product → Parameters → Headlines → Subheadlines → Copy → Images
         """
         try:
+            # Validate required API keys before starting
+            self._validate_required_api_keys()
+            
             logger.info(f"Starting SIMPLIFIED ad generation for {product_name} - {num_ads} ads")
             
             # Step 1: Retrieve product document
@@ -812,9 +841,9 @@ class VisualAdGenerationService:
             
             # Pass extracted parameters directly to headline generation
             headlines_result = advanced_headline_generator_func(
-                extracted_params=extracted_params,
-                num_headlines=num_ads,
-                use_tree_of_thoughts=True
+                extracted_params,
+                num_ads,
+                True
             )
             
             if not headlines_result.get("success", False):
