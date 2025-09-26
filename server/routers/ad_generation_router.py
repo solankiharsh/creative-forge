@@ -111,7 +111,10 @@ class WhatsAppTelegramAdResponse(BaseModel):
     subHeadline: str
     copy: str
     image_url: str
-    visual_description: str 
+    visual_description: str
+    image_id: Optional[str] = None
+    compliance_result: Optional[Dict[str, Any]] = None
+    compliance_error: Optional[str] = None 
     visual_benefit_integration: str
     visual_method: str
     visual_instant_understanding: str
@@ -767,6 +770,19 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
         # Convert dataclass objects to Pydantic response models
         response_ads = []
         for ad in whatsapp_telegram_ads:
+            # Convert compliance result to dict if it exists
+            compliance_result_dict = None
+            if ad.compliance_result:
+                compliance_result_dict = {
+                    "status": ad.compliance_result.status.value if hasattr(ad.compliance_result.status, 'value') else str(ad.compliance_result.status),
+                    "category": ad.compliance_result.category.value if hasattr(ad.compliance_result.category, 'value') else str(ad.compliance_result.category),
+                    "evidence": ad.compliance_result.evidence,
+                    "severity": ad.compliance_result.severity.value if hasattr(ad.compliance_result.severity, 'value') else str(ad.compliance_result.severity),
+                    "recommendation": ad.compliance_result.recommendation,
+                    "guidelines": ad.compliance_result.guidelines,
+                    "checked_at": ad.compliance_result.checked_at
+                }
+            
             response_ads.append(WhatsAppTelegramAdResponse(
                 headline=ad.headline,
                 subHeadline=ad.subHeadline,
@@ -774,6 +790,9 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
                 copy_text_psychological_elements_used=ad.copy_text_psychological_elements_used,
                 image_url=ad.display_img_url,
                 visual_description=ad.visual_description,
+                image_id=ad.image_id,
+                compliance_result=compliance_result_dict,
+                compliance_error=ad.compliance_error,
                 visual_benefit_integration=ad.visual_benefit_integration,
                 visual_method=ad.visual_method,
                 visual_instant_understanding=ad.visual_instant_understanding,

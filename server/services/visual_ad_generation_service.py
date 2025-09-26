@@ -253,10 +253,16 @@ class WhatsAppTelegramAd:
     display_img_url: str
     original_img_url: str
     visual_description: str
+<<<<<<< HEAD
     visual_benefit_integration: str
     visual_method: str
     visual_instant_understanding: str
     copy_text_psychological_elements_used: str
+=======
+    image_id: Optional[str] = None
+    compliance_result: Optional[Dict[str, Any]] = None
+    compliance_error: Optional[str] = None
+>>>>>>> dev
 
 class VisualAdGenerationService:
     def __init__(self):
@@ -971,16 +977,28 @@ class VisualAdGenerationService:
                 
                 disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
                 
+<<<<<<< HEAD
                 final_ad_image_base64 = create_branded_ad(
                     image_url, 
                     enhanced_copy.headline, 
                     enhanced_copy.subHeadline, 
                     disclaimer, 
                     image_aspect_ratio
+=======
+                # Create branded ad with compliance checking
+                branded_ad_result = create_branded_ad(
+                    image_url, 
+                    enhanced_copy.headline, 
+                    enhanced_copy.subHeadline, 
+                    disclaimer, 
+                    image_aspect_ratio
+                    check_compliance=True,
+                    compliance_guidelines="internal_marketing"
+>>>>>>> dev
                 )
-                final_image_url = f"data:image/png;base64,{final_ad_image_base64}"
+                final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
                 
-                # Create final ad
+                # Create final ad with compliance information
                 ad = WhatsAppTelegramAd(
                     headline=enhanced_copy.headline,
                     subHeadline=enhanced_copy.subHeadline,
@@ -989,9 +1007,15 @@ class VisualAdGenerationService:
                     display_img_url=final_image_url,
                     original_img_url=image_url,
                     visual_description=visual_description,
+<<<<<<< HEAD
                     visual_benefit_integration=visual_result["benefit_integration"], #visual metadata
                     visual_method=visual_result["method"], #visual metadata
                     visual_instant_understanding=visual_result["instant_understanding"], #visual metadata
+=======
+                    image_id=branded_ad_result.get('image_id'),
+                    compliance_result=branded_ad_result.get('compliance_result'),
+                    compliance_error=branded_ad_result.get('compliance_error')
+>>>>>>> dev
                 )
                 whatsapp_telegram_ads.append(ad)
                 

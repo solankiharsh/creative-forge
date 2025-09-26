@@ -13,6 +13,8 @@ export { default as ComplianceScoringDisplay } from './ComplianceScoringDisplay'
 export { default as ViolationWarnings } from './ViolationWarnings'
 export { default as ComplianceSuggestionsPanel } from './ComplianceSuggestionsPanel'
 export { default as ComplianceDashboard } from './ComplianceDashboard'
+export { default as CobocopComplianceOverview } from './CobocopComplianceOverview'
+export { default as ComplianceDetailsPreview } from './ComplianceDetailsPreview'
 
 // Context Memory UI components
 export { default as RegenerationInterface } from './RegenerationInterface'

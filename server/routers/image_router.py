@@ -12,6 +12,23 @@ import httpx
 import aiofiles
 from mimetypes import guess_type
 from utils.http_client import HttpClient
+from typing import List, Optional
+from pydantic import BaseModel
+from datetime import datetime
+
+# Import compliance models and services
+from models.compliance_model import (
+    ComplianceCheckRequest, 
+    ComplianceCheckResponse, 
+    ComplianceOverviewResponse,
+    ComplianceSummary,
+    ImageComplianceInfo,
+    ComplianceResult,
+    ComplianceStatus,
+    ComplianceCategory,
+    ComplianceSeverity
+)
+from services.cobocop_client import CobocopClient
 
 router = APIRouter(prefix="/api")
 os.makedirs(FILES_DIR, exist_ok=True)
@@ -195,4 +212,151 @@ async def get_object_info(data: dict):
         print(f"Unexpected error connecting to ComfyUI: {str(e)}")
         raise HTTPException(
             status_code=500, detail=f"Failed to connect to ComfyUI: {str(e)}"
+        )
+
+
+# Compliance endpoints
+@router.post("/compliance/check", response_model=ComplianceCheckResponse)
+async def check_image_compliance(request: ComplianceCheckRequest):
+    """
+    Check compliance for a single image.
+    """
+    try:
+        cobocop_client = CobocopClient()
+        
+        if request.image_path:
+            # Check using file path
+            compliance_response = cobocop_client.check_image_compliance(
+                request.image_path, 
+                request.guidelines
+            )
+        elif request.image_base64:
+            # Check using base64 data
+            compliance_response = cobocop_client.check_image_base64_compliance(
+                request.image_base64, 
+                request.guidelines
+            )
+        else:
+            raise HTTPException(
+                status_code=400, 
+                detail="Either image_path or image_base64 must be provided"
+            )
+        
+        # Convert response to our compliance model
+        compliance_result = ComplianceResult(
+            status=ComplianceStatus(compliance_response["status"]),
+            category=ComplianceCategory(compliance_response["category"]),
+            evidence=compliance_response["evidence"],
+            severity=ComplianceSeverity(compliance_response.get("severity", "N/A")),
+            recommendation=compliance_response.get("recommendation"),
+            guidelines=request.guidelines,
+            checked_at=datetime.now().isoformat(),
+            raw_response=compliance_response.get("raw_response")
+        )
+        
+        return ComplianceCheckResponse(
+            success=True,
+            image_id=request.image_id,
+            compliance_result=compliance_result
+        )
+        
+    except Exception as e:
+        return ComplianceCheckResponse(
+            success=False,
+            image_id=request.image_id,
+            error=str(e)
+        )
+
+
+@router.post("/compliance/check-multiple")
+async def check_multiple_images_compliance(
+    image_requests: List[ComplianceCheckRequest]
+):
+    """
+    Check compliance for multiple images.
+    """
+    try:
+        cobocop_client = CobocopClient()
+        results = []
+        
+        for request in image_requests:
+            try:
+                if request.image_path:
+                    compliance_response = cobocop_client.check_image_compliance(
+                        request.image_path, 
+                        request.guidelines
+                    )
+                elif request.image_base64:
+                    compliance_response = cobocop_client.check_image_base64_compliance(
+                        request.image_base64, 
+                        request.guidelines
+                    )
+                else:
+                    results.append(ComplianceCheckResponse(
+                        success=False,
+                        image_id=request.image_id,
+                        error="Either image_path or image_base64 must be provided"
+                    ))
+                    continue
+                
+                # Convert response to our compliance model
+                compliance_result = ComplianceResult(
+                    status=ComplianceStatus(compliance_response["status"]),
+                    category=ComplianceCategory(compliance_response["category"]),
+                    evidence=compliance_response["evidence"],
+                    severity=ComplianceSeverity(compliance_response.get("severity", "N/A")),
+                    recommendation=compliance_response.get("recommendation"),
+                    guidelines=request.guidelines,
+                    checked_at=datetime.now().isoformat(),
+                    raw_response=compliance_response.get("raw_response")
+                )
+                
+                results.append(ComplianceCheckResponse(
+                    success=True,
+                    image_id=request.image_id,
+                    compliance_result=compliance_result
+                ))
+                
+            except Exception as e:
+                results.append(ComplianceCheckResponse(
+                    success=False,
+                    image_id=request.image_id,
+                    error=str(e)
+                ))
+        
+        return {"results": results}
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to check compliance: {str(e)}")
+
+
+@router.get("/compliance/overview", response_model=ComplianceOverviewResponse)
+async def get_compliance_overview():
+    """
+    Get compliance overview for all checked images.
+    This is a placeholder - in a real implementation, you'd store compliance results
+    in a database and retrieve them here.
+    """
+    try:
+        # This is a placeholder implementation
+        # In a real app, you'd query a database for stored compliance results
+        summary = ComplianceSummary(
+            total_images=0,
+            compliant_count=0,
+            non_compliant_count=0,
+            error_count=0,
+            pending_count=0,
+            compliance_rate=0.0,
+            images=[]
+        )
+        
+        return ComplianceOverviewResponse(
+            success=True,
+            summary=summary
+        )
+        
+    except Exception as e:
+        return ComplianceOverviewResponse(
+            success=False,
+            error=str(e)
         )
