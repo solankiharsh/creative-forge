@@ -253,6 +253,9 @@ class WhatsAppTelegramAd:
     display_img_url: str
     original_img_url: str
     visual_description: str
+    image_id: Optional[str] = None
+    compliance_result: Optional[Dict[str, Any]] = None
+    compliance_error: Optional[str] = None
 
 class VisualAdGenerationService:
     def __init__(self):
@@ -975,20 +978,26 @@ class VisualAdGenerationService:
                 
                 disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
                 
-                final_ad_image_base64 = create_branded_ad(
+                # Create branded ad with compliance checking
+                branded_ad_result = create_branded_ad(
                     image_url, deriv_badge_path, faded_background_path, 
-                    enhanced_copy.headline, enhanced_copy.subHeadline, disclaimer
+                    enhanced_copy.headline, enhanced_copy.subHeadline, disclaimer,
+                    check_compliance=True,
+                    compliance_guidelines="internal_marketing"
                 )
-                final_image_url = f"data:image/png;base64,{final_ad_image_base64}"
+                final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
                 
-                # Create final ad
+                # Create final ad with compliance information
                 ad = WhatsAppTelegramAd(
                     headline=enhanced_copy.headline,
                     subHeadline=enhanced_copy.subHeadline,
                     copy=final_copy,
                     display_img_url=final_image_url,
                     original_img_url=image_url,
-                    visual_description=visual_description
+                    visual_description=visual_description,
+                    image_id=branded_ad_result.get('image_id'),
+                    compliance_result=branded_ad_result.get('compliance_result'),
+                    compliance_error=branded_ad_result.get('compliance_error')
                 )
                 whatsapp_telegram_ads.append(ad)
                 
