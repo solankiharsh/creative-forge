@@ -253,6 +253,10 @@ class WhatsAppTelegramAd:
     display_img_url: str
     original_img_url: str
     visual_description: str
+    visual_benefit_integration: str
+    visual_method: str
+    visual_instant_understanding: str
+    copy_text_psychological_elements_used: str
 
 class VisualAdGenerationService:
     def __init__(self):
@@ -965,19 +969,14 @@ class VisualAdGenerationService:
                 # final_copy = generate_final_copy("confidence", campaign, enhanced_copy)
                 final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
                 
-                # Create branded ad with overlay
-                deriv_badge_path = "images/preprocessed-partner-hub.png"
-                if image_aspect_ratio in ["16:9", "1:1", "4:3"]:
-                    # Use larger white top faded overlay for 16:9, 1:1, 4:3
-                    faded_background_path = "images/enlarged-white-top.png"
-                else:
-                    faded_background_path = "images/white-top.png"
-                
                 disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
                 
                 final_ad_image_base64 = create_branded_ad(
-                    image_url, deriv_badge_path, faded_background_path, 
-                    enhanced_copy.headline, enhanced_copy.subHeadline, disclaimer
+                    image_url, 
+                    enhanced_copy.headline, 
+                    enhanced_copy.subHeadline, 
+                    disclaimer, 
+                    image_aspect_ratio
                 )
                 final_image_url = f"data:image/png;base64,{final_ad_image_base64}"
                 
@@ -986,9 +985,13 @@ class VisualAdGenerationService:
                     headline=enhanced_copy.headline,
                     subHeadline=enhanced_copy.subHeadline,
                     copy=final_copy,
+                    copy_text_psychological_elements_used=copy_result["psychological_elements_used"], #copy metadata
                     display_img_url=final_image_url,
                     original_img_url=image_url,
-                    visual_description=visual_description
+                    visual_description=visual_description,
+                    visual_benefit_integration=visual_result["benefit_integration"], #visual metadata
+                    visual_method=visual_result["method"], #visual metadata
+                    visual_instant_understanding=visual_result["instant_understanding"], #visual metadata
                 )
                 whatsapp_telegram_ads.append(ad)
                 

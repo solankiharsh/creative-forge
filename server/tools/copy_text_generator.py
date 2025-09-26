@@ -12,6 +12,7 @@ from datetime import datetime
 from langchain_openai import ChatOpenAI
 import logging
 from services.config_service import config_service
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -199,6 +200,9 @@ def copy_text_generator_impl(
         2. Copy Body: {WHATSAPP_COPY_STRUCTURE['copy_body']['length']} - {WHATSAPP_COPY_STRUCTURE['copy_body']['style']}
         
         Always put the audience at the center. Be authentic, not manipulative.
+        IMPORTANT PUNCTUATION USAGE: Connect clauses directly and use only keyboard available characters under any circumstance. Avoid using em dashes (—). Replace them with commas, semicolons, or other appropriate punctuation marks."
+        - Incorrect: "She was late—again."
+        - Correct: "She was late again."
         """
         
         user_prompt = f"""
@@ -263,7 +267,7 @@ def copy_text_generator_impl(
         {{
             "sub_headline": "Answer to headline curiosity with product benefits",
             "copy_body": "Compelling WhatsApp copy body with emojis and clear CTA",
-            "psychological_elements_used": "Brief explanation of persuasion techniques applied",
+            "psychological_elements_used": "Brief explanation of how persuasion techniques applied on generated subheadline and copy body in order to create a compelling copy",
             "tone_applied": "How the brand tone was implemented"
         }}
         """
@@ -348,6 +352,22 @@ def copy_text_generator_impl(
     description="Generate sophisticated WhatsApp/Telegram copy using advanced psychological persuasion techniques based on headlines and campaign context",
     args_schema=CopyTextInputSchema,
 )
+
+def replace_em_dashes(text):
+    # 1. Replace em dash before <a href with a comma ( , )
+    text = re.sub(r'—\s*(<a href)', r', \1', text)
+    
+    # 2. Replace em dash before a letter (as per your original logic)
+    def replacer(match):
+        # match.group(1): the first character of the next word
+        if match.group(1).isupper():
+            return '. ' + match.group(1)
+        else:
+            return ', ' + match.group(1)
+    pattern = r'—\s*([A-Za-z])'
+    text = re.sub(pattern, replacer, text)
+    return text
+
 def copy_text_generator(
     headline: str,
     extracted_params: dict,
@@ -355,12 +375,18 @@ def copy_text_generator(
     psychological_trigger: str = "social_proof"
 ) -> Dict[str, Any]:
     """Tool wrapper for copy text generator"""
-    return copy_text_generator_impl(
+    generated_copy = copy_text_generator_impl(
         headline=headline,
         extracted_params=extracted_params,
         platform_context=platform_context or [],
         psychological_trigger=psychological_trigger
     )
+
+    #post process — em dashes
+    generated_copy["sub_headline"] = replace_em_dashes(generated_copy["sub_headline"])
+    generated_copy["copy_body"] = replace_em_dashes(generated_copy["copy_body"])
+    generated_copy["psychological_elements_used"] = replace_em_dashes(generated_copy["psychological_elements_used"])
+    return generated_copy
 
 # Expose implementation function for direct calling
 copy_text_generator_func = copy_text_generator_impl 

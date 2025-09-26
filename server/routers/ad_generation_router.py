@@ -112,6 +112,10 @@ class WhatsAppTelegramAdResponse(BaseModel):
     copy: str
     image_url: str
     visual_description: str 
+    visual_benefit_integration: str
+    visual_method: str
+    visual_instant_understanding: str
+    copy_text_psychological_elements_used: str
 
 @router.post("/campaign/analyze", response_model=CampaignAnalysisResponse)
 async def analyze_campaign(request: CampaignAnalysisRequest):
@@ -767,8 +771,12 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
                 headline=ad.headline,
                 subHeadline=ad.subHeadline,
                 copy=ad.copy,
+                copy_text_psychological_elements_used=ad.copy_text_psychological_elements_used,
                 image_url=ad.display_img_url,
-                visual_description=ad.visual_description
+                visual_description=ad.visual_description,
+                visual_benefit_integration=ad.visual_benefit_integration,
+                visual_method=ad.visual_method,
+                visual_instant_understanding=ad.visual_instant_understanding,
             ))
 
         return response_ads
