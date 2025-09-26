@@ -2,8 +2,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { WhatsAppTelegramAd } from '@/types/types'
-import { MessageSquare, Info, ArrowLeft } from 'lucide-react'
+import { MessageSquare, Info, ArrowLeft, Download } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 interface WhatsappTelegramAdCardProps {
     ad: WhatsAppTelegramAd
@@ -82,6 +83,50 @@ export default function WhatsappTelegramAdCard({
         setIsFlipped(!isFlipped)
     }
 
+    const handleDownload = async () => {
+        try {
+            // Convert base64 image to blob and download as PNG
+            if (ad.image_url) {
+                // Check if it's a data URL (base64)
+                if (ad.image_url.startsWith('data:image/')) {
+                    const link = document.createElement('a')
+                    link.href = ad.image_url
+                    link.download = `whatsapp-telegram-ad-${index + 1}.png`
+                    document.body.appendChild(link)
+                    link.click()
+                    document.body.removeChild(link)
+                } else {
+                    // For regular URLs, fetch and download
+                    const response = await fetch(ad.image_url)
+                    const blob = await response.blob()
+                    const url = URL.createObjectURL(blob)
+
+                    const link = document.createElement('a')
+                    link.href = url
+                    link.download = `whatsapp-telegram-ad-${index + 1}.png`
+                    document.body.appendChild(link)
+                    link.click()
+                    document.body.removeChild(link)
+
+                    URL.revokeObjectURL(url)
+                }
+
+                // Copy ad text to clipboard
+                if (ad.copy) {
+                    await navigator.clipboard.writeText(ad.copy)
+                    toast.success('Image downloaded and copy text copied to clipboard!')
+                } else {
+                    toast.success('Image downloaded successfully!')
+                }
+            } else {
+                toast.error('No image available to download')
+            }
+        } catch (error) {
+            console.error('Download failed:', error)
+            toast.error('Failed to download image or copy text')
+        }
+    }
+
     return (
         <div className="relative w-full" style={{ perspective: '1000px' }}>
             {/* Card Container with Flip Animation */}
@@ -112,6 +157,16 @@ export default function WhatsappTelegramAdCard({
                                     <Badge variant="secondary" className="bg-blue-600 text-white">
                                         Generated
                                     </Badge>
+                                    {/* Download Button */}
+                                    <Button
+                                        onClick={handleDownload}
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-6 w-6 p-0 text-slate-400 hover:text-white hover:bg-slate-600"
+                                        title="Download Image & Copy Text"
+                                    >
+                                        <Download className="w-4 h-4" />
+                                    </Button>
                                     {/* Flip Button */}
                                     <Button
                                         onClick={handleFlip}
@@ -179,11 +234,11 @@ export default function WhatsappTelegramAdCard({
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-white text-sm font-medium">
                                     <MessageSquare className="w-4 h-4 inline mr-2" />
-                                    Visual Description #{index + 1}
+                                    Rationale #{index + 1}
                                 </CardTitle>
                                 <div className="flex items-center gap-2">
                                     <Badge variant="secondary" className="bg-purple-600 text-white">
-                                        Visual Concept
+                                        {ad.visual_method || 'Visual Concept'}
                                     </Badge>
                                     {/* Back Flip Button */}
                                     <Button
@@ -217,6 +272,45 @@ export default function WhatsappTelegramAdCard({
                                         )}
                                     </div>
                                 </div>
+
+                                {/* Visual Benefit Integration */}
+                                {ad.visual_benefit_integration && (
+                                    <div className="bg-slate-600 rounded-lg p-4">
+                                        <h4 className="text-white font-medium text-sm mb-3 flex items-center">
+                                            <Info className="w-4 h-4 mr-2 text-green-400" />
+                                            Visual Benefit Integration
+                                        </h4>
+                                        <div className="text-slate-200 text-sm leading-relaxed">
+                                            <p>{ad.visual_benefit_integration}</p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Visual Instant Understanding */}
+                                {ad.visual_instant_understanding && (
+                                    <div className="bg-slate-600 rounded-lg p-4">
+                                        <h4 className="text-white font-medium text-sm mb-3 flex items-center">
+                                            <Info className="w-4 h-4 mr-2 text-yellow-400" />
+                                            Visual Instant Understanding
+                                        </h4>
+                                        <div className="text-slate-200 text-sm leading-relaxed">
+                                            <p>{ad.visual_instant_understanding}</p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Copy Text Psychological Elements */}
+                                {ad.copy_text_psychological_elements_used && (
+                                    <div className="bg-slate-600 rounded-lg p-4">
+                                        <h4 className="text-white font-medium text-sm mb-3 flex items-center">
+                                            <Info className="w-4 h-4 mr-2 text-orange-400" />
+                                            Copy Text Psychological Elements
+                                        </h4>
+                                        <div className="text-slate-200 text-sm leading-relaxed">
+                                            <p>{ad.copy_text_psychological_elements_used}</p>
+                                        </div>
+                                    </div>
+                                )}
 
 
                             </div>
