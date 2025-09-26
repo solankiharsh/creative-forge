@@ -2,8 +2,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { WhatsAppTelegramAd } from '@/types/types'
-import { MessageSquare, Info, ArrowLeft, CheckCircle, XCircle, AlertTriangle } from 'lucide-react'
+import { MessageSquare, Info, ArrowLeft, CheckCircle, XCircle, AlertTriangle, Download } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 interface WhatsappTelegramAdCardProps {
     ad: WhatsAppTelegramAd
@@ -82,6 +83,50 @@ export default function WhatsappTelegramAdCard({
         setIsFlipped(!isFlipped)
     }
 
+    const handleDownload = async () => {
+        try {
+            // Convert base64 image to blob and download as PNG
+            if (ad.image_url) {
+                // Check if it's a data URL (base64)
+                if (ad.image_url.startsWith('data:image/')) {
+                    const link = document.createElement('a')
+                    link.href = ad.image_url
+                    link.download = `whatsapp-telegram-ad-${index + 1}.png`
+                    document.body.appendChild(link)
+                    link.click()
+                    document.body.removeChild(link)
+                } else {
+                    // For regular URLs, fetch and download
+                    const response = await fetch(ad.image_url)
+                    const blob = await response.blob()
+                    const url = URL.createObjectURL(blob)
+
+                    const link = document.createElement('a')
+                    link.href = url
+                    link.download = `whatsapp-telegram-ad-${index + 1}.png`
+                    document.body.appendChild(link)
+                    link.click()
+                    document.body.removeChild(link)
+
+                    URL.revokeObjectURL(url)
+                }
+
+                // Copy ad text to clipboard
+                if (ad.copy) {
+                    await navigator.clipboard.writeText(ad.copy)
+                    toast.success('Image downloaded and copy text copied to clipboard!')
+                } else {
+                    toast.success('Image downloaded successfully!')
+                }
+            } else {
+                toast.error('No image available to download')
+            }
+        } catch (error) {
+            console.error('Download failed:', error)
+            toast.error('Failed to download image or copy text')
+        }
+    }
+
     return (
         <div className="relative w-full" style={{ perspective: '1000px' }}>
             {/* Card Container with Flip Animation */}
@@ -109,10 +154,6 @@ export default function WhatsappTelegramAdCard({
                                     WhatsApp/Telegram Ad #{index + 1}
                                 </CardTitle>
                                 <div className="flex items-center gap-2">
-                                    <Badge variant="secondary" className="bg-blue-600 text-white">
-                                        Generated
-                                    </Badge>
-
                                     {/* Compliance Status Badge */}
                                     {ad.compliance_result && (
                                         <Badge className={
@@ -136,6 +177,16 @@ export default function WhatsappTelegramAdCard({
                                         </Badge>
                                     )}
 
+                                    {/* Download Button */}
+                                    <Button
+                                        onClick={handleDownload}
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-6 w-6 p-0 text-slate-400 hover:text-white hover:bg-slate-600"
+                                        title="Download Image & Copy Text"
+                                    >
+                                        <Download className="w-4 h-4" />
+                                    </Button>
                                     {/* Flip Button */}
                                     <Button
                                         onClick={handleFlip}
@@ -179,11 +230,19 @@ export default function WhatsappTelegramAdCard({
                                 </div>
                             </div>
 
-                            {/* Compliance Details - Directly below image */}
+                            {/* Copy Section */}
+                            <div className="space-y-3">
+                                {/* Main copy with clickable inline links */}
+                                <div>
+                                    <ClickableHtmlContent htmlContent={ad.copy} />
+                                </div>
+                            </div>
+
+                            {/* Compliance Details - Below copy text */}
                             {ad.compliance_result && (
                                 <div className={`mt-3 p-3 rounded-lg border ${ad.compliance_result.status === 'COMPLIANT'
-                                        ? 'bg-green-500/10 border-green-500/30'
-                                        : 'bg-red-500/10 border-red-500/30'
+                                    ? 'bg-green-500/10 border-green-500/30'
+                                    : 'bg-red-500/10 border-red-500/30'
                                     }`}>
                                     <div className="flex items-center gap-2 mb-2">
                                         {ad.compliance_result.status === 'COMPLIANT' ? (
@@ -192,15 +251,15 @@ export default function WhatsappTelegramAdCard({
                                             <XCircle className="w-4 h-4 text-red-400" />
                                         )}
                                         <span className={`font-medium text-sm ${ad.compliance_result.status === 'COMPLIANT'
-                                                ? 'text-green-400'
-                                                : 'text-red-400'
+                                            ? 'text-green-400'
+                                            : 'text-red-400'
                                             }`}>
                                             {ad.compliance_result.status === 'COMPLIANT' ? 'Cobocop Approved' : 'Compliance Issues Detected'}
                                         </span>
                                         {ad.compliance_result.severity && ad.compliance_result.severity !== 'N/A' && (
                                             <Badge className={`text-xs ${ad.compliance_result.severity === 'MAJOR'
-                                                    ? 'bg-red-600 text-white'
-                                                    : 'bg-yellow-600 text-white'
+                                                ? 'bg-red-600 text-white'
+                                                : 'bg-yellow-600 text-white'
                                                 }`}>
                                                 {ad.compliance_result.severity} SEVERITY
                                             </Badge>
@@ -236,14 +295,6 @@ export default function WhatsappTelegramAdCard({
                                     </p>
                                 </div>
                             )}
-
-                            {/* Copy Section */}
-                            <div className="space-y-3">
-                                {/* Main copy with clickable inline links */}
-                                <div>
-                                    <ClickableHtmlContent htmlContent={ad.copy} />
-                                </div>
-                            </div>
                         </CardContent>
                     </Card>
                 </div>
@@ -261,11 +312,11 @@ export default function WhatsappTelegramAdCard({
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-white text-sm font-medium">
                                     <MessageSquare className="w-4 h-4 inline mr-2" />
-                                    Visual Description #{index + 1}
+                                    Rationale #{index + 1}
                                 </CardTitle>
                                 <div className="flex items-center gap-2">
                                     <Badge variant="secondary" className="bg-purple-600 text-white">
-                                        Visual Concept
+                                        {ad.visual_method || 'Visual Concept'}
                                     </Badge>
                                     {/* Back Flip Button */}
                                     <Button
@@ -300,69 +351,46 @@ export default function WhatsappTelegramAdCard({
                                     </div>
                                 </div>
 
-                                {/* Compliance Details on back side */}
-                                {ad.compliance_result && (
-                                    <div className={`p-3 rounded-lg border ${ad.compliance_result.status === 'COMPLIANT'
-                                            ? 'bg-green-500/10 border-green-500/30'
-                                            : 'bg-red-500/10 border-red-500/30'
-                                        }`}>
+                                {/* Visual Benefit Integration */}
+                                {ad.visual_benefit_integration && (
+                                    <div className="bg-slate-600 rounded-lg p-4">
                                         <h4 className="text-white font-medium text-sm mb-3 flex items-center">
-                                            <CheckCircle className="w-4 h-4 mr-2 text-blue-400" />
-                                            Compliance Status
+                                            <Info className="w-4 h-4 mr-2 text-green-400" />
+                                            Visual Benefit Integration
                                         </h4>
-                                        <div className="space-y-2">
-                                            <div className="flex items-center gap-2">
-                                                {ad.compliance_result.status === 'COMPLIANT' ? (
-                                                    <CheckCircle className="w-4 h-4 text-green-400" />
-                                                ) : (
-                                                    <XCircle className="w-4 h-4 text-red-400" />
-                                                )}
-                                                <span className={`font-medium text-sm ${ad.compliance_result.status === 'COMPLIANT'
-                                                        ? 'text-green-400'
-                                                        : 'text-red-400'
-                                                    }`}>
-                                                    {ad.compliance_result.status === 'COMPLIANT' ? 'Cobocop Approved' : 'Compliance Issues Detected'}
-                                                </span>
-                                                {ad.compliance_result.severity && ad.compliance_result.severity !== 'N/A' && (
-                                                    <Badge className={`text-xs ${ad.compliance_result.severity === 'MAJOR'
-                                                            ? 'bg-red-600 text-white'
-                                                            : 'bg-yellow-600 text-white'
-                                                        }`}>
-                                                        {ad.compliance_result.severity} SEVERITY
-                                                    </Badge>
-                                                )}
-                                            </div>
-
-                                            <p className="text-xs text-slate-300">
-                                                {ad.compliance_result.evidence}
-                                            </p>
-
-                                            {ad.compliance_result.recommendation && (
-                                                <div className="p-2 rounded bg-yellow-500/10 border border-yellow-500/20">
-                                                    <div className="flex items-center gap-1 mb-1">
-                                                        <AlertTriangle className="w-3 h-3 text-yellow-400" />
-                                                        <span className="text-xs font-medium text-yellow-400">Recommendation</span>
-                                                    </div>
-                                                    <p className="text-xs text-slate-300">
-                                                        {ad.compliance_result.recommendation}
-                                                    </p>
-                                                </div>
-                                            )}
+                                        <div className="text-slate-200 text-sm leading-relaxed">
+                                            <p>{ad.visual_benefit_integration}</p>
                                         </div>
                                     </div>
                                 )}
 
-                                {ad.compliance_error && (
-                                    <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-                                        <h4 className="text-yellow-400 font-medium text-sm mb-2 flex items-center">
-                                            <AlertTriangle className="w-4 h-4 mr-2" />
-                                            Compliance Check Error
+                                {/* Visual Instant Understanding */}
+                                {ad.visual_instant_understanding && (
+                                    <div className="bg-slate-600 rounded-lg p-4">
+                                        <h4 className="text-white font-medium text-sm mb-3 flex items-center">
+                                            <Info className="w-4 h-4 mr-2 text-yellow-400" />
+                                            Visual Instant Understanding
                                         </h4>
-                                        <p className="text-xs text-slate-300">
-                                            {ad.compliance_error}
-                                        </p>
+                                        <div className="text-slate-200 text-sm leading-relaxed">
+                                            <p>{ad.visual_instant_understanding}</p>
+                                        </div>
                                     </div>
                                 )}
+
+                                {/* Copy Text Psychological Elements */}
+                                {ad.copy_text_psychological_elements_used && (
+                                    <div className="bg-slate-600 rounded-lg p-4">
+                                        <h4 className="text-white font-medium text-sm mb-3 flex items-center">
+                                            <Info className="w-4 h-4 mr-2 text-orange-400" />
+                                            Copy Text Psychological Elements
+                                        </h4>
+                                        <div className="text-slate-200 text-sm leading-relaxed">
+                                            <p>{ad.copy_text_psychological_elements_used}</p>
+                                        </div>
+                                    </div>
+                                )}
+
+
                             </div>
                         </CardContent>
                     </Card>

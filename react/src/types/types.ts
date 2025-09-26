@@ -108,6 +108,7 @@ export interface WhatsAppTelegramAd {
   copy: string
   image_url: string
   visual_description: string
+
   image_id?: string
   compliance_result?: {
     status: 'COMPLIANT' | 'NON-COMPLIANT'
@@ -119,4 +120,8 @@ export interface WhatsAppTelegramAd {
     checked_at: string
   }
   compliance_error?: string
+  visual_benefit_integration?: string
+  visual_method?: string
+  visual_instant_understanding?: string
+  copy_text_psychological_elements_used?: string
 }
