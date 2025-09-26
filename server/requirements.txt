@@ -33,6 +33,9 @@ socksio # For vpn from command line like export https_proxy=http://127.0.0.1:789
 piexif # For EXIF metadata handling in JPEG files
 discord.py>=2.3.0 # For Discord Midjourney bot integration
 
+# Scientific computing
+numpy>=1.24.0
+
 # Document processing libraries
 PyPDF2>=3.0.0
 pdfplumber>=0.9.0
