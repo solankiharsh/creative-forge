@@ -60,7 +60,7 @@ dev: ## Start both backend and frontend in development mode with logs in termina
 	@echo ""
 	@echo "🔧 Starting backend server with logs..."
 	@trap 'echo "Stopping servers..."; exit' INT; \
-	(cd server && poetry run uvicorn main:app --reload --port $(BACKEND_PORT)) & \
+	(cd server && poetry run uvicorn main:socket_app --reload --port $(BACKEND_PORT)) & \
 	sleep 3 && \
 	echo "🎨 Starting frontend server..." && \
 	cd react && FRONTEND_PORT=$(FRONTEND_PORT) BACKEND_PORT=$(BACKEND_PORT) npm run dev
@@ -78,7 +78,7 @@ dev-file: ## Start both servers with backend logs to file (cleaner terminal)
 	@echo "✅ Ports cleared! Starting fresh..."
 	@echo ""
 	@echo "Starting backend server in background..."
-	@cd server && poetry run uvicorn main:app --reload --port $(BACKEND_PORT) > /tmp/creative-forge-backend.log 2>&1 & echo $$! > /tmp/creative-forge-backend.pid
+	@cd server && poetry run uvicorn main:socket_app --reload --port $(BACKEND_PORT) > /tmp/creative-forge-backend.log 2>&1 & echo $$! > /tmp/creative-forge-backend.pid
 	@sleep 3
 	@echo "Starting frontend server..."
 	@echo "Backend logs: tail -f /tmp/creative-forge-backend.log"

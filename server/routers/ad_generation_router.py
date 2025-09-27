@@ -12,6 +12,8 @@ import os
 import tempfile
 from enum import Enum
 from pathlib import Path
+import uuid
+from datetime import datetime
 
 
 from services.claude_service import claude_service
@@ -119,6 +121,7 @@ class WhatsAppTelegramAdResponse(BaseModel):
     visual_method: str
     visual_instant_understanding: str
     copy_text_psychological_elements_used: str
+    session_id: Optional[str] = None  # For persistence like canvas sessions
 
 @router.post("/campaign/analyze", response_model=CampaignAnalysisResponse)
 async def analyze_campaign(request: CampaignAnalysisRequest):
@@ -798,6 +801,77 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
                 visual_instant_understanding=ad.visual_instant_understanding,
             ))
 
+        # Save to database for persistence (like canvas sessions)
+        from services.db_service import db_service
+        import uuid
+        
+        # Generate session ID for this ad generation
+        session_id = str(uuid.uuid4())
+        
+        # Save ad session with all ads - properly serialize compliance results
+        ads_for_session = []
+        for ad in whatsapp_telegram_ads:
+            ad_dict = ad.__dict__.copy()
+            
+            # Properly serialize compliance_result if it exists
+            if ad.compliance_result:
+                ad_dict["compliance_result"] = {
+                    "status": ad.compliance_result.status.value if hasattr(ad.compliance_result.status, 'value') else str(ad.compliance_result.status),
+                    "category": ad.compliance_result.category.value if hasattr(ad.compliance_result.category, 'value') else str(ad.compliance_result.category),
+                    "evidence": ad.compliance_result.evidence,
+                    "severity": ad.compliance_result.severity.value if hasattr(ad.compliance_result.severity, 'value') else str(ad.compliance_result.severity),
+                    "recommendation": ad.compliance_result.recommendation,
+                    "guidelines": ad.compliance_result.guidelines,
+                    "checked_at": ad.compliance_result.checked_at
+                }
+            
+            ads_for_session.append(ad_dict)
+        
+        session_data = {
+            "product_name": product_name,
+            "referral_url": referral_link,
+            "num_ads": num_ads,
+            "image_aspect_ratio": image_aspect_ratio,
+            "ads": ads_for_session,
+            "generated_at": datetime.now().isoformat()
+        }
+        
+        await db_service.save_ad_session(
+            session_id=session_id,
+            product_name=product_name,
+            ads_data=json.dumps(session_data),
+            session_name=f"ConversaAds - {product_name}"
+        )
+        
+        # Save individual ads with compliance data
+        for i, ad in enumerate(whatsapp_telegram_ads):
+            ad_id = f"{session_id}_ad_{i+1}"
+            compliance_json = None
+            
+            if ad.compliance_result:
+                compliance_json = json.dumps({
+                    "status": ad.compliance_result.status.value if hasattr(ad.compliance_result.status, 'value') else str(ad.compliance_result.status),
+                    "category": ad.compliance_result.category.value if hasattr(ad.compliance_result.category, 'value') else str(ad.compliance_result.category),
+                    "evidence": ad.compliance_result.evidence,
+                    "severity": ad.compliance_result.severity.value if hasattr(ad.compliance_result.severity, 'value') else str(ad.compliance_result.severity),
+                    "recommendation": ad.compliance_result.recommendation,
+                    "guidelines": ad.compliance_result.guidelines,
+                    "checked_at": ad.compliance_result.checked_at
+                })
+            
+            await db_service.save_ad_with_compliance(
+                ad_id=ad_id,
+                session_id=session_id,
+                ad_data=json.dumps(ad.__dict__, default=str),
+                compliance_data=compliance_json
+            )
+        
+        # Add session_id to response for frontend to use for persistence
+        for ad_response in response_ads:
+            ad_response.session_id = session_id
+        
+        logger.info(f"✅ Saved ad session {session_id} with {len(response_ads)} ads to database")
+        
         return response_ads
         
     except HTTPException as he:
@@ -809,6 +883,61 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
     except Exception as e:
         logger.error(f"Error in generate_ads_enhanced_endpoint: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate enhanced WhatsApp/Telegram ads: {str(e)}")
+
+# Ad Session Persistence Endpoints (similar to canvas)
+
+@router.get("/sessions")
+async def list_ad_sessions(limit: int = 50):
+    """List recent ad generation sessions"""
+    try:
+        from services.db_service import db_service
+        sessions = await db_service.list_ad_sessions(limit=limit)
+        return {"success": True, "sessions": sessions}
+    except Exception as e:
+        logger.error(f"Error listing ad sessions: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to list ad sessions: {str(e)}")
+
+@router.get("/sessions/{session_id}")
+async def get_ad_session(session_id: str):
+    """Retrieve a specific ad session with all generated ads"""
+    try:
+        from services.db_service import db_service
+        session = await db_service.get_ad_session(session_id)
+        if not session:
+            raise HTTPException(status_code=404, detail="Ad session not found")
+        
+        # Get compliance summary for this session
+        compliance_summary = await db_service.get_session_compliance_summary(session_id)
+        session["compliance_summary"] = compliance_summary
+        
+        return {"success": True, "session": session}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error retrieving ad session {session_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve ad session: {str(e)}")
+
+@router.get("/compliance/analytics")
+async def get_compliance_analytics(session_id: Optional[str] = None, days: int = 30):
+    """Get intelligent compliance analytics and insights"""
+    try:
+        from services.db_service import db_service
+        analytics = await db_service.get_compliance_analytics(session_id=session_id, days=days)
+        return {"success": True, "analytics": analytics}
+    except Exception as e:
+        logger.error(f"Error getting compliance analytics: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get compliance analytics: {str(e)}")
+
+@router.get("/compliance/summary/{session_id}")
+async def get_session_compliance_summary(session_id: str):
+    """Get compliance summary for a specific ad session"""
+    try:
+        from services.db_service import db_service
+        summary = await db_service.get_session_compliance_summary(session_id)
+        return {"success": True, "summary": summary}
+    except Exception as e:
+        logger.error(f"Error getting compliance summary for session {session_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get compliance summary: {str(e)}")
 
 @router.post("/regenerate-ad-variations")
 async def regenerate_ad_variations_endpoint(request: Dict[str, Any]):
