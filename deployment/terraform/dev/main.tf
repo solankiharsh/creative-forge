@@ -109,7 +109,7 @@ module "dev_service" {
         },
         {
           name = "USER_DATA_DIR"
-          value = "/app/user_data/files"
+          value = "/app/user_data"
         },
         {
           name = "CONFIG_PATH"
