@@ -25,12 +25,21 @@ class ComplianceSeverity(str, Enum):
 
 class ComplianceCategory(str, Enum):
     """Compliance category enumeration."""
+    # Original categories
     NO_INAPPROPRIATE_CONTENT = "No Inappropriate Content"
     COMPLIANCE_RISK = "Compliance & Risk"
     BRAND_SAFETY = "Brand Safety"
     REGULATORY = "Regulatory"
     UNKNOWN = "Unknown"
+    
+    # Cobocop API categories discovered through testing
     NO_FALSE_PROMISES = "No False Promises"
+    INCLUDE_RISK_DISCLAIMERS = "Include Risk Disclaimers"
+    BE_CLEAR_ABOUT_PARTNERSHIPS = "Be Clear About Partnerships"
+    DO_NOT_IMPERSONATE_DERIV = "Do Not Impersonate Deriv"
+    
+    # API returns this with a typo, so we need to handle it
+    NO_INAPPROPRIATE_CONTENT_TYPO = "No Inapproriate Content"
 
 
 class ComplianceResult(BaseModel):

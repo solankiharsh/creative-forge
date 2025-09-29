@@ -1129,12 +1129,24 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
                     compliance_guidelines
                 )
                 
-                # Convert response to our compliance model
+                # Convert response to our compliance model with fallback for unknown categories
+                try:
+                    category = ComplianceCategory(compliance_response["category"])
+                except ValueError:
+                    logger.warning(f"Unknown compliance category: {compliance_response['category']}, using UNKNOWN")
+                    category = ComplianceCategory.UNKNOWN
+                
+                try:
+                    severity = ComplianceSeverity(compliance_response.get("severity", "N/A"))
+                except ValueError:
+                    logger.warning(f"Unknown compliance severity: {compliance_response.get('severity', 'N/A')}, using NONE")
+                    severity = ComplianceSeverity.NONE
+                
                 compliance_result = ComplianceResult(
                     status=ComplianceStatus(compliance_response["status"]),
-                    category=ComplianceCategory(compliance_response["category"]),
+                    category=category,
                     evidence=compliance_response["evidence"],
-                    severity=ComplianceSeverity(compliance_response.get("severity", "N/A")),
+                    severity=severity,
                     recommendation=compliance_response.get("recommendation"),
                     guidelines=compliance_guidelines,
                     checked_at=datetime.now().isoformat(),
