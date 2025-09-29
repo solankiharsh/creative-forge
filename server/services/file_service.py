@@ -3,17 +3,15 @@ File Service for Creative Forge
 Handles file operations, validation, security checks, and business logic.
 """
 
-import logging
+from loguru import logger
 import hashlib
 import time
 from pathlib import Path
 from typing import Optional, Dict, List, Union
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
+import os
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 
 class FileService:
@@ -29,6 +27,26 @@ class FileService:
 
         # Ensure the directory exists
         self.user_data_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Log initialization details for debugging
+        logger.info(f"🔧 FileService initializing...")
+        logger.info(f"📂 User data directory: {self.user_data_dir}")
+        logger.info(f"📂 Directory exists: {self.user_data_dir.exists()}")
+        logger.info(f"📂 Directory is writable: {os.access(self.user_data_dir, os.W_OK) if self.user_data_dir.exists() else 'Unknown'}")
+        
+        # Count existing files
+        if self.user_data_dir.exists():
+            existing_files = list(self.user_data_dir.iterdir())
+            image_files = [f for f in existing_files if f.is_file() and f.suffix.lower() in ['.png', '.jpg', '.jpeg', '.gif', '.webp']]
+            logger.info(f"📊 Found {len(existing_files)} total files, {len(image_files)} image files")
+            
+            # Log first few image files for debugging
+            if image_files:
+                logger.info(f"📋 Sample image files: {[f.name for f in image_files[:5]]}")
+            else:
+                logger.warning(f"⚠️ No image files found in directory")
+        else:
+            logger.error(f"❌ User data directory does not exist and could not be created")
 
         # File cache for metadata (in-memory cache)
         self._file_cache: Dict[
@@ -51,18 +69,20 @@ class FileService:
         }
 
         # Placeholder mapping for non-existing files
+        # Updated to use files that actually exist or provide better fallbacks
         self.placeholder_mapping = {
-            'draw-pose-to-video.jpg': 'sample-image.png',
-            'zimomo-remix.jpg': 'mockup-1.png',
-            'draw-to-video.jpg': 'mockup-2.png',
-            'fashion-poster.jpg': 'campaign-banner.png',
-            'moodboards.jpg': 'campaign-cover.png',
-            'rednote-poster.jpg': 'design-element.png',
-            'rick-morty.jpg': 'creative-forge-logo.png',
-            'gta-style.jpg': 'mockup-thumb.png',
+            'draw-pose-to-video.jpg': '26ou9EbPKk.png',  # Use an existing file
+            'zimomo-remix.jpg': 'CDQdCoAss_.png',        # Use an existing file  
+            'draw-to-video.jpg': 'jSeaYNzhd6.png',       # Use an existing file
+            'fashion-poster.jpg': 'G4x-FxRvQt.png',      # Use an existing file
+            'moodboards.jpg': '7VgBxYPyEL.png',          # Use an existing file
+            'rednote-poster.jpg': 'spm4Sc26-N.png',      # Use an existing file
+            'rick-morty.jpg': 'b2BH1KbhxL.png',          # Use an existing file
+            'gta-style.jpg': 'FaQYN8LVsk.png',           # Use an existing file
         }
 
-        logger.info(f"FileService initialized with directory: {self.user_data_dir}")
+        logger.info(f"✅ FileService initialized with directory: {self.user_data_dir}")
+        logger.info(f"📋 Placeholder mappings configured: {len(self.placeholder_mapping)} mappings")
 
     def _cleanup_cache(self) -> None:
         """Clean up expired cache entries"""
@@ -152,14 +172,33 @@ class FileService:
         try:
             # Validate and get the file path
             file_path = self.validate_file_path(filename)
+            
+            logger.info(f"🔍 Attempting to serve file: {filename}")
+            logger.info(f"📁 Full file path: {file_path}")
+            logger.info(f"📂 User data directory: {self.user_data_dir}")
+            logger.info(f"📂 Directory exists: {self.user_data_dir.exists()}")
 
             # Check if file exists
             if not file_path.exists():
-                logger.warning(f"File not found: {filename}")
+                logger.warning(f"❌ File not found: {filename}")
+                logger.info(f"🔍 Looking for file at: {file_path}")
+                
+                # List all files in the directory for debugging
+                if self.user_data_dir.exists():
+                    available_files = list(self.user_data_dir.iterdir())
+                    logger.info(f"📋 Available files in directory ({len(available_files)}):")
+                    for i, available_file in enumerate(available_files[:10]):  # Show first 10 files
+                        logger.info(f"   {i+1}. {available_file.name} ({'dir' if available_file.is_dir() else 'file'})")
+                    if len(available_files) > 10:
+                        logger.info(f"   ... and {len(available_files) - 10} more files")
+                else:
+                    logger.error(f"❌ User data directory does not exist: {self.user_data_dir}")
+                
                 raise HTTPException(status_code=404, detail="File not found")
 
             # Get content type
             content_type = self.get_content_type(filename)
+            logger.info(f"📄 Content type: {content_type}")
 
             # Create file response
             response = FileResponse(
@@ -180,7 +219,7 @@ class FileService:
                 }
             )
 
-            logger.info(f"Successfully served file: {filename}")
+            logger.info(f"✅ Successfully served file: {filename}")
             return response
 
         except HTTPException:
@@ -188,30 +227,92 @@ class FileService:
             raise
         except Exception as e:
             # Log unexpected errors and return generic error
-            logger.error(f"Error serving file {filename}: {str(e)}")
+            logger.error(f"❌ Error serving file {filename}: {str(e)}")
             raise HTTPException(status_code=500, detail="Internal server error")
 
     def handle_serve_file_request(self, file_path: str) -> FileResponse:
         """
         Handle /api/serve_file?file_path=... requests
-        Maps placeholder names to actual files
+        Serves actual generated files from the user_data directory
 
         Args:
-            file_path: The file path from the query parameter
+            file_path: The file path from the query parameter (may be URL encoded)
 
         Returns:
             FileResponse with the requested file
         """
-        # Extract filename from file_path
-        filename = Path(file_path).name
-        logger.info(f"Handling serve_file request: {file_path} -> {filename}")
+        import urllib.parse
+        
+        # URL decode the file path first
+        decoded_path = urllib.parse.unquote(file_path)
+        
+        # Extract filename from file_path - handle various path formats
+        filename = Path(decoded_path).name
+        logger.info(f"🔍 Handling serve_file request:")
+        logger.info(f"   📥 Original file_path: {file_path}")
+        logger.info(f"   🔓 URL decoded path: {decoded_path}")
+        logger.info(f"   📄 Extracted filename: {filename}")
 
-        # Check if this is a placeholder request and map it
+        # Check if this is a placeholder request (for template/demo images only)
         if filename in self.placeholder_mapping:
             mapped_filename = self.placeholder_mapping[filename]
-            logger.info(f"Placeholder mapping: {filename} -> {mapped_filename}")
-            filename = mapped_filename
+            logger.info(f"📋 Placeholder mapping found (template): {filename} -> {mapped_filename}")
+            
+            # Verify the mapped file exists before using it
+            mapped_file_path = self.user_data_dir / mapped_filename
+            if mapped_file_path.exists():
+                logger.info(f"✅ Using mapped template file: {mapped_filename}")
+                filename = mapped_filename
+            else:
+                logger.warning(f"⚠️ Mapped template file doesn't exist: {mapped_filename}")
+                # For template files, we can fall back to any available image
+                available_images = [f for f in self.user_data_dir.iterdir() 
+                                  if f.is_file() and f.suffix.lower() in ['.png', '.jpg', '.jpeg', '.gif', '.webp']]
+                
+                if available_images:
+                    fallback_file = available_images[0]
+                    logger.info(f"🔄 Using fallback file for template: {fallback_file.name}")
+                    filename = fallback_file.name
+        else:
+            # For actual generated files, check if they exist directly
+            direct_file_path = self.user_data_dir / filename
+            logger.info(f"🔍 Looking for generated file: {filename}")
+            logger.info(f"📁 Full path: {direct_file_path}")
+            
+            if direct_file_path.exists():
+                logger.info(f"✅ Generated file exists: {filename}")
+            else:
+                logger.error(f"❌ Generated file not found: {filename}")
+                logger.info(f"🔍 Checking directory contents...")
+                
+                # List all files in the directory for debugging
+                try:
+                    all_files = list(self.user_data_dir.iterdir())
+                    image_files = [f for f in all_files if f.is_file() and f.suffix.lower() in ['.png', '.jpg', '.jpeg', '.gif', '.webp']]
+                    
+                    logger.info(f"📊 Directory status:")
+                    logger.info(f"   📂 Directory: {self.user_data_dir}")
+                    logger.info(f"   📂 Directory exists: {self.user_data_dir.exists()}")
+                    logger.info(f"   📊 Total files: {len(all_files)}")
+                    logger.info(f"   🖼️ Image files: {len(image_files)}")
+                    
+                    if image_files:
+                        logger.info(f"📋 Available image files:")
+                        for i, f in enumerate(image_files[:10]):
+                            logger.info(f"   {i+1}. {f.name} ({f.stat().st_size} bytes)")
+                        if len(image_files) > 10:
+                            logger.info(f"   ... and {len(image_files) - 10} more files")
+                    else:
+                        logger.error(f"❌ No image files found in directory!")
+                        logger.info(f"📋 All files in directory:")
+                        for i, f in enumerate(all_files[:10]):
+                            logger.info(f"   {i+1}. {f.name} ({'dir' if f.is_dir() else 'file'})")
+                        
+                except Exception as e:
+                    logger.error(f"❌ Error listing directory: {e}")
 
+        logger.info(f"🎯 Final filename to serve: {filename}")
+        
         # Serve the file
         return self.serve_file(filename)
 
