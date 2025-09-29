@@ -69,59 +69,59 @@ export default function WhatsappTelegramAdForm({
         'Multipliers',
         'Accumulators',
         'Turbo Options',
-        'Digital Options'
+        'Digital Options',
+        'Business',
+        'Forex',
+        'Crypto'
     ] as const
 
     type CategoryType = typeof categories[number]
 
-    // Subcategories for each category
+    // Subcategories - only Digital Options has subcategories, all others are standalone
     const subcategories: Record<CategoryType, string[]> = {
-        'Vanilla Options': [
-            'Call/Put Options',
-            'Higher/Lower',
-            'Rise/Fall',
-            'Matches/Differs',
-            'Even/Odd',
-            'Over/Under'
-        ],
-        'Multipliers': [
-            'x5 Multiplier',
-            'x10 Multiplier',
-            'x25 Multiplier',
-            'x50 Multiplier',
-            'x100 Multiplier',
-            'x250 Multiplier',
-            'x500 Multiplier',
-            'x1000 Multiplier'
-        ],
-        'Accumulators': [
-            '1% Growth Rate',
-            '2% Growth Rate',
-            '3% Growth Rate',
-            '4% Growth Rate',
-            '5% Growth Rate'
-        ],
-        'Turbo Options': [
-            '5 Ticks',
-            '10 Ticks',
-            '15 Ticks',
-            '25 Ticks',
-            '50 Ticks',
-            '100 Ticks'
-        ],
+        'Vanilla Options': [], // No subcategories - standalone category
+        'Multipliers': [], // No subcategories - standalone category
+        'Accumulators': [], // No subcategories - standalone category
+        'Turbo Options': [], // No subcategories - standalone category
         'Digital Options': [
-            'Touch/No Touch',
-            'Ends Between/Outside',
-            'Stays Between/Goes Outside',
-            'Asian Up/Down',
-            'Only Ups/Only Downs',
-            'Reset Call/Reset Put'
-        ]
+            'In_Out',
+            'Digits',
+            'Touch_No Touch',
+            'Reset Call_Reset Put',
+            'High_Low Ticks',
+            'Rise_Fall & Higher_Lower'
+        ],
+        'Business': [], // No subcategories - standalone category
+        'Forex': [], // No subcategories - standalone category
+        'Crypto': [] // No subcategories - standalone category
+    }
+
+    // Helper function to check if a category has subcategories
+    const hasSubcategories = (category: CategoryType): boolean => {
+        return subcategories[category] && subcategories[category].length > 0
+    }
+
+    // Helper function to check if the form is ready for submission
+    const isFormValid = (): boolean => {
+        if (!selectedCategory) return false
+
+        // If category has subcategories, we need a subcategory selected
+        if (hasSubcategories(selectedCategory as CategoryType)) {
+            return !!selectedSubcategory
+        }
+
+        // If no subcategories, just having a category is enough
+        return true
     }
 
     const handleCategoryChange = (category: string) => {
         setSelectedCategory(category)
         setSelectedSubcategory('') // Reset subcategory when category changes
+
+        // If the category has no subcategories, we don't need to wait for subcategory selection
+        if (!hasSubcategories(category as CategoryType)) {
+            // Category is ready to use immediately
+        }
     }
 
     const handleSubcategoryChange = (subcategory: string) => {
@@ -144,6 +144,16 @@ export default function WhatsappTelegramAdForm({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+
+        // Validate form using helper function
+        if (!isFormValid()) {
+            if (!selectedCategory) {
+                alert('Please select a product category')
+            } else if (hasSubcategories(selectedCategory as CategoryType) && !selectedSubcategory) {
+                alert('Please select a product subcategory')
+            }
+            return
+        }
 
         // Always use enhanced mode now
         if (onGenerateEnhanced) {
@@ -206,8 +216,8 @@ export default function WhatsappTelegramAdForm({
                             </Select>
                         </div>
 
-                        {/* Subcategory Selection */}
-                        {selectedCategory && (
+                        {/* Subcategory Selection - Only show if category has subcategories */}
+                        {selectedCategory && hasSubcategories(selectedCategory as CategoryType) && (
                             <div>
                                 <Label htmlFor="product-subcategory" className="text-slate-900 font-semibold text-base mb-3 block">
                                     Select Subcategory
@@ -350,7 +360,7 @@ export default function WhatsappTelegramAdForm({
                 <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 border border-slate-200/50 shadow-sm">
                     <Button
                         type="submit"
-                        disabled={isGenerating || !selectedCategory || !selectedSubcategory}
+                        disabled={isGenerating || !isFormValid()}
                         className="w-full h-14 text-white bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl text-lg font-semibold shadow-lg hover:shadow-xl transition-all duration-300"
                         onClick={handleButtonClick}
                     >
