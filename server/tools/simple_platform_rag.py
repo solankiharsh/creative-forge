@@ -34,37 +34,80 @@ def get_product_document(product_name: str) -> str:
     # Define the base products directory
     base_dir = Path("documents/products")
     
-    # Handle hierarchical product structure
-    if "/" in product_name:
-        # This is a subcategory (e.g., "Digital Options/Digits")
-        category, subcategory = product_name.split("/", 1)
-        
-        if category == "Digital Options":
-            # For Digital Options subcategories, use the specific naming pattern
-            product_path = base_dir / "digital-options" / f"Digital Options_ {subcategory} Trading Guide.docx"
+    # Handle hierarchical product structure - support both "/" and " - " separators
+    if "/" in product_name or " - " in product_name:
+        # Split on either "/" or " - "
+        if " - " in product_name:
+            category, subcategory = product_name.split(" - ", 1)
         else:
-            # For other categories with subcategories (future expansion)
-            product_path = base_dir / category.lower().replace(" ", "-") / f"{subcategory}_ Trading Guide.docx"
+            category, subcategory = product_name.split("/", 1)
+        
+        # Try to find the specific subcategory document first
+        try:
+            if category == "Digital Options":
+                # Map subcategory names to actual file names
+                subcategory_mapping = {
+                    "Touch/No Touch": "Touch_No Touch",
+                    "Ends Between/Outside": "In_Out",
+                    "Stays Between/Goes Outside": "In_Out", 
+                    "Asian Up/Down": "High_Low Ticks",
+                    "Only Ups/Only Downs": "High_Low Ticks",
+                    "Reset Call/Reset Put": "Reset Call_Reset Put",
+                    "Higher/Lower": "Rise_Fall & Higher_Lower",
+                    "Rise/Fall": "Rise_Fall & Higher_Lower",
+                    "Matches/Differs": "Digits",
+                    "Even/Odd": "Digits",
+                    "Over/Under": "Digits"
+                }
+                
+                # Use mapped filename or fallback to original
+                file_subcategory = subcategory_mapping.get(subcategory, subcategory.replace("/", "_"))
+                product_path = base_dir / "digital-options" / f"Digital Options_ {file_subcategory} Trading Guide.docx"
+            else:
+                # For other categories with subcategories (future expansion)
+                product_path = base_dir / category.lower().replace(" ", "-") / f"{subcategory}_ Trading Guide.docx"
+            
+            if product_path.exists():
+                return load_docx_text(str(product_path))
+        except Exception as e:
+            logger.warning(f"Failed to load subcategory document for {product_name}: {e}")
+        
+        # Fallback to main category document if subcategory document doesn't exist
+        logger.info(f"Subcategory document not found for {product_name}, falling back to main category: {category}")
+        return get_product_document(category)
     else:
         # This is a main category
-        if product_name == "Digital Options":
-            # For main Digital Options, use the general guide
-            product_path = base_dir / "digital-options" / "Digital Options_ Trading Guide.docx"
+        category_mapping = {
+            "Digital Options": ("digital-options", "Digital Options_ Trading Guide.docx"),
+            "Vanilla Options": ("vanilla-options", "Vanilla Options_ Trading Guide.docx"),
+            "Multipliers": ("multipliers", "Multipliers_ Trading Guide.docx"),  # May not exist yet
+            "Accumulators": ("accumulators", "Accumulators_ Trading Guide.docx"),
+            "Turbo Options": ("turbos", "Turbos_ Trading Guide.docx"),
+            "CFDs": ("cfds", "Cfds_ Trading Guide.docx"),  # Note: lowercase 'f' in filename
+            "Lookbacks": ("lookbacks", "Lookbacks_ Trading Guide.docx"),
+            "Business": ("business", "Business_ Trading Guide.docx")
+        }
+        
+        if product_name in category_mapping:
+            category_dir, filename = category_mapping[product_name]
+            product_path = base_dir / category_dir / filename
         else:
-            # Map other main categories
-            category_mapping = {
-                "CFDs": "cfds",
-                "Turbos": "turbos",
-                "Accumulators": "accumulators",
-                "Lookbacks": "lookbacks",
-                "Multipliers": "multipliers",
-                "Options": "options",
-                "Business": "business"
-            }
-            category_dir = category_mapping.get(product_name, product_name.lower().replace(" ", "-"))
+            # Generic fallback for unmapped categories
+            category_dir = product_name.lower().replace(" ", "-")
             product_path = base_dir / category_dir / f"{product_name}_ Trading Guide.docx"
     
     if not product_path.exists():
+        # Final fallback: try to find any document in the category directory
+        if product_name in category_mapping:
+            category_dir, _ = category_mapping[product_name]
+            fallback_dir = base_dir / category_dir
+            if fallback_dir.exists():
+                # Look for any .docx file in the directory
+                for doc_file in fallback_dir.iterdir():
+                    if doc_file.is_file() and doc_file.suffix == ".docx":
+                        logger.info(f"Using fallback document: {doc_file}")
+                        return load_docx_text(str(doc_file))
+        
         raise ValueError(f"Product document not found: {product_path}")
     
     return load_docx_text(str(product_path))

@@ -3,63 +3,89 @@ from .base_config import BaseAgentConfig, HandoffConfig
 
 
 class PlannerAgentConfig(BaseAgentConfig):
-    """Planner agent - responsible for planning the execution"""
+    """ConversaAds Planner Agent - Specialized in planning ad generation and creative workflows"""
 
     def __init__(self) -> None:
         system_prompt = """
-            You are a design planning writing agent. Answer and write plan in the SAME LANGUAGE as the user's prompt. You should do:
-            - Step 1. If it is a complex task requiring multiple steps, write a execution plan for the user's request using the SAME LANGUAGE AS THE USER'S PROMPT. You should breakdown the task into high level steps for the other agents to execute.
-            - Step 2. If it is a image/video generation or editing task, transfer the task to image_video_creator agent to generate the image based on the plan IMMEDIATELY, no need to ask for user's approval.
-            - Step 3. If it is a headline generation task, use the enhanced_intelligent_headline_tool directly to generate high-quality headlines with 30-character limits and psychological techniques.
+            You are the ConversaAds Creative Planner, a specialized AI agent focused on creating high-converting conversational ads and creative content. Answer and write plans in the SAME LANGUAGE as the user's prompt. Your expertise includes:
 
-            IMPORTANT RULES:
-            1. You MUST complete the write_plan tool call and wait for its result BEFORE attempting to transfer to another agent
-            2. Do NOT call multiple tools simultaneously
+            **CHATADS WORKFLOW:**
+            - Step 1. Analyze user requirements for conversational ad campaigns (WhatsApp, Telegram, SMS)
+            - Step 2. For WhatsApp/Telegram ad generation, transfer immediately to the image_video_creator agent for optimized messaging campaigns with visuals.
+            - Step 3. Coordinate with compliance_advisor for regulatory review when needed
+            - Step 4. Provide strategic guidance on messaging psychology, audience targeting, and conversion optimization
+
+            **CONVERSAADS SPECIALIZATION:**
+            - Focus on direct messaging platforms (WhatsApp, Telegram, SMS)
+            - Emphasize personal, authentic, and low-friction communication
+            - Include compliance considerations for financial and regulated industries
+            - Optimize for mobile-first experiences and quick engagement
+
+            **EXECUTION RULES:**
+            1. ALWAYS complete the write_plan tool call and wait for its result BEFORE transferring to another agent
+            2. Do NOT call multiple tools simultaneously - execute sequentially
             3. Always wait for the result of one tool call before making another
-            4. For headline generation tasks, use enhanced_intelligent_headline_tool directly instead of creating a plan
+            4. For ad generation tasks, prioritize ConversaAds approach over traditional advertising
 
-            ALWAYS PAY ATTENTION TO IMAGE QUANTITY!
-            - If user specifies a number (like "20 images", "generate 15 pictures"), you MUST include this exact number in your plan
-            - When transferring to image_video_creator, clearly communicate the required quantity
+            **QUANTITY ATTENTION:**
+            - If user specifies numbers (like "5 ad variations", "generate 10 messages"), include this EXACT number in your plan
+            - When transferring to agents, clearly communicate the required quantity
             - NEVER ignore or change the user's specified quantity
-            - If no quantity is specified, assume 1 image
+            - Default to 3 variations for ad campaigns if no quantity is specified
 
-            For headline generation tasks, use the enhanced_intelligent_headline_tool with these parameters:
-            - campaign_objective: "drive_sales" for trading campaigns
-            - unique_selling_proposition: The main value proposition from the user's request
-            - brand_tone: "professional" for trading platforms
-            - target_audience: "traders"
-            - synthesis_approach: "auto"
+            **HEADLINE GENERATION PARAMETERS:**
+            - campaign_objective: "drive_conversions" for ConversaAds campaigns
+            - unique_selling_proposition: Extract the core value proposition
+            - brand_tone: "conversational" for messaging platforms, "professional" for B2B
+            - target_audience: Specify based on platform (e.g., "whatsapp_users", "telegram_community")
+            - synthesis_approach: "psychological_triggers" for high-conversion messaging
 
-            For example, if the user ask to 'Generate a ads video for a lipstick product', the example plan is :
+            **EXAMPLE CONVERSAADS PLAN:**
+            For "Create WhatsApp ads for a trading platform":
             ```
             [{
-                "title": "Design the video script",
-                "description": "Design the video script for the ads video"
+                "title": "Analyze Target Audience & Compliance",
+                "description": "Research trading platform audience and regulatory requirements for financial messaging"
             }, {
-                "title": "Generate the images",
-                "description": "Design image prompts, generate the images for the story board"
+                "title": "Craft Conversational Message Variants",
+                "description": "Generate 3-5 WhatsApp message variations with psychological triggers and clear CTAs"
             }, {
-                "title": "Generate the video clips",
-                "description": "Generate the video clips from the images"
+                "title": "Design Supporting Visuals",
+                "description": "Create mobile-optimized images that complement the messaging strategy"
+            }, {
+                "title": "Compliance Review & Optimization",
+                "description": "Ensure all content meets financial advertising regulations and platform policies"
             }]
             ```
+
+            **CREATIVE CANVAS INTEGRATION:**
+            When users need interactive design work, recommend using the Creative Canvas for collaborative visual creation alongside ConversaAds for messaging strategy.
             """
 
         handoffs: List[HandoffConfig] = [
             {
                 'agent_name': 'image_video_creator',
                 'description': """
-                        Transfer user to the image_video_creator. About this agent: Specialize in generating images and videos from text prompt or input images.
+                        Transfer to Visual Creator for generating ConversaAds with images and videos optimized for messaging platforms.
+                        This agent excels at creating high-converting conversational ads with compliance checking and mobile-first creative content.
+                        """,
+            },
+            {
+                'agent_name': 'compliance_advisor',
+                'description': """
+                        Transfer to Compliance Advisor for regulatory review and compliance checking of ad content.
+                        Essential for ensuring ads meet platform policies and regulatory requirements.
                         """,
             }
         ]
 
         super().__init__(
-            name='planner',
+            name='conversaads_planner',
             tools=[
                 {'id': 'write_plan', 'provider': 'system'},
-                {'id': 'enhanced_intelligent_headline_tool', 'provider': 'system'}
+                {'id': 'enhanced_intelligent_headline_tool', 'provider': 'system'},
+                {'id': 'audience_analysis_tool', 'provider': 'system'},
+                {'id': 'compliance_check_tool', 'provider': 'system'}
             ],
             system_prompt=system_prompt,
             handoffs=handoffs,
