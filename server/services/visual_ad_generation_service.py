@@ -1057,7 +1057,8 @@ class VisualAdGenerationService:
             import mimetypes
             # Fallback when generation fails
             logger.warning(f"Image generation failed for headline {index+1}: {img_err}, using fallback.")
-            fallback_img_path = "images/Black_colour.jpg.webp"
+            import os
+            fallback_img_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "images", "Black_colour.jpg.webp")
             # Open the file in binary mode and read its content
                 # Guess the image's MIME type based on its extension
             mime_type, _ = mimetypes.guess_type(fallback_img_path)
@@ -1065,12 +1066,17 @@ class VisualAdGenerationService:
                 # fallback default
                 mime_type = 'image/png'
 
-            with open(fallback_img_path, "rb") as image_file:
-                encoded_bytes = base64.b64encode(image_file.read())
-                base64_string = encoded_bytes.decode('utf-8')
+            try:
+                with open(fallback_img_path, "rb") as image_file:
+                    encoded_bytes = base64.b64encode(image_file.read())
+                    base64_string = encoded_bytes.decode('utf-8')
 
-            # Build the proper data URI for the frontend
-            image_url = f"data:{mime_type};base64,{base64_string}"
+                # Build the proper data URI for the frontend
+                image_url = f"data:{mime_type};base64,{base64_string}"
+            except Exception as fallback_err:
+                logger.error(f"Fallback image also failed for headline {index+1}: {fallback_err}")
+                # Last resort: return empty base64
+                image_url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         
         image_time = time.time() - image_start
         logger.info(f"Ad {index+1}: Generated image successfully - {image_time:.2f}s")
@@ -1108,32 +1114,6 @@ class VisualAdGenerationService:
         )
         final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
         processing_time = time.time() - processing_start
-        
-        # Save the final composed image to file system for library display
-        try:
-            import base64
-            from pathlib import Path
-            from services.config_service import FILES_DIR
-            from nanoid import generate
-            
-            # Generate unique filename for the final composed image
-            file_id = generate(size=10)
-            filename = f"{file_id}.png"
-            file_path = Path(FILES_DIR) / filename
-            
-            # Decode and save the final composed image
-            image_data = base64.b64decode(branded_ad_result['image_base64'])
-            with open(file_path, 'wb') as f:
-                f.write(image_data)
-            
-            # Update the display URL to point to the saved file
-            final_image_url = f"./server/user_data/files/{filename}"
-            logger.info(f"Ad {index+1}: Saved final composed image to {filename}")
-            
-        except Exception as save_err:
-            logger.warning(f"Ad {index+1}: Failed to save composed image to file system: {save_err}")
-            # Keep the base64 URL as fallback
-            final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
         
         # Create final ad with compliance information
         ad = WhatsAppTelegramAd(
