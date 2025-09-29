@@ -10,6 +10,7 @@ import logging
 import re
 import json
 import uuid
+import asyncio
 from typing import Dict, List, Optional, Any, Tuple
 from dataclasses import dataclass
 from datetime import datetime
@@ -797,7 +798,7 @@ class VisualAdGenerationService:
 
 
 
-    async def generate_enhanced_simple_rag_based_whatsap_telegram_ads(
+    async def generate_enhanced_simple_rag_based_whatsapp_telegram_ads(
         self,
         product_name: str,
         referral_link: str,
@@ -866,7 +867,7 @@ class VisualAdGenerationService:
             
             logger.info(f"Generated {len(headlines)} headlines")
             
-            # Step 4: Generate copy and images for each headline
+            # Step 4: Generate copy and images for each headline IN PARALLEL
             from tools.copy_text_generator import copy_text_generator_func
             from tools.visual_description_generator import visual_description_generator_func
             from tools.simple_image_generator import generate_simple_image
@@ -886,132 +887,164 @@ class VisualAdGenerationService:
                     "key_features": summary.key_features
                 })
             
-            whatsapp_telegram_ads = []
-            
+            # Create tasks for parallel processing
+            tasks = []
             for i, headline_data in enumerate(headlines):
-                headline_text = headline_data["text"] if isinstance(headline_data, dict) else str(headline_data)
-                logger.info(f"Processing headline {i+1}: {headline_text}")
-                
-                # Generate subheadline and copy text using specific extracted parameters and platform context
-                copy_result = copy_text_generator_func(
+                task = self._process_single_headline(
+                    headline_data=headline_data,
+                    index=i,
                     product_name=product_name,
-                    headline=headline_text,
                     extracted_params=extracted_params,
-                    platform_context=platform_context,  # Now includes actual platform context
-                    psychological_trigger="confidence"  # Fixed value
+                    platform_context=platform_context,
+                    image_aspect_ratio=image_aspect_ratio,
+                    referral_link=referral_link
                 )
-                
-                if not copy_result.get("success", False):
-                    error_msg = copy_result.get("error", "Unknown error")
-                    raise ValueError(f"Failed to generate copy for headline '{headline_text}': {error_msg}")
-                
-                sub_headline = copy_result["sub_headline"]
-                copy_text = copy_result["copy_body"]
-                logger.info(f"Generated copy using {copy_result.get('psychological_elements_used', 'unknown')} approach")
-                
-                # Generate visual description
-                visual_result = visual_description_generator_func(
-                    product_name=product_name,
-                    core_concept=extracted_params['core_concept'],
-                    risk_as_benefit=extracted_params['risk_as_benefit'],
-                    competitive_advantages=extracted_params['competitive_advantages'],
-                    target_audience=extracted_params['target_audience_segments'],
-                    brand_voice=extracted_params['brand_voice'],
-                    headline=headline_text,
-                    concept_message=extracted_params['core_concept']
-                )
-                
-                if not visual_result.get("success", False):
-                    error_msg = visual_result.get("error", "Unknown error")
-                    raise ValueError(f"Failed to generate visual description for headline '{headline_text}': {error_msg}")
-                
-                visual_description = visual_result["visual_description"]
-                
-                # Generate image
-                try:
-                    # Lower-level: Try to generate image
-                    image_data = await generate_simple_image(visual_description, image_aspect_ratio)
-                    if not image_data.get("success", False):
-                        # This triggers the fallback
-                        raise ValueError(image_data.get("error", "Unknown error"))
-                    image_url = image_data["base64"] 
-                except Exception as img_err:
-                    import mimetypes
-                    # Fallback when generation fails
-                    print(f"Image generation failed: {img_err}, using fallback.")
-                    fallback_img_path = "images/Black_colour.jpg.webp"
-                    # Open the file in binary mode and read its content
-                        # Guess the image's MIME type based on its extension
-                    mime_type, _ = mimetypes.guess_type(fallback_img_path)
-                    if mime_type is None:
-                        # fallback default
-                        mime_type = 'image/png'
-
-                    with open(fallback_img_path, "rb") as image_file:
-                        encoded_bytes = base64.b64encode(image_file.read())
-                        base64_string = encoded_bytes.decode('utf-8')
-
-                    # Build the proper data URI for the frontend
-                    image_url = f"data:{mime_type};base64,{base64_string}"
-                    
-        
-                # Add referral link to copy
-                enhanced_copy = SimpleCopy(
-                    headline=headline_text,
-                    subHeadline=sub_headline,
-                    copy=copy_text
-                )
-                
-                campaign = AdCampaign(
-                    campaign_brief=f"{extracted_params['core_concept']}: {extracted_params['risk_as_benefit']}",
-                    primary_objective="drive_sales",
-                    brand_tone="professional",
-                    target_audience="traders and potential investors"
-                )
-
-                # final_copy = generate_final_copy("confidence", campaign, enhanced_copy)
-                final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
-                
-                disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
-                
-                # Create branded ad with compliance checking
-                branded_ad_result = create_branded_ad(
-                    image_url, 
-                    enhanced_copy.headline, 
-                    enhanced_copy.subHeadline, 
-                    disclaimer, 
-                    image_aspect_ratio,
-                    check_compliance=True,
-                    compliance_guidelines="internal_marketing"
-                )
-                final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
-                
-                # Create final ad with compliance information
-                ad = WhatsAppTelegramAd(
-                    headline=enhanced_copy.headline,
-                    subHeadline=enhanced_copy.subHeadline,
-                    copy=final_copy,
-                    copy_text_psychological_elements_used=copy_result["psychological_elements_used"], #copy metadata
-                    display_img_url=final_image_url,
-                    original_img_url=image_url,
-                    visual_description=visual_description,
-                    visual_benefit_integration=visual_result["benefit_integration"], #visual metadata
-                    visual_method=visual_result["method"], #visual metadata
-                    visual_instant_understanding=visual_result["instant_understanding"], #visual metadata
-                    image_id=branded_ad_result.get('image_id'),
-                    compliance_result=branded_ad_result.get('compliance_result'),
-                    compliance_error=branded_ad_result.get('compliance_error')
-                )
-                whatsapp_telegram_ads.append(ad)
-                
-                logger.info(f"Generated ad {len(whatsapp_telegram_ads)}: {enhanced_copy.headline}")
+                tasks.append(task)
             
-            logger.info(f"SIMPLIFIED ad generation completed: {len(whatsapp_telegram_ads)} ads generated")
+            # Execute all tasks in parallel
+            logger.info(f"Starting parallel processing of {len(tasks)} headlines")
+            whatsapp_telegram_ads = await asyncio.gather(*tasks)
+            
+            logger.info(f"SIMPLIFIED ad generation completed: {len(whatsapp_telegram_ads)} ads generated in parallel")
             return whatsapp_telegram_ads
             
         except Exception as e:
             logger.error(f"Error in SIMPLIFIED visual ad generation workflow: {e}")
             raise
+
+    async def _process_single_headline(
+        self,
+        headline_data: Any,
+        index: int,
+        product_name: str,
+        extracted_params: Dict[str, Any],
+        platform_context: List[Dict[str, Any]],
+        image_aspect_ratio: str,
+        referral_link: str
+    ) -> WhatsAppTelegramAd:
+        """Process a single headline to generate a complete WhatsApp/Telegram ad"""
+        headline_text = headline_data["text"] if isinstance(headline_data, dict) else str(headline_data)
+        logger.info(f"Processing headline {index+1}: {headline_text}")
+        
+        from tools.copy_text_generator import copy_text_generator_func
+        from tools.visual_description_generator import visual_description_generator_func
+        from tools.simple_image_generator import generate_simple_image
+        from tools.simple_copy_refiner import finalize_copy
+        from tools.overlay_text_on_image import create_branded_ad
+        
+        # Generate subheadline and copy text using specific extracted parameters and platform context
+        copy_result = copy_text_generator_func(
+            product_name=product_name,
+            headline=headline_text,
+            extracted_params=extracted_params,
+            platform_context=platform_context,  # Now includes actual platform context
+            psychological_trigger="confidence"  # Fixed value
+        )
+        
+        if not copy_result.get("success", False):
+            error_msg = copy_result.get("error", "Unknown error")
+            raise ValueError(f"Failed to generate copy for headline '{headline_text}': {error_msg}")
+        
+        sub_headline = copy_result["sub_headline"]
+        copy_text = copy_result["copy_body"]
+        logger.info(f"Generated copy using {copy_result.get('psychological_elements_used', 'unknown')} approach for headline {index+1}")
+        
+        # Generate visual description
+        visual_result = visual_description_generator_func(
+            product_name=product_name,
+            core_concept=extracted_params['core_concept'],
+            risk_as_benefit=extracted_params['risk_as_benefit'],
+            competitive_advantages=extracted_params['competitive_advantages'],
+            target_audience=extracted_params['target_audience_segments'],
+            brand_voice=extracted_params['brand_voice'],
+            headline=headline_text,
+            concept_message=extracted_params['core_concept']
+        )
+        
+        if not visual_result.get("success", False):
+            error_msg = visual_result.get("error", "Unknown error")
+            raise ValueError(f"Failed to generate visual description for headline '{headline_text}': {error_msg}")
+        
+        visual_description = visual_result["visual_description"]
+        
+        # Generate image
+        try:
+            # Lower-level: Try to generate image
+            image_data = await generate_simple_image(visual_description, image_aspect_ratio)
+            if not image_data.get("success", False):
+                # This triggers the fallback
+                raise ValueError(image_data.get("error", "Unknown error"))
+            image_url = image_data["base64"] 
+        except Exception as img_err:
+            import mimetypes
+            # Fallback when generation fails
+            logger.warning(f"Image generation failed for headline {index+1}: {img_err}, using fallback.")
+            fallback_img_path = "images/Black_colour.jpg.webp"
+            # Open the file in binary mode and read its content
+                # Guess the image's MIME type based on its extension
+            mime_type, _ = mimetypes.guess_type(fallback_img_path)
+            if mime_type is None:
+                # fallback default
+                mime_type = 'image/png'
+
+            with open(fallback_img_path, "rb") as image_file:
+                encoded_bytes = base64.b64encode(image_file.read())
+                base64_string = encoded_bytes.decode('utf-8')
+
+            # Build the proper data URI for the frontend
+            image_url = f"data:{mime_type};base64,{base64_string}"
+            
+    
+        # Add referral link to copy
+        enhanced_copy = SimpleCopy(
+            headline=headline_text,
+            subHeadline=sub_headline,
+            copy=copy_text
+        )
+        
+        campaign = AdCampaign(
+            campaign_brief=f"{extracted_params['core_concept']}: {extracted_params['risk_as_benefit']}",
+            primary_objective="drive_sales",
+            brand_tone="professional",
+            target_audience="traders and potential investors"
+        )
+
+        # final_copy = generate_final_copy("confidence", campaign, enhanced_copy)
+        final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
+        
+        disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
+        
+        # Create branded ad with compliance checking
+        branded_ad_result = create_branded_ad(
+            image_url, 
+            enhanced_copy.headline, 
+            enhanced_copy.subHeadline, 
+            disclaimer, 
+            image_aspect_ratio,
+            check_compliance=True,
+            compliance_guidelines="internal_marketing"
+        )
+        final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
+        
+        # Create final ad with compliance information
+        ad = WhatsAppTelegramAd(
+            headline=enhanced_copy.headline,
+            subHeadline=enhanced_copy.subHeadline,
+            copy=final_copy,
+            copy_text_psychological_elements_used=copy_result["psychological_elements_used"], #copy metadata
+            display_img_url=final_image_url,
+            original_img_url=image_url,
+            visual_description=visual_description,
+            visual_benefit_integration=visual_result["benefit_integration"], #visual metadata
+            visual_method=visual_result["method"], #visual metadata
+            visual_instant_understanding=visual_result["instant_understanding"], #visual metadata
+            image_id=branded_ad_result.get('image_id'),
+            compliance_result=branded_ad_result.get('compliance_result'),
+            compliance_error=branded_ad_result.get('compliance_error')
+        )
+        
+        logger.info(f"Completed ad generation for headline {index+1}: {enhanced_copy.headline}")
+        return ad
 
 # Create singleton instance
 visual_ad_generation_service = VisualAdGenerationService()
