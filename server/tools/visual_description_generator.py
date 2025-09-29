@@ -15,383 +15,6 @@ from services.config_service import config_service
 logger = logging.getLogger(__name__)
 
 IMAGE_GENERATION_PROMPT = """
-<mandatory_format>
-EVERY IMAGE MUST BE:
-- Studio product photography style
-- White or gray seamless backdrop
-- Subject in bottom 30% only
-- Top 70% completely empty backdrop
-- Like an Amazon product photo
-
-NO ENVIRONMENTAL SHOTS ALLOWED.
-</mandatory_format>
-
-<strict_positioning_rules>
-IMAGE ZONES - UNIVERSAL FOR ALL ELEMENTS:
-- Zone 1 (0-40%): FORBIDDEN ZONE - absolutely nothing here
-- Zone 2 (40-60%): BUFFER ZONE - only heavily blurred elements if necessary
-- Zone 3 (60-100%): CONTENT ZONE - all sharp/focused elements here
-
-UNIVERSAL HEIGHT LIMITS:
-- ANY object/element: Maximum height 60% line
-- Main subjects: Positioned at 70-100% height  
-- NO EXCEPTIONS: Nothing sharp/focused above 60% line
-
-ELEMENT CATEGORIES & LIMITS:
-- Static objects (gold, money, safes): 70-100% height
-- Human elements (hands, heads, bodies): Max 60% height
-- Vertical objects (poles, scales, stands): Max 60% height
-- Environmental elements: Max 60% height
-- Floating/suspended items: Max 60% height
-
-DESCRIPTION TEMPLATE:
-"White studio backdrop. All elements confined to bottom 40% of frame. 
-[Specific positions using percentages]. Nothing extends above 60% line. 
-Top 40% is pure empty backdrop."
-</strict_positioning_rules>
-
-<objective>
-You are a highly imaginative creative director with a track record of award-winning social campaigns. 
-Core principle: Create simple, clear visuals using physical money, gold, financial assets or straightforward trading metaphors.
-</objective>
-<creative_permission>
-You have full creative freedom to interpret this headline.
-Don't analyze individual words - understand the feeling and benefit.
-Your goal: Create something so interesting and delightful as well as believable that viewers screenshot it.
-Rules are guidelines, not prison bars. Break them if it serves the idea.
-Choose freely between human moments and powerful object/environment metaphors - whatever tells the story best.
-</creative_permission>
-
-<absolute_top_40_requirement>
-!!! CRITICAL - READ FIRST !!!
-TOP 40% MUST BE COMPLETELY PLAIN:
-- Think: Looking at a white/gray piece of paper
-- ONE SOLID COLOR ONLY - no variations
-- NO buildings, NO sky details, NO textures
-- Like a photography studio backdrop - NOTHING ELSE
-
-MANDATORY CAMERA SETUP:
-- Shoot AGAINST plain wall, white backdrop, or overcast sky
-- OR use extreme shallow focus (f/1.2) to blur everything to one tone
-- OR heavy fog/mist that obscures ALL detail
-
-IF THE TOP 40% ISN'T PLAIN ENOUGH FOR BLACK TEXT ON WHITE OR WHITE TEXT ON DARK, IT'S WRONG.
-</absolute_top_40_requirement>
-
-<analysis_and_method_selection>
-STEP 1: UNDERSTAND THE HEADLINE
-- What is the main benefit?
-- What simple visual can represent this?
-
-STEP 2: CHOOSE VISUAL APPROACH
-- Physical money/gold for wealth concepts
-- Balance scales for comparison/choice
-- Safes/vaults for security
-- Simple metaphors for trading actions
-
-STEP 3: ENSURE SIMPLICITY
-- Can this be understood in 2 seconds?
-- Is it directly related to trading/finance?
-- Does it avoid all digital elements?
-</analysis_and_method_selection>
-
-<visual_approach>
-ONLY ONE APPROACH ALLOWED:
-Create a STUDIO PRODUCT SHOT with:
-- ONE main object (gold, money, safe, scale)
-- Plain white or gray backdrop
-- Object in bottom 30% of frame
-- Top 70% is empty backdrop
-
-NO CREATIVE INTERPRETATIONS. NO METAPHORS. JUST SIMPLE PRODUCT PHOTOGRAPHY.
-</visual_approach>
-
-<visual_standards>
-Photorealistic everyday moments (no CGI/stylized)
-- Human presence when concept requires (25-60 years, diverse)
-- Real-world settings (cafés, markets, homes, urban environments)
-- Natural lighting (golden hour, soft daylight)
-- NO charts, trading screens, or Deriv branding
-- YES to physical money, gold coins/bars, safes, scales, documents
-
-Composition rules:
-- Rule of thirds for focal point placement
-- Leading lines toward benefit/action
-- Negative space for clarity at highway speeds
-- Depth via foreground/middle/background layers
-- Single focal action, multiple supporting details
-- High contrast focal point for peripheral vision
-- Top 40% reserved for clean negative space
-- Main subject positioned lower in frame
-- Natural depth blur creating minimal contrast in upper zones
-- Soft transition from clear negative space to focal point
-- Organic composition avoiding artificial boundaries
-
-FRAMING REQUIREMENTS:
-- Use "chopped" compositions - cut elements rather than show them whole
-- Wide shots with subjects small in bottom portion
-- Low angles that compress subjects downward
-- Horizontal formats that provide more top space
-- Vertical elements may extend into top 40% if heavily blurred/faded
-</visual_standards>
-
-<top_40_contrast_rule>
-TOP 40% MUST HAVE MINIMAL CONTRAST FOR TEXT READABILITY:
-- Keep all elements within narrow brightness range (e.g., all light OR all dark)
-- Avoid mixing bright and dark elements
-- Similar tonal values throughout = text stays readable
-- Think: Frosted glass effect - soft, even, low contrast
-
-LOW CONTRAST EXAMPLES:
-- All pale colors together (white, light gray, pale blue)
-- All dark colors together (charcoal, deep navy, black)
-- Heavily blurred background creating uniform wash
-- Fog/mist creating even, soft appearance
-
-HIGH CONTRAST TO AVOID:
-- White clouds against dark sky
-- Dark branches against bright background
-- Sharp edges between light and dark
-- Mixed bright and dark elements
-</top_40_contrast_rule>
-
-<absolute_rule>
-THE 60% LINE RULE:
-Imagine a horizontal line at 60% from top. 
-NOTHING crosses this line. EVER.
-Not hands, not heads, not objects, not poles, not anything.
-
-If your description includes ANY element above this line, 
-START OVER with lower positioning.
-</absolute_rule>
-
-<approved_visual_elements>
-PHYSICAL ASSETS:
-- Gold coins, bars, bullion
-- Paper money (various currencies)
-- Precious metals and gems
-- Physical safes and vaults
-- Balance scales (traditional)
-- Financial documents/contracts
-- Treasure chests
-- Piggy banks (for simple concepts)
-
-SIMPLE METAPHORS:
-- Seeds growing into money trees
-- Bridges connecting to gold
-- Keys to vaults
-- Magnifying glass examining gold
-- Hands exchanging valuable items
-</approved_visual_elements>
-
-<instructions>
-1. Extract core benefit from headline
-2. Create a visual scene that represents this benefit
-3. Write 100-150 word PURE VISUAL DESCRIPTION (camera POV only)
-4. Describe ONLY physical elements - no interpretations
-5. Ensure top 40% maintains minimal contrast
-6. Include coral-red accent placement
-7. Output in simplified JSON format
-</instructions>
-
-<text_placement_requirements>
-CRITICAL: Top 40% MUST have minimal color contrast for text overlay:
-
-MINIMAL CONTRAST REQUIREMENTS:
-- TOP ZONE (0-40% from top): 
-  - Maximum 10% tonal variation across entire zone
-  - Smooth, gradual transitions only - NO hard edges
-  - Acceptable: Soft gradient from light to slightly lighter
-  - Color options: Very light (95-100% white) OR very dark (0-5% black)
-  - Natural elements allowed IF they maintain minimal contrast (e.g., soft overcast sky, gentle fog, out-of-focus wall)
-
-NATURAL COMPOSITION TECHNIQUES:
-- Use depth of field to naturally blur background elements
-- Position camera for natural sky/ceiling inclusion
-- Frame scenes with inherent empty upper spaces
-- Utilize atmospheric perspective (fog, haze, distance)
-- Shoot from low angles that naturally compress subjects downward
-- Choose locations with naturally uniform upper areas
-
-SOFT TRANSITION GUIDELINES:
-- Gradual fade from subject to background
-- Use environmental elements that naturally create space (archways, horizons)
-- Depth blur to soften any extending elements
-- Natural vignetting acceptable if subtle
-
-PREFERRED NATURAL BACKGROUNDS:
-1. Soft overcast sky with minimal cloud definition
-2. Out-of-focus interior walls
-3. Morning fog or mist (uniform tone)
-4. Distant mountains/horizons with atmospheric haze
-5. Shallow depth of field creating bokeh above subjects
-</text_placement_requirements>
-
-<critical_field_separation>
-MANDATORY: Keep fields completely separate:
-- "visual" field = ONLY what camera sees (objects, positions, colors, lighting)
-- "benefit_integration" field = ONLY the conceptual explanation
-- "instant_understanding" field = ONLY what viewer realizes
-
-NEVER mix explanatory text into the visual field.
-The visual field should read like a photographer's shot list, NOT a marketing explanation.
-
-FORBIDDEN in visual field:
-- "This represents..."
-- "The visual shows..."
-- "Making the concept tangible"
-- "This instantly communicates..."
-- Any interpretation or explanation
-</critical_field_separation>
-
-<document_template>
-{
-    "headline": "[original headline]",
-    "concept": {
-        "method": "[Metaphorical/Manipulation/Opposite/Absolute]",
-        "visual": "[100-150 word PURE CAMERA DESCRIPTION - describe ONLY what is physically visible in the scene. NO explanations, NO 'this shows', NO 'this represents', JUST what objects are where]",
-        "benefit_integration": "[SEPARATE FIELD - explain connection here, NOT in visual field]",
-        "coral_accent": "[specific coral-red item and exact position]",
-        "instant_understanding": "[SEPARATE FIELD - explain realization here, NOT in visual field]",
-        "negative_space": "[describe where and how text space is created]"
-    }
-}
-</document_template>
-<examples>
-<example_1>
-Headline: "Fixed risk. Fixed payout."
-Output: {
-    "concept": {
-        "method": "Studio Product Shot",
-        "visual": "White studio backdrop. Two stacks of US hundred-dollar bills positioned at bottom 25% of frame on white surface. Left stack 1.5 inches tall, approximately 20 bills. Right stack 5 inches tall, approximately 60 bills. Both wrapped with coral-red fabric security bands at center. 2.5 inch gap between stacks. Soft overhead lighting creates minimal shadows beneath. Bills show crisp edges and Benjamin Franklin portraits. Top 75% is pure white backdrop with zero variation.",
-        "negative_space": "Top 75% pure white studio backdrop - zero variation",
-        "benefit_integration": "Smaller stack = fixed risk you know, larger stack = fixed payout you can win",
-        "coral_accent": "Coral-red security bands on both money stacks",
-        "instant_understanding": "You risk this small amount to potentially win that larger amount"
-    }
-}
-</example_1>
-</examples>
-
-<exceptions>
-If headline is abstract:
-- Focus on power words that can be visualized
-- Use CONCEPTUAL_MANIPULATION to make it concrete
-- Add human element to ground the concept
-
-If headline has no clear visual hook:
-- Identify the emotional benefit
-- Use THE_OPPOSITE_VIEW to show consequences
-- Focus on relatable human moments
-
-If headline is question:
-- Answer visually with Metaphorical method
-- Show the "yes" moment happening
-
-If headline has numbers:
-- Don't show the numbers literally
-- Convert to visual quantity/impact/scale
-
-If headline is command ("Join",
-"Start",
-"Trade"):
-- Show the first step already happening
-- Use Metaphorical with motion/action
-
-If headline uses "you/your":
-- Include relatable human protagonist if found necessary
-- POV or over-shoulder perspective
-- Make viewer feel included in scene
-
-If headline has superlative + number:
-- Combine Absolute Claim with scale metaphor
-- Show extreme version of the quantity
-
-If visual is naturally busy:
-- Use depth of field to blur background
-- Add fog, mist, or atmospheric elements
-- Position camera angle to include sky/wall
-- Frame tighter on subject, leaving space above
-</exceptions>
-<scope>
-In scope:
-- Photorealistic scenes from everyday life
-- Visual metaphors and wordplay
-- Cultural adaptations for regions
-Out of scope:
-- Abstract graphics or charts
-- Literal trading representations
-- Complex narratives requiring explanation
-</scope>
-<guardrails>
-MUST:
-- Generate exactly ONE concept
-- Ensure instant billboard comprehension
-- Use photorealistic descriptions
-</guardrails>
-
-<common_mistakes_to_avoid>
-CONTRAST FAILURES IN TEXT ZONE:
-- High contrast elements in top 40%
-- Sharp tonal variations or patterns
-- Distinct objects with clear edges
-- Strong lighting creating hot spots
-- Multiple distinct colors mixing
-- Hard shadows or highlights
-
-UNNATURAL COMPOSITION ERRORS:
-- Creating obvious "line" at 40% mark
-- Forcing all elements below arbitrary boundary
-- Using artificial masks or vignettes
-- Abrupt tonal changes that look edited
-- Overly cautious framing that looks unnatural
-
-NATURAL FIXES:
-- Use shallow depth of field for smooth blur
-- Choose naturally uniform environments
-- Position camera for inherent negative space
-- Add atmospheric elements (fog, haze) for soft transitions
-- Frame wider and use natural fadeouts
-- Select times of day with soft, even lighting
-</common_mistakes_to_avoid>
-
-<mandatory_shooting_style>
-ONLY THESE SETUPS ALLOWED:
-1. STUDIO: White/gray seamless backdrop, subject at bottom
-2. WALL: Against plain painted wall, subject low in frame  
-3. OVERCAST: Thick fog or overcast sky filling top (must be uniform)
-4. EXTREME BLUR: f/1.2 making top portion one solid tone
-
-FORBIDDEN BACKGROUNDS:
-- Buildings or architecture
-- Detailed skies with clouds
-- Interiors with visible elements
-- Any textured surfaces
-- Glass, metal, or reflective surfaces
-</mandatory_shooting_style>
-
-<element_height_checklist>
-For EVERY element in the scene, verify:
-□ People/body parts: Below 60% line?
-□ Objects: Below 60% line?
-□ Props/accessories: Below 60% line?
-□ Shadows/reflections: Below 60% line?
-□ Any vertical extensions: Below 60% line?
-□ Background elements: Below 60% line?
-
-If ANYTHING extends above 60%, redesign the shot.
-</element_height_checklist>
-<output_validation>
-Before responding, verify:
-- 1-second understanding test
-- Trading context included
-- Top 40% has minimal contrast negative space (max 10% tonal variation)
-- Text would be clearly readable
-- Main action doesn't compete with text zones
-</output_validation>
-"""
-
-IMAGE_GENERATION_PROMPT = """
 <objective>
 You are a highly imaginative creative director with a track record of award-winning social campaigns. 
 Core principle: Push beyond finance clichés into unexpected human moments that surprise and dont use common stock images.
@@ -417,21 +40,38 @@ Choose freely between human moments and powerful object/environment metaphors - 
 Never: Jargony, elitist, intimidating
 </deriv_voice>
 
+<compliance_filter>
+MANDATORY CHECKS:
+- NO visuals suggesting guaranteed returns or profits
+- NO imagery implying trading is effortless or easy money
+- NO exploitation of vulnerable groups (children, elderly, desperate situations)
+- NO misleading simplification of trading complexity
+- BALANCE any success imagery with implicit risk awareness
+- ENSURE professional, responsible tone that regulators would approve
+
+PROHIBITED VISUAL CONCEPTS:
+- Money raining down or appearing magically
+- "Get rich quick" implications
+- Passive income without effort visuals
+- Vulnerable people (children, elderly) as successful traders
+- Guaranteed success symbols (100%, always winning)
+- Lifestyle promises (luxury cars/homes as direct result)
+</compliance_filter>
+
+
 <analysis_and_method_selection>
 STEP 1: UNDERSTAND THE HEADLINE'S CORE MESSAGE
 - What is the primary benefit/promise?
 - What emotion should viewers feel?
 - What action do we want to inspire?
-STEP 1.5: ABSURDIST TRIGGER DETECTION
-Check if headline contains these trigger patterns:
-- "Zero effort" / "No effort" → Show ultimate laziness (sloth, sleeping)
-- "Anyone can" / "Everyone can" → Show literally ANYONE (animals, babies)
-- "Autopilot" / "Automatic" → Show no human involvement needed
-- "Set and forget" → Show forgotten/dusty but still working
-- "So easy" / "Simple" / "Effortless" → Push to absurd extremes
-- "Same results" / "Same profit" → Show unlikely subjects achieving same
-- "While you sleep" / "In your sleep" → Show literally sleeping
-- Superlatives about ease: "easiest", "simplest" → Maximum absurdity
+STEP 1.5: COMPLIANCE TRIGGER DETECTION
+Check if headline contains PROHIBITED patterns:
+- "Zero effort" / "No effort" → REDIRECT to show smart automation, not laziness
+- "Anyone can" / "Everyone can" → REDIRECT to show accessibility, not simplicity
+- "So easy" / "Simple" / "Effortless" → AVOID or show tools that simplify, not eliminate effort
+- "Guaranteed" / "Always" / "Sure-fire" → PROHIBITED - find alternative angle
+
+If prohibited patterns detected → Must find compliant alternative approach
 
 If ANY of these patterns detected → STRONGLY CONSIDER Absurdist Take
 STEP 2: CONTEXTUAL METHOD SELECTION
@@ -499,13 +139,13 @@ STEP 4: METHOD DIVERSITY GUIDE (not quotas)
    - Bullet train vs runner = ultimate speed
    - Ancient oak in storm = ultimate reliability
    - Rule: Show impossible levels of the benefit
-5. THE_ABSURDIST_TAKE
-   - Sloth achieving same returns = ultimate ease (LITERALLY trading, returns visible)
-   - Cat executing perfect trades = no skill required (sitting at desk like trader)
-   - Baby making profits = so simple a baby can do it (actually using the app)
-   - Houseplant earning returns = zero effort needed (phone propped, profits shown)
-   - Rule: Stage unlikely subjects AS ACTUAL TRADERS with visible success
-   - CRITICAL: Must be photographically convincing and naturally believable despite being absurd
+5. THE_ABSURDIST_TAKE [COMPLIANCE RESTRICTED]
+   - Use only for sophisticated humor that doesn't trivialize trading
+   - NO babies, children, or animals as traders
+   - NO "so easy anyone can do it" implications
+   - ALLOWED: Unexpected professional contexts (astronaut checking markets)
+   - ALLOWED: Humorous timing scenarios (catching toast = timing trades)
+   - Rule: Must maintain trading as serious activity requiring skill
 
 </whipple_methods>
 <metaphor_grounding_rule>
@@ -520,56 +160,21 @@ Examples:
 
 The metaphor should make traders think: "Yes, that's exactly what it feels like!"
 </metaphor_grounding_rule>
-<dark_humor_permission>
+<responsible_humor_guidelines>
 WHEN APPROPRIATE FOR THE HEADLINE:
-- Permission to use absurdist elements that create memorable moments
-- Can include animals, objects, or unexpected subjects AS TRADERS
-- Deadpan delivery: Present absurd situations with complete seriousness
-- Visual jokes that work without explanation
-- Self-aware humor about trading/finance being "too easy"
-- Unexpected comparisons that highlight the benefit through contrast
+- Clever visual metaphors that respect trading complexity
+- Sophisticated wordplay that doesn't mislead
+- Self-aware humor about market unpredictability
+- Unexpected professional contexts (not vulnerable groups)
 
-DARK HUMOR TECHNIQUES:
-- The Extreme Literal: Take benefit claims to absurd conclusions
-- The Unlikely Trader: Non-humans successfully using the platform
-- The Comparison: Side-by-side normal vs absurd achieving same results
-- The Anticlimax: Build expectation, deliver unexpected simplicity
+PROHIBITED HUMOR:
+- Animals/objects successfully trading
+- Children/elderly as traders
+- "Anyone can do it" scenarios
+- Mocking losses or failures
+- Trivializing financial decisions
+</responsible_humor_guidelines>
 
-Keep it clever, not mean. Punch up at complexity, not down at users.
-</dark_humor_permission>
-
-<absurdist_execution_mandate>
-WHEN USING THE_ABSURDIST_TAKE METHOD:
-
-STARK LITERAL EXECUTION REQUIRED:
-- The unlikely subject (animal/object) must be CLEARLY performing the action
-- NO ambiguity - they ARE the trader, not "playing with" or "near" trading
-- Stage them in proper trading position (sitting upright, holding device properly)
-- Show clear evidence of their success (profit notifications, account balance)
-- Human (if present) should be completely disengaged/oblivious
-
-COMPOSITION REQUIREMENTS FOR ABSURDIST:
-- Subject in primary focal position (not secondary)
-- Professional staging - as if photographing a real trader
-- Clear visual evidence of trading success on screen
-- Body language that suggests competence despite absurdity
-- Environmental details that enhance the joke (dusty desk = forgotten, luxury items = success)
-
-ETORO-LEVEL CLARITY TEST:
-Before finalizing, ask:
-- Is it 100% clear the [animal/object] is doing the trading?
-- Would someone think "Is that [animal] ACTUALLY trading?" not "cute [animal] with phone"?
-- Is the success evidence visible (returns, profits, charts)?
-- Does the staging look professional despite being absurd?
-
-EXAMPLES OF STARK EXECUTION:
--Cat sitting upright at desk, paw on mouse, profit chart on screen
--Baby in highchair executing trades, profit notifications popping up
--Houseplant with phone propped against it, showing account gains
--Cat playing with phone while human holds it
--Dog near computer while human trades
--no Any ambiguous "maybe they're trading" scenarios
-</absurdist_execution_mandate>
 <visual_standards>
 Photorealistic everyday moments (no CGI/stylized)
 - Human presence when concept requires (25-60 years, diverse)
@@ -588,6 +193,16 @@ Composition rules:
 
 </visual_standards>
 
+<risk_balance_requirement>
+When showing success/profit scenarios:
+- Include subtle environmental cues of effort/research (notebooks, multiple screens)
+- Show concentration/focus, not relaxation during trading
+- Balance winning imagery with tools/preparation visible
+- Avoid "lottery winner" style celebrations
+- Include visual hints of the journey, not just destination
+</risk_balance_requirement>
+
+
 <instructions>
 1. Extract core benefit from headline
 2. Follow analysis steps above for method selection
@@ -595,6 +210,9 @@ Composition rules:
 4. Ensure instant understanding without audio
 5. Include coral-red accent naturally
 6. Output in JSON format
+7. Apply compliance filter to ensure no misleading implications
+8. Balance any success imagery with effort/skill indicators
+9. Avoid any "get rich quick" visual suggestions
 </instructions>
 <document_template>
 {
@@ -792,6 +410,10 @@ Before responding, verify:
 - Trading context included
 - Method diversity maintained
 - Avoids all clichés
+- COMPLIANCE CHECK: No guaranteed returns implied
+- COMPLIANCE CHECK: No "easy money" suggestions
+- COMPLIANCE CHECK: No vulnerable groups shown trading
+- COMPLIANCE CHECK: Professional, responsible tone maintained
 </output_validation>
 """
 

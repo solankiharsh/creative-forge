@@ -30,6 +30,7 @@ class ComplianceCategory(str, Enum):
     BRAND_SAFETY = "Brand Safety"
     REGULATORY = "Regulatory"
     UNKNOWN = "Unknown"
+    NO_FALSE_PROMISES = "No False Promises"
 
 
 class ComplianceResult(BaseModel):
