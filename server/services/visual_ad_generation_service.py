@@ -11,6 +11,7 @@ import re
 import json
 import uuid
 import asyncio
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Dict, List, Optional, Any, Tuple
 from dataclasses import dataclass
 from datetime import datetime
@@ -887,23 +888,40 @@ class VisualAdGenerationService:
                     "key_features": summary.key_features
                 })
             
-            # Create tasks for parallel processing
-            tasks = []
-            for i, headline_data in enumerate(headlines):
-                task = self._process_single_headline(
-                    headline_data=headline_data,
-                    index=i,
-                    product_name=product_name,
-                    extracted_params=extracted_params,
-                    platform_context=platform_context,
-                    image_aspect_ratio=image_aspect_ratio,
-                    referral_link=referral_link
-                )
-                tasks.append(task)
+            # Execute all tasks in parallel using ThreadPoolExecutor
+            logger.info(f"Starting parallel processing of {len(headlines)} headlines with {num_ads} workers")
+            whatsapp_telegram_ads = []
             
-            # Execute all tasks in parallel
-            logger.info(f"Starting parallel processing of {len(tasks)} headlines")
-            whatsapp_telegram_ads = await asyncio.gather(*tasks)
+            with ThreadPoolExecutor(max_workers=num_ads) as executor:
+                # Submit all tasks to the thread pool
+                future_to_index = {}
+                for i, headline_data in enumerate(headlines):
+                    future = executor.submit(
+                        self._process_single_headline,
+                        headline_data=headline_data,
+                        index=i,
+                        product_name=product_name,
+                        extracted_params=extracted_params,
+                        platform_context=platform_context,
+                        image_aspect_ratio=image_aspect_ratio,
+                        referral_link=referral_link
+                    )
+                    future_to_index[future] = i
+                
+                # Collect results as they complete
+                results = [None] * len(headlines)
+                for future in as_completed(future_to_index):
+                    index = future_to_index[future]
+                    try:
+                        result = future.result()
+                        results[index] = result
+                        logger.info(f"Completed processing headline {index + 1}")
+                    except Exception as e:
+                        logger.error(f"Error processing headline {index + 1}: {e}")
+                        raise
+                
+                # Filter out None results (in case of errors)
+                whatsapp_telegram_ads = [result for result in results if result is not None]
             
             logger.info(f"SIMPLIFIED ad generation completed: {len(whatsapp_telegram_ads)} ads generated in parallel")
             return whatsapp_telegram_ads
@@ -912,7 +930,7 @@ class VisualAdGenerationService:
             logger.error(f"Error in SIMPLIFIED visual ad generation workflow: {e}")
             raise
 
-    async def _process_single_headline(
+    def _process_single_headline(
         self,
         headline_data: Any,
         index: int,
@@ -970,7 +988,8 @@ class VisualAdGenerationService:
         # Generate image
         try:
             # Lower-level: Try to generate image
-            image_data = await generate_simple_image(visual_description, image_aspect_ratio)
+            # Run the async function in the thread using asyncio.run()
+            image_data = asyncio.run(generate_simple_image(visual_description, image_aspect_ratio))
             if not image_data.get("success", False):
                 # This triggers the fallback
                 raise ValueError(image_data.get("error", "Unknown error"))
