@@ -1,10 +1,26 @@
 import os
 import sys
 import io
+from pathlib import Path
 from dotenv import load_dotenv
 
-# Load environment variables from .env file
-load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), '..', '.env'))
+# Load environment variables from .env file - try multiple locations
+env_paths = [
+    Path(__file__).parent.parent / ".env",  # Project root (../env from server/main.py)
+    Path(__file__).parent / ".env",  # Server directory
+    Path("/app/.env"),  # Docker container
+    Path(".env"),  # Current working directory
+]
+
+for env_path in env_paths:
+    if env_path.exists():
+        load_dotenv(env_path)
+        print(f"✅ Loaded environment variables from {env_path}")
+        break
+else:
+    # If no .env file found, that's okay - use environment variables from container
+    print("ℹ️ No .env file found, using container environment variables")
+    pass
 
 # Ensure stdout and stderr use utf-8 encoding to prevent emoji logs from crashing python server
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
