@@ -15,7 +15,7 @@ export default function ComplianceDetailsPreview({ className = '' }: ComplianceD
         evidence: 'The image shows a professional trading interface with no inappropriate or guideline-related content that violates financial advertising standards.',
         severity: 'N/A' as const,
         recommendation: undefined,
-        guidelines: 'internal_marketing',
+        guidelines: 'affiliates',
         checked_at: '2024-01-01T00:00:00Z'
     }
 
@@ -25,7 +25,7 @@ export default function ComplianceDetailsPreview({ className = '' }: ComplianceD
         evidence: 'The image contains the phrases "EASY MONEY" and "QUICK PROFITS", which violate the guideline against suggesting guarantees or quick profit.',
         severity: 'MAJOR' as const,
         recommendation: 'Remove phrases that suggest guarantees, quick profits, or easy money and include appropriate risk warnings instead.',
-        guidelines: 'internal_marketing',
+        guidelines: 'affiliates',
         checked_at: '2024-01-01T00:00:00Z'
     }
 

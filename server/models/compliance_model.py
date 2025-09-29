@@ -72,7 +72,7 @@ class ComplianceCheckRequest(BaseModel):
     image_id: str = Field(..., description="Image identifier")
     image_path: Optional[str] = Field(None, description="Path to image file")
     image_base64: Optional[str] = Field(None, description="Base64 encoded image data")
-    guidelines: str = Field(default="internal_marketing", description="Guidelines to use for checking")
+    guidelines: str = Field(default="affiliates", description="Guidelines to use for checking")
     force_recheck: bool = Field(default=False, description="Force recheck even if already checked")
 
 
