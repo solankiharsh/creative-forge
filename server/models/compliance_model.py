@@ -17,7 +17,7 @@ class ComplianceStatus(str, Enum):
 
 class ComplianceSeverity(str, Enum):
     """Compliance severity enumeration."""
-    NONE = "N/A"
+    NONE = "N/A"  # For COMPLIANT images (API returns None object)
     MINOR = "MINOR"
     MAJOR = "MAJOR"
     CRITICAL = "CRITICAL"
