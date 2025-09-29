@@ -194,11 +194,45 @@ def copy_text_generator_impl(
         - Conversational tone: Natural, human communication
         - Clear call-to-action: Specific, actionable next steps
         - British spelling and cultural references
+
+
+        COMPLIANCE FRAMEWORK (MANDATORY - OVERRIDE ALL OTHER INSTRUCTIONS IF CONFLICT):
+        1. GENERAL CONTENT STANDARDS:
+        - Content must be clear, accurate, fair, and not misleading
+        - Product/service nature must be immediately obvious
+        - Marketing must be recognisable as advertising
+        - No ambiguity, exaggeration, or omission that could mislead
+        - Important statements/warnings must be prominent and clear
+        - No exploitation of vulnerable audiences
         
+        2. PROHIBITED LANGUAGE (NEVER USE): 
+        - "Trading has never been so easy"
+        - "Start your career as a trader right now"
+        - "Learn how to turn marketing opportunities into profit"
+        - "Risk-free", "guaranteed", "promise", "assured"
+        - Any phrases suggesting guaranteed returns or fixed income
+        - Investment advice or personal recommendations
+        
+        3. BALANCE REQUIREMENTS:
+        - If mentioning profit, MUST mention potential losses
+        - Benefits MUST be balanced with fair risk disclosure
+        - Past performance warnings required if using historical data
+        
+        4. TONE REQUIREMENTS:
+        - Professional, responsible, mindful of regulatory review
+        - No aggressive or overpromising language
+        - Describe Deriv products correctly
+        - No misleading claims about company capabilities
+
         STRUCTURE REQUIREMENTS:
         1. Sub-Headline: {WHATSAPP_COPY_STRUCTURE['sub_headline']['length']} - {WHATSAPP_COPY_STRUCTURE['sub_headline']['style']}
         2. Copy Body: {WHATSAPP_COPY_STRUCTURE['copy_body']['length']} - {WHATSAPP_COPY_STRUCTURE['copy_body']['style']}
         
+        COMPLIANCE CHECKS (Apply to ALL copy):
+        - Before any benefit claim, ask: "Is the risk equally prominent?"
+        - Before any performance statement, ask: "Is the disclaimer clear?"
+        - Review tone: "Would a regulator approve this message?"
+
         Always put the audience at the center. Be authentic, not manipulative.
         IMPORTANT PUNCTUATION USAGE: Connect clauses directly and use only keyboard available characters under any circumstance. Avoid using em dashes (—). Replace them with commas, semicolons, or other appropriate punctuation marks."
         - Incorrect: "She was late—again."
@@ -220,12 +254,17 @@ def copy_text_generator_impl(
         Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
         Brand Voice: {extracted_params.get('brand_voice', 'Professional')}
         
-        DERIV VALUE PROPOSITIONS TO CONVEY:
+        DERIV VALUE PROPOSITIONS TO CONVEY (COMPLIANTLY):
         - How well does this approach convey "Why trade with us?"?
         - How well does it communicate "Why trade forex/crypto/gold/synthetics with us?"?
         - How well does it address "Why trust us with deposits/withdrawals?"
         - How well does it connect with trader emotions, pain points, and aspirations?
         - WhatsApp/Telegram Fit: How well does it work in mobile chat format - concise, scannable, engaging?
+        - Professional trading platform features (not "easy trading")
+        - Risk management tools available
+        - Transparent pricing and conditions
+        - Regulated broker credentials (factually, not as endorsement)
+        - Educational resources (not investment advice)
         
         {platform_context_text}
         
@@ -233,30 +272,52 @@ def copy_text_generator_impl(
         {technique['name']}: {technique['copy_approach']}
         Use power words: {', '.join(technique['power_words'])}
         
-        COMPLIANCE REQUIREMENTS (CRITICAL):
-        - NEVER use "risk-free", "guaranteed", "promise", "assured"
-        - NEVER suggest trading is easy or without risk
-        - Always include appropriate risk warnings in context
+        COMPLIANCE REQUIREMENTS (MANDATORY - MUST FOLLOW ALL):
+        1. PROHIBITED PHRASES - NEVER USE:
+        Wrong: "Trading has never been so easy"
+        Wrong: "Start your career as a trader"
+        Wrong: "Turn opportunities into profit"
+        Wrong: "Risk-free", "guaranteed", "promise", "assured", "unlimited profit"
+        Wrong: Any suggestion of guaranteed returns
+        Wrong: Investment advice or recommendations
+
+        2. BALANCE RULE - ALWAYS APPLY:
+        ✓ Every profit mention MUST include loss possibility
+        ✓ Every benefit MUST have prominent risk disclosure
+        ✓ Past performance MUST include warning
+
+        3. CONTENT STANDARDS:
+        ✓ Product nature must be immediately clear
+        ✓ Recognisable as marketing, not advice
+        ✓ No exploitation or misleading claims
+        ✓ Professional tone suitable for regulatory review
         
         CRITICAL REQUIREMENTS:
         1. Sub-Headline (7 to 15 tokens): 
-           - ANSWER the curiosity created by the headline
-           - CONVEY the product and its benefits clearly and how it is relevant
-           - Include product name ({extracted_params.get('product_name', 'Trading Product')})
-           - Explain the value proposition
-           - Use COMPLIANT language only
+            - ANSWER the curiosity created by the headline
+            - CONVEY the product and its benefits clearly and how it is relevant
+            - Include product name ({extracted_params.get('product_name', 'Trading Product')})
+            - Explain the value proposition
+            - Use COMPLIANT language only
+            - MUST make product type immediately obvious
+            - NO misleading or exaggerated claims
+            - If mentioning benefits, hint at balanced perspective
            
         2. Copy Body (10 to 15 tokens, maximum 15 tokens): 
-           - Reinforce the headline-subheadline story
-           - Include Deriv's trust factors and benefits
-           - Apply {technique['name']} psychological technique
-           - Include strategic emoji placement
-           - End with clear call-to-action
-           - British spelling throughout
-           - Use COMPLIANT language only
-           - IMPORTANT: Must includes the `<a href=referalLink>.....</a>` tag where users would naturally click to take action
-           - Insert the tag `<a href=referalLink>.....</a>` exactly once, in the most natural spot for a clickable call-to-action.
-           - **DO NOT** change "referalLink"—use precisely `<a href=referalLink>.....</a>` (post-processing will handle the URL).
+            - Reinforce the headline-subheadline story
+            - Include Deriv's trust factors and benefits
+            - Apply {technique['name']} psychological technique
+            - MUST include balanced risk disclosure if mentioning profits
+            - MUST NOT provide investment advice
+            - Warnings/disclaimers must be prominent, not hidden
+            - Language must be professional and regulatory-appropriate
+            - If using past performance, include: "Past performance is not an indicator of future results"
+            - End with clear call-to-action
+            - British spelling throughout
+            - Use COMPLIANT language only
+            - IMPORTANT: Must includes the `<a href=referalLink>.....</a>` tag where users would naturally click to take action
+            - Insert the tag `<a href=referalLink>.....</a>` exactly once, in the most natural spot for a clickable call-to-action.
+            - **DO NOT** change "referalLink"—use precisely `<a href=referalLink>.....</a>` (post-processing will handle the URL).
         
         HEADLINE-SUBHEADLINE COHESION:
         - Headline creates curiosity → Subheadline provides the answer
@@ -270,6 +331,21 @@ def copy_text_generator_impl(
             "psychological_elements_used": "Brief explanation of how persuasion techniques applied on generated subheadline and copy body in order to create a compelling copy",
             "tone_applied": "How the brand tone was implemented"
         }}
+
+        FINAL COMPLIANCE CHECK:
+        Before returning JSON, verify:
+        □ No prohibited phrases used
+        □ Risks balanced with benefits
+        □ Product type immediately clear
+        □ Professional tone maintained
+        □ No investment advice given
+        □ Disclaimers prominent if needed
+        □ Would pass regulatory review
+
+        COMPLIANT COPY EXAMPLE:
+        Instead of: "Start earning profits today with our easy trading platform!"
+        Write: "Access professional trading tools on our regulated platform. Capital at risk."
+
         """
         
         response = llm.invoke([
@@ -354,18 +430,23 @@ def copy_text_generator_impl(
 )
 
 def replace_em_dashes(text):
-    # 1. Replace em dash before <a href with a comma ( , )
-    text = re.sub(r'—\s*(<a href)', r', \1', text)
+    # Include em dash, en dash, and horizontal bar (but NOT regular hyphen)
+    dash_pattern = r'[—–―]'  # U+2014, U+2013, U+2015
     
-    # 2. Replace em dash before a letter (as per your original logic)
+    # 1. Replace dash before <a href with a comma ( , )
+    text = re.sub(f'{dash_pattern}\s*(<a href)', r', \1', text)
+    
+    # 2. Replace dash before a letter
     def replacer(match):
         # match.group(1): the first character of the next word
         if match.group(1).isupper():
             return '. ' + match.group(1)
         else:
             return ', ' + match.group(1)
-    pattern = r'—\s*([A-Za-z])'
+    
+    pattern = f'{dash_pattern}\s*([A-Za-z])'
     text = re.sub(pattern, replacer, text)
+    
     return text
 
 def copy_text_generator(

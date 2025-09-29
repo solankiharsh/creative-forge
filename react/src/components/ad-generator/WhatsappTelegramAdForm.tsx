@@ -181,8 +181,8 @@ export default function WhatsappTelegramAdForm({
                                 onValueChange={handleCategoryChange}
                                 required
                             >
-                                <SelectTrigger className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg">
-                                    <SelectValue placeholder="Choose your product..." />
+                                <SelectTrigger className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg text-slate-900">
+                                    <SelectValue placeholder="Choose your product..." className="text-slate-900" />
                                 </SelectTrigger>
                                 <SelectContent className="bg-white border-slate-200 rounded-lg">
                                     {categories.map((category) => (
@@ -209,8 +209,8 @@ export default function WhatsappTelegramAdForm({
                                     onValueChange={handleSubcategoryChange}
                                     required
                                 >
-                                    <SelectTrigger className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg">
-                                        <SelectValue placeholder="Choose your subcategory..." />
+                                    <SelectTrigger className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg text-slate-900">
+                                        <SelectValue placeholder="Choose your subcategory..." className="text-slate-900" />
                                     </SelectTrigger>
                                     <SelectContent className="bg-white border-slate-200 rounded-lg">
                                         {subcategories[selectedCategory as CategoryType]?.map((subcategory: string) => (
@@ -240,7 +240,7 @@ export default function WhatsappTelegramAdForm({
                         value={referralUrl}
                         onChange={(e) => setReferralUrl(e.target.value)}
                         placeholder="https://example.com"
-                        className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg"
+                        className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg text-slate-900"
                         required
                     />
                 </div>
@@ -272,8 +272,8 @@ export default function WhatsappTelegramAdForm({
                                         value={enhancedOptions.num_ads.toString()}
                                         onValueChange={(value) => updateEnhancedOption('num_ads', parseInt(value))}
                                     >
-                                        <SelectTrigger className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg">
-                                            <SelectValue />
+                                        <SelectTrigger className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg text-slate-900">
+                                            <SelectValue className="text-slate-900" />
                                         </SelectTrigger>
                                         <SelectContent className="bg-white border-slate-200 rounded-lg">
                                             {NUM_ADS_OPTIONS.map((option) => (
@@ -295,8 +295,8 @@ export default function WhatsappTelegramAdForm({
                                         value={enhancedOptions.image_aspect_ratio}
                                         onValueChange={(value) => updateEnhancedOption('image_aspect_ratio', value)}
                                     >
-                                        <SelectTrigger className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg">
-                                            <SelectValue />
+                                        <SelectTrigger className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg text-slate-900">
+                                            <SelectValue className="text-slate-900" />
                                         </SelectTrigger>
                                         <SelectContent className="bg-white border-slate-200 rounded-lg">
                                             {IMAGE_ASPECT_RATIO_OPTIONS.map((ratio) => (

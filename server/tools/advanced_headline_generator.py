@@ -12,7 +12,7 @@ from langchain_openai import ChatOpenAI
 import logging
 import re
 from services.config_service import config_service
-
+import loguru
 logger = logging.getLogger(__name__)
 
 def extract_json_from_response(response_content: str) -> dict:
@@ -340,8 +340,9 @@ def propose_creative_branches(
 
     prompt = f"""
     <objective>
-    Generate 5 distinct psychological hook approaches for headlines about: {extracted_params['core_concept']}
-    Focus on creating psychological and emotional connection WITHOUT directly mentioning the product name.
+    Generate 5 distinct COMPLIANT headline approaches for: {extracted_params['core_concept']}
+    Focus on education, information, and platform features while maintaining compliance with financial marketing regulations.
+    Headlines must clearly indicate this is about trading (with inherent risks).
     </objective>
 
     <context>
@@ -353,19 +354,27 @@ def propose_creative_branches(
     Platform: WhatsApp/Telegram ads for trading products
     </context>
 
+    <compliance_requirements>
+    - Content must be clear, accurate, fair, and not misleading
+    - No guaranteed returns or promises of profit
+    - Balance any mention of benefits with relevant risks
+    - Use professional, responsible tone
+    - Focus on education and information, not promises
+    - Avoid aggressive, overpromising language
+    - Headlines should make the trading nature obvious
+    </compliance_requirements>
+    
     <psychological_approach>
-    Analyze the core concept "{extracted_params['core_concept']}" and determine which psychological triggers would be most effective for this specific trading concept.
+    Analyze the core concept "{extracted_params['core_concept']}" and determine which compliant engagement approaches would be most effective.
 
-    Consider these psychological approaches based on the concept's nature:
-    - If it's about RISK/SECURITY → Focus on loss aversion: "Never lose again", "Stop missing out"
-    - If it's about OPPORTUNITY/PROFIT → Focus on curiosity: "What if I could...?", "How can I...?"
-    - If it's about TRENDS/MARKET → Focus on FOMO: "Everyone's doing it", "Don't miss out"
-    - If it's about EXCLUSIVE/PREMIUM → Focus on scarcity: "Limited access", "Exclusive opportunity"
-    - If it's about EDUCATION/SKILLS → Focus on authority: "What pros know", "Expert strategy"
+    Consider these COMPLIANT approaches based on the concept's nature:
+    - If it's about RISK/SECURITY → Focus on education: "Understanding market risks", "Informed decision-making"
+    - If it's about OPPORTUNITY/PROFIT → Focus on learning: "Explore trading strategies", "Market analysis skills"
+    - If it's about TRENDS/MARKET → Focus on information: "Market insights", "Trading knowledge"
+    - If it's about EXCLUSIVE/PREMIUM → Focus on features: "Advanced tools", "Professional features"
+    - If it's about EDUCATION/SKILLS → Focus on development: "Develop your understanding", "Build knowledge"
 
-    Choose the 2-3 most relevant psychological triggers that would create the strongest emotional connection for this specific concept, rather than forcing generic variety.
-
-    The subheadline will later answer with product-specific benefits that match the psychological trigger you've chosen.
+    Choose approaches that educate and inform rather than promise outcomes.
     </psychological_approach>
 
     <task>
@@ -428,6 +437,14 @@ def propose_creative_branches(
         ]
     }}
     </task>
+
+    <important_notes>
+    - All headlines must be recognizable as trading/financial product advertising
+    - No promises of profit or guaranteed returns
+    - Focus on education, tools, and informed decision-making
+    - Maintain professional, responsible tone throughout
+    - If mentioning any benefits, ensure risks are equally prominent in the overall ad
+    </important_notes>
     """
 
     try:

@@ -161,7 +161,7 @@ export default function WhatsappTelegramAdCard({
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-white text-sm font-medium">
                                     <MessageSquare className="w-4 h-4 inline mr-2" />
-                                    WhatsApp/Telegram Ad #{index + 1}
+                                    Ad #{index + 1}
                                 </CardTitle>
                                 <div className="flex items-center gap-2">
                                     {/* Compliance Status Badge */}
