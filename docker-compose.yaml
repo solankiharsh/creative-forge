@@ -10,9 +10,15 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8080:8080" # Expose backend API port
+    volumes:
+      - user_data:/app/user_data # Persist generated files and user data
     restart: unless-stopped
     deploy:
       resources:
         limits:
           memory: 3G
-  # add more services as needed
+
+volumes:
+  user_data:
+    # Named volume for persistent user data
+    # add more services as needed
