@@ -10,6 +10,8 @@ import os
 import logging
 from typing import Dict, Optional, Any
 import copy
+from pathlib import Path
+from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
 
@@ -19,14 +21,67 @@ class EnvironmentConfigService:
     
     def __init__(self):
         # Debug: Log some environment variables at startup
-        logger.info("EnvironmentConfigService initializing...")
-        sample_env_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY']
+        logger.info("🔧 EnvironmentConfigService initializing...")
+        
+        # Try multiple locations, gracefully handle missing files
+        env_paths = [
+            Path(__file__).parent.parent / ".env",  # Project root
+            Path(__file__).parent / ".env",  # Server directory  
+            Path("/app/.env"),  # Docker container
+            Path(".env"),  # Current working directory
+        ]
+        
+        # Load environment variables from the first found file
+        loaded_env_file = None
+        for path in env_paths:
+            if path.exists():
+                load_dotenv(dotenv_path=path)
+                loaded_env_file = path
+                logger.info(f"Loaded environment variables from {path}")
+                break
+        
+        if loaded_env_file:
+            logger.info(f"ℹ️ No .env file found, using container environment variables")
+        else:
+            logger.info(f"ℹ️ No .env file found in any location.")
+        
+        # Log all environment variables that start with common prefixes
+        all_env_vars = dict(os.environ)
+        logger.info(f"📊 Total environment variables: {len(all_env_vars)}")
+        
+        # Log environment variables that might be relevant
+        relevant_prefixes = ['OPENAI', 'GOOGLE', 'ANTHROPIC', 'RECRAFT', 'FREEPIK', 'DISCORD', 'COMFYUI', 'OLLAMA', 'LITELLM']
+        logger.info("🔍 Scanning for relevant environment variables:")
+        
+        for prefix in relevant_prefixes:
+            matching_vars = {k: v[:10] + "..." if len(v) > 10 else v for k, v in all_env_vars.items() if k.startswith(prefix)}
+            if matching_vars:
+                logger.info(f"   ✅ {prefix}*: {list(matching_vars.keys())}")
+                for k, v in matching_vars.items():
+                    logger.info(f"      • {k}: {v}")
+            else:
+                logger.info(f"   ❌ {prefix}*: No variables found")
+        
+        # Also check for AWS/ECS specific variables
+        aws_vars = {k: v for k, v in all_env_vars.items() if any(keyword in k.upper() for keyword in ['AWS', 'ECS', 'TASK'])}
+        if aws_vars:
+            logger.info(f"🐳 AWS/ECS environment variables found: {len(aws_vars)}")
+            for k in aws_vars.keys():
+                logger.info(f"   • {k}")
+        else:
+            logger.info("🐳 No AWS/ECS environment variables found")
+        
+        # Log some common environment variables
+        sample_env_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY', 'RECRAFT_API_KEY']
+        logger.info("🔑 Checking specific API keys:")
         for var in sample_env_vars:
             value = os.getenv(var)
             if value:
-                logger.info(f"Found {var}: {value[:10]}...")
+                logger.info(f"   ✅ {var}: {value[:10]}...")
             else:
-                logger.info(f"No value found for {var}")
+                logger.info(f"   ❌ {var}: Not found")
+        
+        logger.info("🎯 EnvironmentConfigService initialization complete")
         
         self.env_mapping = {
             # Map environment variable names to provider configurations
