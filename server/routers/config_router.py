@@ -1,15 +1,12 @@
 from fastapi import APIRouter, Request
 from services.config_service import config_service
 from services.env_config_service import env_config_service
-import logging
+from loguru import logger
 
 # from tools.video_models_dynamic import register_video_models  # Disabled video models
 from services.tool_service import tool_service
 
 router = APIRouter(prefix="/api/config")
-
-# Get logger for this module
-logger = logging.getLogger(__name__)
 
 
 @router.get("/exists")
