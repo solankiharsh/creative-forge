@@ -558,7 +558,7 @@ def draw_transparent_rectangle(image, x1, y1, x2, y2, fill_color):
     return Image.alpha_composite(image, overlay)
 
 def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect_ratio, check_compliance: bool = True,
-                     compliance_guidelines: str = "internal_marketing") -> Dict[str, Any]:
+                     compliance_guidelines: str = "affiliates") -> Dict[str, Any]:
     """
     Create a branded advertisement with proper semi-transparent backgrounds
     that allow the underlying image to show through.
@@ -575,7 +575,7 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
     - 0 = fully transparent (invisible)
         COMPLIANCE CHECKING:
     - check_compliance: Whether to run compliance check on final image
-    - compliance_guidelines: Guidelines to use ('internal_marketing' or 'affiliates')
+    - compliance_guidelines: Guidelines to use ('affiliates' or 'internal_marketing')
     
     Returns:
         Dict containing:
@@ -1129,12 +1129,31 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
                     compliance_guidelines
                 )
                 
-                # Convert response to our compliance model
+                # Convert response to our compliance model with proper error handling
+                try:
+                    category = ComplianceCategory(compliance_response["category"])
+                except ValueError as e:
+                    raise ValueError(f"Unknown compliance category '{compliance_response['category']}' returned by Cobocop API. Supported categories: {[c.value for c in ComplianceCategory]}")
+                
+                try:
+                    severity_value = compliance_response.get("severity")
+                    if severity_value is None:
+                        severity = ComplianceSeverity.NONE
+                    else:
+                        severity = ComplianceSeverity(severity_value)
+                except ValueError as e:
+                    raise ValueError(f"Unknown compliance severity '{severity_value}' returned by Cobocop API. Supported severities: {[s.value for s in ComplianceSeverity]}")
+                
+                try:
+                    status = ComplianceStatus(compliance_response["status"])
+                except ValueError as e:
+                    raise ValueError(f"Unknown compliance status '{compliance_response['status']}' returned by Cobocop API. Supported statuses: {[s.value for s in ComplianceStatus]}")
+                
                 compliance_result = ComplianceResult(
-                    status=ComplianceStatus(compliance_response["status"]),
-                    category=ComplianceCategory(compliance_response["category"]),
+                    status=status,
+                    category=category,
                     evidence=compliance_response["evidence"],
-                    severity=ComplianceSeverity(compliance_response.get("severity", "N/A")),
+                    severity=severity,
                     recommendation=compliance_response.get("recommendation"),
                     guidelines=compliance_guidelines,
                     checked_at=datetime.now().isoformat(),
