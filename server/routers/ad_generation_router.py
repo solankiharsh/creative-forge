@@ -763,7 +763,7 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
             raise HTTPException(status_code=400, detail="num_ads must be an integer between 1 and 5")
         
         # Generate enhanced premium ads
-        whatsapp_telegram_ads = await visual_ad_generation_service.generate_enhanced_simple_rag_based_whatsap_telegram_ads(
+        whatsapp_telegram_ads = await visual_ad_generation_service.generate_enhanced_simple_rag_based_whatsapp_telegram_ads(
             product_name=product_name,
             referral_link=referral_link,
             num_ads=num_ads,
