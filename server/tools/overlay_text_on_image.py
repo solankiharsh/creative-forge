@@ -558,7 +558,7 @@ def draw_transparent_rectangle(image, x1, y1, x2, y2, fill_color):
     return Image.alpha_composite(image, overlay)
 
 def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect_ratio, check_compliance: bool = True,
-                     compliance_guidelines: str = "internal_marketing") -> Dict[str, Any]:
+                     compliance_guidelines: str = "affiliates") -> Dict[str, Any]:
     """
     Create a branded advertisement with proper semi-transparent backgrounds
     that allow the underlying image to show through.
@@ -575,7 +575,7 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
     - 0 = fully transparent (invisible)
         COMPLIANCE CHECKING:
     - check_compliance: Whether to run compliance check on final image
-    - compliance_guidelines: Guidelines to use ('internal_marketing' or 'affiliates')
+    - compliance_guidelines: Guidelines to use ('affiliates' or 'internal_marketing')
     
     Returns:
         Dict containing:

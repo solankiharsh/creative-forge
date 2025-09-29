@@ -19,7 +19,7 @@ class CobocopClient:
     def check_image_compliance(
         self, 
         image_path: str, 
-        guidelines: str = "internal_marketing"
+        guidelines: str = "affiliates"
     ) -> Dict[str, Any]:
         """
         Check image compliance using Cobocop API.
@@ -94,7 +94,7 @@ class CobocopClient:
     def check_image_base64_compliance(
         self, 
         image_base64: str, 
-        guidelines: str = "internal_marketing"
+        guidelines: str = "affiliates"
     ) -> Dict[str, Any]:
         """
         Check image compliance using base64 image data.
@@ -169,7 +169,7 @@ class CobocopClient:
     def check_multiple_images(
         self, 
         image_paths: list, 
-        guidelines: str = "internal_marketing"
+        guidelines: str = "affiliates"
     ) -> Dict[str, Any]:
         """
         Check compliance for multiple images.
@@ -208,7 +208,7 @@ def test_cobocop_api():
             continue
 
         try:
-            result = client.check_image_compliance(image_path, "internal_marketing")
+            result = client.check_image_compliance(image_path, "affiliates")
             logger.info(
                 "Image %s compliance status: %s",
                 Path(image_path).name,
