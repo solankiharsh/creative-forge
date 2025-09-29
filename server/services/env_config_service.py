@@ -20,6 +20,19 @@ class EnvironmentConfigService:
     def __init__(self):
         # Debug: Log some environment variables at startup
         logger.info("EnvironmentConfigService initializing...")
+        
+        # Log all environment variables that start with common prefixes
+        all_env_vars = dict(os.environ)
+        logger.info(f"Total environment variables: {len(all_env_vars)}")
+        
+        # Log environment variables that might be relevant
+        relevant_prefixes = ['OPENAI', 'GOOGLE', 'ANTHROPIC', 'RECRAFT', 'FREEPIK', 'DISCORD', 'COMFYUI', 'OLLAMA', 'LITELLM']
+        for prefix in relevant_prefixes:
+            matching_vars = {k: v[:10] + "..." if len(v) > 10 else v for k, v in all_env_vars.items() if k.startswith(prefix)}
+            if matching_vars:
+                logger.info(f"Environment variables starting with {prefix}: {matching_vars}")
+        
+        # Also log some common environment variables
         sample_env_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY']
         for var in sample_env_vars:
             value = os.getenv(var)
