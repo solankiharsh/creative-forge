@@ -109,7 +109,7 @@ module "dev_service" {
         },
         {
           name = "USER_DATA_DIR"
-          value = "/app/user_data"
+          value = "/app/user_data/files"
         },
         {
           name = "CONFIG_PATH"
@@ -125,9 +125,26 @@ module "dev_service" {
         }
       ],
 
-      # Secrets for app
+      # Secrets for app - Updated to include all API keys expected by env_config_service
       secrets = [
-        for secret_name in ["OPENAI_API_KEY", "OPENAI_BASE_URL", "GOOGLE_API_KEY", "LITELLM_API_KEY", "LITELLM_BASE_URL", "ANTHROPIC_API_KEY", "RECRAFT_API_KEY"] : {
+        for secret_name in [
+          "OPENAI_API_KEY", 
+          "OPENAI_BASE_URL", 
+          "GOOGLE_API_KEY", 
+          "LITELLM_API_KEY", 
+          "LITELLM_BASE_URL", 
+          "ANTHROPIC_API_KEY", 
+          "RECRAFT_API_KEY",
+          "FREEPIK_API_KEY",
+          "DISCORD_MIDJOURNEY_BOT_TOKEN",
+          "DISCORD_MIDJOURNEY_APPLICATION_ID", 
+          "DISCORD_MIDJOURNEY_CHANNEL_ID",
+          "DISCORD_MIDJOURNEY_GUILD_ID",
+          "COMFYUI_URL",
+          "COMFYUI_API_KEY",
+          "OLLAMA_URL", 
+          "OLLAMA_API_KEY"
+        ] : {
           name      = secret_name
           valueFrom = "${local.secret_arn}:${secret_name}::"
         }
@@ -137,10 +154,26 @@ module "dev_service" {
 }
 
 # Make sure your AWS Secrets Manager contains these keys:
+# Core AI Provider Keys:
 # OPENAI_API_KEY
 # OPENAI_BASE_URL
 # GOOGLE_API_KEY
-# LITELLM_API_KEY
-# LITELLM_BASE_URL
 # ANTHROPIC_API_KEY
 # RECRAFT_API_KEY
+# FREEPIK_API_KEY
+# LITELLM_API_KEY
+# LITELLM_BASE_URL
+# 
+# Discord Midjourney Keys:
+# DISCORD_MIDJOURNEY_BOT_TOKEN
+# DISCORD_MIDJOURNEY_APPLICATION_ID
+# DISCORD_MIDJOURNEY_CHANNEL_ID
+# DISCORD_MIDJOURNEY_GUILD_ID
+#
+# ComfyUI Keys:
+# COMFYUI_URL
+# COMFYUI_API_KEY
+#
+# Ollama Keys:
+# OLLAMA_URL
+# OLLAMA_API_KEY
