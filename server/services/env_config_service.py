@@ -2,18 +2,16 @@
 Environment Configuration Service
 
 This service reads configuration values from environment variables
-(which are populated by Terraform/AWS infrastructure) and provides
-them to the UI for auto-filling while allowing UI overrides.
+(populated by Terraform/AWS) and provides them to the UI for auto-filling
+while allowing UI overrides.
 """
 
 import os
-import logging
+from loguru import logger
 from typing import Dict, Optional, Any
 import copy
 from pathlib import Path
 from dotenv import load_dotenv
-
-logger = logging.getLogger(__name__)
 
 
 class EnvironmentConfigService:
