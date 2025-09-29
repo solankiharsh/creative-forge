@@ -33,17 +33,43 @@ async def get_env_defaults():
     Get configuration defaults from environment variables
     This endpoint provides auto-fill values for the UI settings
     """
+    logger.info("🌐 /api/config/env-defaults endpoint called")
+    
     try:
+        logger.info("📊 Getting environment values...")
         env_values = env_config_service.get_all_env_values()
-        provider_configs = env_config_service.get_provider_configs()
+        logger.info(f"   ✅ Found {len(env_values)} environment values")
         
-        return {
+        logger.info("🔧 Getting provider configurations...")
+        provider_configs = env_config_service.get_provider_configs()
+        logger.info(f"   ✅ Found configurations for {len(provider_configs)} providers")
+        
+        # Log what we found for debugging
+        if provider_configs:
+            logger.info("📋 Provider configurations found:")
+            for provider, config in provider_configs.items():
+                logger.info(f"   • {provider}: {list(config.keys())}")
+        else:
+            logger.info("⚠️ No provider configurations found")
+        
+        if env_values:
+            logger.info(f"🔑 Environment values found: {list(env_values.keys())}")
+        else:
+            logger.info("⚠️ No environment values found")
+
+        response = {
             "success": True,
             "env_values": env_values,
             "provider_configs": provider_configs,
             "message": f"Found environment values for {len(env_values)} configuration keys"
         }
+        
+        logger.info(f"✅ Returning response with {len(provider_configs)} providers and {len(env_values)} env values")
+        return response
+        
     except Exception as e:
+        logger.error(f"❌ Error in get_env_defaults: {str(e)}")
+        logger.exception("Full exception details:")
         return {
             "success": False,
             "error": str(e),
