@@ -12,7 +12,7 @@ from langchain_openai import ChatOpenAI
 import logging
 import re
 from services.config_service import config_service
-
+import loguru
 logger = logging.getLogger(__name__)
 
 def extract_json_from_response(response_content: str) -> dict:

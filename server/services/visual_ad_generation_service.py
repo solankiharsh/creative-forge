@@ -11,6 +11,7 @@ import re
 import json
 import uuid
 import asyncio
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Dict, List, Optional, Any, Tuple
 from dataclasses import dataclass
@@ -814,14 +815,20 @@ class VisualAdGenerationService:
             # Validate required API keys before starting
             self._validate_required_api_keys()
             
+            # Start overall timer
+            start_time = time.time()
             logger.info(f"Starting SIMPLIFIED ad generation for {product_name} - {num_ads} ads")
+            logger.info(f"⏱️  TOTAL TIMER: Starting at {time.strftime('%H:%M:%S', time.localtime(start_time))}")
             
             # Step 1: Retrieve product document
+            step1_start = time.time()
             from tools.simple_platform_rag import get_product_document
             product_doc = get_product_document(product_name)
-            logger.info("Step 1: Product document retrieved")
+            step1_time = time.time() - step1_start
+            logger.info(f"Step 1: Product document retrieved - {step1_time:.2f}s")
             
             # Step 2: Extract structured parameters from product document
+            step2_start = time.time()
             from tools.campaign_description_generator import campaign_description_generator_func
             # Rename Cfds to CFDs
             if product_name.lower() == "cfds":
@@ -845,10 +852,11 @@ class VisualAdGenerationService:
 
             extracted_params = campaign_result["extracted_parameters"]
             extracted_params["product_name"] = product_name
-                
-            logger.info(f"Step 2: Structured parameters extracted for {product_name}")
+            step2_time = time.time() - step2_start
+            logger.info(f"Step 2: Structured parameters extracted for {product_name} - {step2_time:.2f}s")
             
             # Step 3: Generate multiple headlines directly (no concept layer)
+            step3_start = time.time()
             from tools.advanced_headline_generator import advanced_headline_generator_impl
             
             # Pass extracted parameters directly to headline generation
@@ -866,9 +874,11 @@ class VisualAdGenerationService:
             if len(headlines) != num_ads:
                 raise ValueError(f"Generated {len(headlines)} headlines, but {num_ads} requested for {product_name}")
             
-            logger.info(f"Generated {len(headlines)} headlines")
+            step3_time = time.time() - step3_start
+            logger.info(f"Step 3: Generated {len(headlines)} headlines - {step3_time:.2f}s")
             
             # Step 4: Generate copy and images for each headline IN PARALLEL
+            step4_start = time.time()
             from tools.copy_text_generator import copy_text_generator_func
             from tools.visual_description_generator import visual_description_generator_func
             from tools.simple_image_generator import generate_simple_image
@@ -889,7 +899,7 @@ class VisualAdGenerationService:
                 })
             
             # Execute all tasks in parallel using ThreadPoolExecutor
-            logger.info(f"Starting parallel processing of {len(headlines)} headlines with {num_ads} workers")
+            logger.info(f"Step 4: Starting parallel processing of {len(headlines)} ads")
             whatsapp_telegram_ads = []
             
             with ThreadPoolExecutor(max_workers=num_ads) as executor:
@@ -923,6 +933,19 @@ class VisualAdGenerationService:
                 # Filter out None results (in case of errors)
                 whatsapp_telegram_ads = [result for result in results if result is not None]
             
+            step4_time = time.time() - step4_start
+            total_time = time.time() - start_time
+            
+            # Final timing summary
+            logger.info(f"Step 4: Parallel ad generation completed: {len(whatsapp_telegram_ads)}/{num_ads} ads generated successfully - {step4_time:.2f}s")
+            logger.info(f"⏱️  TOTAL TIMER SUMMARY:")
+            logger.info(f"   Step 1 (Product Document): {step1_time:.2f}s")
+            logger.info(f"   Step 2 (Parameters): {step2_time:.2f}s") 
+            logger.info(f"   Step 3 (Headlines): {step3_time:.2f}s")
+            logger.info(f"   Step 4 (Parallel Ads): {step4_time:.2f}s")
+            logger.info(f"   TOTAL TIME: {total_time:.2f}s ({total_time/60:.1f} minutes)")
+            logger.info(f"⏱️  TOTAL TIMER: Completed at {time.strftime('%H:%M:%S', time.localtime(time.time()))}")
+            
             logger.info(f"SIMPLIFIED ad generation completed: {len(whatsapp_telegram_ads)} ads generated in parallel")
             return whatsapp_telegram_ads
             
@@ -942,7 +965,8 @@ class VisualAdGenerationService:
     ) -> WhatsAppTelegramAd:
         """Process a single headline to generate a complete WhatsApp/Telegram ad"""
         headline_text = headline_data["text"] if isinstance(headline_data, dict) else str(headline_data)
-        logger.info(f"Processing headline {index+1}: {headline_text}")
+        ad_start_time = time.time()
+        logger.info(f"Starting processing for ad {index+1}: {headline_text}")
         
         from tools.copy_text_generator import copy_text_generator_func
         from tools.visual_description_generator import visual_description_generator_func
@@ -951,6 +975,7 @@ class VisualAdGenerationService:
         from tools.overlay_text_on_image import create_branded_ad
         
         # Generate subheadline and copy text using specific extracted parameters and platform context
+        copy_start = time.time()
         copy_result = copy_text_generator_func(
             product_name=product_name,
             headline=headline_text,
@@ -965,9 +990,11 @@ class VisualAdGenerationService:
         
         sub_headline = copy_result["sub_headline"]
         copy_text = copy_result["copy_body"]
-        logger.info(f"Generated copy using {copy_result.get('psychological_elements_used', 'unknown')} approach for headline {index+1}")
+        copy_time = time.time() - copy_start
+        logger.info(f"Ad {index+1}: Generated copy using {copy_result.get('psychological_elements_used', 'unknown')} approach - {copy_time:.2f}s")
         
         # Generate visual description
+        visual_start = time.time()
         visual_result = visual_description_generator_func(
             product_name=product_name,
             core_concept=extracted_params['core_concept'],
@@ -984,8 +1011,11 @@ class VisualAdGenerationService:
             raise ValueError(f"Failed to generate visual description for headline '{headline_text}': {error_msg}")
         
         visual_description = visual_result["visual_description"]
+        visual_time = time.time() - visual_start
+        logger.info(f"Ad {index+1}: Generated visual description - {visual_time:.2f}s")
         
         # Generate image
+        image_start = time.time()
         try:
             # Lower-level: Try to generate image
             # Run the async function in the thread using asyncio.run()
@@ -1012,6 +1042,9 @@ class VisualAdGenerationService:
 
             # Build the proper data URI for the frontend
             image_url = f"data:{mime_type};base64,{base64_string}"
+        
+        image_time = time.time() - image_start
+        logger.info(f"Ad {index+1}: Generated image successfully - {image_time:.2f}s")
             
     
         # Add referral link to copy
@@ -1034,6 +1067,7 @@ class VisualAdGenerationService:
         disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
         
         # Create branded ad with compliance checking
+        processing_start = time.time()
         branded_ad_result = create_branded_ad(
             image_url, 
             enhanced_copy.headline, 
@@ -1044,6 +1078,7 @@ class VisualAdGenerationService:
             compliance_guidelines="internal_marketing"
         )
         final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
+        processing_time = time.time() - processing_start
         
         # Create final ad with compliance information
         ad = WhatsAppTelegramAd(
@@ -1062,7 +1097,8 @@ class VisualAdGenerationService:
             compliance_error=branded_ad_result.get('compliance_error')
         )
         
-        logger.info(f"Completed ad generation for headline {index+1}: {enhanced_copy.headline}")
+        total_ad_time = time.time() - ad_start_time
+        logger.info(f"Ad {index+1}: Successfully completed - {enhanced_copy.headline} - Total: {total_ad_time:.2f}s (Copy: {copy_time:.2f}s, Visual: {visual_time:.2f}s, Image: {image_time:.2f}s, Processing: {processing_time:.2f}s)")
         return ad
 
 # Create singleton instance
