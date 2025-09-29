@@ -233,61 +233,83 @@ class FileService:
     def handle_serve_file_request(self, file_path: str) -> FileResponse:
         """
         Handle /api/serve_file?file_path=... requests
-        Maps placeholder names to actual files
+        Serves actual generated files from the user_data directory
 
         Args:
-            file_path: The file path from the query parameter
+            file_path: The file path from the query parameter (may be URL encoded)
 
         Returns:
             FileResponse with the requested file
         """
-        # Extract filename from file_path
-        filename = Path(file_path).name
+        import urllib.parse
+        
+        # URL decode the file path first
+        decoded_path = urllib.parse.unquote(file_path)
+        
+        # Extract filename from file_path - handle various path formats
+        filename = Path(decoded_path).name
         logger.info(f"🔍 Handling serve_file request:")
         logger.info(f"   📥 Original file_path: {file_path}")
+        logger.info(f"   🔓 URL decoded path: {decoded_path}")
         logger.info(f"   📄 Extracted filename: {filename}")
 
-        # Check if this is a placeholder request and map it
+        # Check if this is a placeholder request (for template/demo images only)
         if filename in self.placeholder_mapping:
             mapped_filename = self.placeholder_mapping[filename]
-            logger.info(f"📋 Placeholder mapping found: {filename} -> {mapped_filename}")
+            logger.info(f"📋 Placeholder mapping found (template): {filename} -> {mapped_filename}")
             
             # Verify the mapped file exists before using it
             mapped_file_path = self.user_data_dir / mapped_filename
-            logger.info(f"🔍 Checking mapped file path: {mapped_file_path}")
-            logger.info(f"📂 Mapped file exists: {mapped_file_path.exists()}")
-            
             if mapped_file_path.exists():
-                logger.info(f"✅ Using mapped file: {mapped_filename}")
+                logger.info(f"✅ Using mapped template file: {mapped_filename}")
                 filename = mapped_filename
             else:
-                logger.warning(f"⚠️ Mapped file doesn't exist: {mapped_filename}")
-                logger.info(f"🔍 Searching for fallback files...")
-                
-                # Try to find any available image file as fallback
+                logger.warning(f"⚠️ Mapped template file doesn't exist: {mapped_filename}")
+                # For template files, we can fall back to any available image
                 available_images = [f for f in self.user_data_dir.iterdir() 
                                   if f.is_file() and f.suffix.lower() in ['.png', '.jpg', '.jpeg', '.gif', '.webp']]
                 
-                logger.info(f"📊 Found {len(available_images)} available image files")
                 if available_images:
-                    fallback_file = available_images[0]  # Use the first available image
-                    logger.info(f"🔄 Using fallback file: {fallback_file.name}")
+                    fallback_file = available_images[0]
+                    logger.info(f"🔄 Using fallback file for template: {fallback_file.name}")
                     filename = fallback_file.name
-                else:
-                    logger.error(f"❌ No image files available for fallback")
-                    logger.info(f"📋 Directory contents:")
-                    try:
-                        all_files = list(self.user_data_dir.iterdir())
-                        for i, f in enumerate(all_files[:10]):  # Show first 10 files
-                            logger.info(f"   {i+1}. {f.name} ({'dir' if f.is_dir() else 'file'})")
-                        if len(all_files) > 10:
-                            logger.info(f"   ... and {len(all_files) - 10} more files")
-                    except Exception as e:
-                        logger.error(f"❌ Error listing directory: {e}")
-                    # Let it proceed to serve_file which will handle the 404
         else:
-            logger.info(f"ℹ️ No placeholder mapping found for: {filename}")
-            logger.info(f"📋 Available placeholder mappings: {list(self.placeholder_mapping.keys())}")
+            # For actual generated files, check if they exist directly
+            direct_file_path = self.user_data_dir / filename
+            logger.info(f"🔍 Looking for generated file: {filename}")
+            logger.info(f"📁 Full path: {direct_file_path}")
+            
+            if direct_file_path.exists():
+                logger.info(f"✅ Generated file exists: {filename}")
+            else:
+                logger.error(f"❌ Generated file not found: {filename}")
+                logger.info(f"🔍 Checking directory contents...")
+                
+                # List all files in the directory for debugging
+                try:
+                    all_files = list(self.user_data_dir.iterdir())
+                    image_files = [f for f in all_files if f.is_file() and f.suffix.lower() in ['.png', '.jpg', '.jpeg', '.gif', '.webp']]
+                    
+                    logger.info(f"📊 Directory status:")
+                    logger.info(f"   📂 Directory: {self.user_data_dir}")
+                    logger.info(f"   📂 Directory exists: {self.user_data_dir.exists()}")
+                    logger.info(f"   📊 Total files: {len(all_files)}")
+                    logger.info(f"   🖼️ Image files: {len(image_files)}")
+                    
+                    if image_files:
+                        logger.info(f"📋 Available image files:")
+                        for i, f in enumerate(image_files[:10]):
+                            logger.info(f"   {i+1}. {f.name} ({f.stat().st_size} bytes)")
+                        if len(image_files) > 10:
+                            logger.info(f"   ... and {len(image_files) - 10} more files")
+                    else:
+                        logger.error(f"❌ No image files found in directory!")
+                        logger.info(f"📋 All files in directory:")
+                        for i, f in enumerate(all_files[:10]):
+                            logger.info(f"   {i+1}. {f.name} ({'dir' if f.is_dir() else 'file'})")
+                        
+                except Exception as e:
+                    logger.error(f"❌ Error listing directory: {e}")
 
         logger.info(f"🎯 Final filename to serve: {filename}")
         
