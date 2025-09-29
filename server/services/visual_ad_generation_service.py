@@ -536,17 +536,35 @@ class VisualAdGenerationService:
 
     def _validate_required_api_keys(self):
         """Validate that required API keys are configured for ad generation"""
+        import os
+        from loguru import logger
+        
         missing_keys = []
         
         # Check OpenAI API key (needed for text generation)
-        openai_config = config_service.app_config.get('openai', {})
-        if not openai_config.get('api_key'):
+        # First try environment variables (deployment), then config service (local)
+        openai_api_key = os.getenv('OPENAI_API_KEY')
+        if not openai_api_key:
+            openai_config = config_service.app_config.get('openai', {})
+            openai_api_key = openai_config.get('api_key')
+        
+        if not openai_api_key:
             missing_keys.append("OpenAI API key")
         
         # Check Google API key (needed for image generation)
-        google_config = config_service.app_config.get('google', {})
-        if not google_config.get('api_key'):
+        # First try environment variables (deployment), then config service (local)
+        google_api_key = os.getenv('GOOGLE_API_KEY')
+        if not google_api_key:
+            google_config = config_service.app_config.get('google', {})
+            google_api_key = google_config.get('api_key')
+        
+        if not google_api_key:
             missing_keys.append("Google API key")
+        
+        # Log what we found for debugging
+        logger.info(f"🔑 Visual Ad Service API Key validation:")
+        logger.info(f"   • OpenAI API key: {'✅ Found' if openai_api_key else '❌ Missing'}")
+        logger.info(f"   • Google API key: {'✅ Found' if google_api_key else '❌ Missing'}")
         
         # Check Anthropic API key (needed for Claude service)
         # anthropic_config = config_service.app_config.get('anthropic', {})
@@ -555,6 +573,7 @@ class VisualAdGenerationService:
         
         if missing_keys:
             missing_keys_str = ", ".join(missing_keys)
+            logger.error(f"❌ Missing API keys in Visual Ad Service: {missing_keys_str}")
             raise ValueError(
                 f"Missing API keys: {missing_keys_str}. Go to Settings (top right corner) → Configure API keys and save."
             )
@@ -1089,6 +1108,32 @@ class VisualAdGenerationService:
         )
         final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
         processing_time = time.time() - processing_start
+        
+        # Save the final composed image to file system for library display
+        try:
+            import base64
+            from pathlib import Path
+            from services.config_service import FILES_DIR
+            from nanoid import generate
+            
+            # Generate unique filename for the final composed image
+            file_id = generate(size=10)
+            filename = f"{file_id}.png"
+            file_path = Path(FILES_DIR) / filename
+            
+            # Decode and save the final composed image
+            image_data = base64.b64decode(branded_ad_result['image_base64'])
+            with open(file_path, 'wb') as f:
+                f.write(image_data)
+            
+            # Update the display URL to point to the saved file
+            final_image_url = f"./server/user_data/files/{filename}"
+            logger.info(f"Ad {index+1}: Saved final composed image to {filename}")
+            
+        except Exception as save_err:
+            logger.warning(f"Ad {index+1}: Failed to save composed image to file system: {save_err}")
+            # Keep the base64 URL as fallback
+            final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
         
         # Create final ad with compliance information
         ad = WhatsAppTelegramAd(
