@@ -739,6 +739,11 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
     """
     
     try:
+        # Add comprehensive logging for debugging
+        logger.info(f"🔍 generate-ads-enhanced endpoint called")
+        logger.info(f"📥 Request data: {request}")
+        logger.info(f"📊 Request type: {type(request)}")
+        
         # Validate required API keys
         _validate_api_keys_for_ad_generation()
         
@@ -746,24 +751,35 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
         
         # Extract parameters with defaults
         product_name = request.get("product_name")
-        referral_link = request.get("referral_url", "")
+        referral_link = request.get("referral_url", "")  # Fix: frontend sends referral_url
         num_ads = request.get("num_ads", 3)
         image_aspect_ratio = request.get("image_aspect_ratio", "16:9")
         
+        logger.info(f"📋 Extracted parameters:")
+        logger.info(f"   • product_name: {product_name}")
+        logger.info(f"   • referral_link: {referral_link}")
+        logger.info(f"   • num_ads: {num_ads} (type: {type(num_ads)})")
+        logger.info(f"   • image_aspect_ratio: {image_aspect_ratio}")
+        
         if not product_name:
+            logger.error(f"❌ Validation failed: product_name is required")
             raise HTTPException(status_code=400, detail="product_name is required")
         
         # Validate parameters
         valid_aspect_ratios = ["1:1", "4:3", "3:4", "16:9", "9:16"]
             
         if image_aspect_ratio not in valid_aspect_ratios:
+            logger.error(f"❌ Validation failed: Invalid image_aspect_ratio '{image_aspect_ratio}'. Valid options: {valid_aspect_ratios}")
             raise HTTPException(status_code=400, detail=f"Invalid image_aspect_ratio. Must be one of: {valid_aspect_ratios}")
             
         if not isinstance(num_ads, int) or num_ads < 1 or num_ads > 5:
+            logger.error(f"❌ Validation failed: Invalid num_ads '{num_ads}' (type: {type(num_ads)}). Must be integer between 1 and 5")
             raise HTTPException(status_code=400, detail="num_ads must be an integer between 1 and 5")
         
+        logger.info(f"✅ All validations passed, proceeding with ad generation")
+        
         # Generate enhanced premium ads
-        whatsapp_telegram_ads = await visual_ad_generation_service.generate_enhanced_simple_rag_based_whatsap_telegram_ads(
+        whatsapp_telegram_ads = await visual_ad_generation_service.generate_whatsapp_telegram_ads_enhanced(
             product_name=product_name,
             referral_link=referral_link,
             num_ads=num_ads,
@@ -875,14 +891,13 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
         return response_ads
         
     except HTTPException as he:
-        # Re-raise HTTP exceptions (like API key validation errors) as-is
+        # Re-raise HTTP exceptions (like validation errors)
+        logger.error(f"❌ HTTP Exception in generate-ads-enhanced: {he.detail}")
         raise he
-    except ValueError as ve:
-        logger.error(f"Validation error in enhanced ad generation: {ve}")
-        raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
-        logger.error(f"Error in generate_ads_enhanced_endpoint: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate enhanced WhatsApp/Telegram ads: {str(e)}")
+        logger.error(f"❌ Unexpected error in generate-ads-enhanced: {str(e)}")
+        logger.exception("Full exception details:")
+        raise HTTPException(status_code=500, detail=f"Failed to generate enhanced ads: {str(e)}")
 
 # Ad Session Persistence Endpoints (similar to canvas)
 
