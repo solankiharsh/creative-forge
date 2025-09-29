@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button'
 import { PROVIDER_NAME_MAPPING } from '@/constants'
 import { LLMConfig } from '@/types/types'
 import { useTranslation } from 'react-i18next'
+import { useEnvConfig } from '@/hooks/use-env-config'
 import AddModelsList from './AddModelsList'
-import { Trash2 } from 'lucide-react'
+import { Trash2, CheckCircle2 } from 'lucide-react'
 
 interface CommonSettingProps {
   providerKey: string
@@ -21,6 +22,8 @@ export default function CommonSetting({
   onDeleteProvider,
 }: CommonSettingProps) {
   const { t } = useTranslation()
+  const { getAutoFillValue, hasAutoFillValues } = useEnvConfig()
+
   // creativeforge is official provider, so we don't need to show it here
   if (providerKey === 'creativeforge') {
     return null
@@ -94,12 +97,15 @@ export default function CommonSetting({
 
       {/* API URL Input */}
       <div className="space-y-2">
-        <Label htmlFor={`${providerKey}-url`}>
+        <Label htmlFor={`${providerKey}-url`} className="flex items-center gap-2">
           {t('settings:provider.apiUrl')}
+          {getAutoFillValue(providerKey, 'url') && (
+            <CheckCircle2 className="h-3 w-3 text-green-500" />
+          )}
         </Label>
         <Input
           id={`${providerKey}-url`}
-          placeholder={t('settings:provider.apiUrlPlaceholder')}
+          placeholder={getAutoFillValue(providerKey, 'url') || t('settings:provider.apiUrlPlaceholder')}
           value={config.url ?? ''}
           onChange={(e) => handleChange('url', e.target.value)}
           className="w-full"
@@ -108,19 +114,25 @@ export default function CommonSetting({
 
       {/* API Key Input */}
       <div className="space-y-2">
-        <Label htmlFor={`${providerKey}-apiKey`}>
+        <Label htmlFor={`${providerKey}-apiKey`} className="flex items-center gap-2">
           {t('settings:provider.apiKey')}
+          {getAutoFillValue(providerKey, 'api_key') && (
+            <CheckCircle2 className="h-3 w-3 text-green-500" />
+          )}
         </Label>
         <Input
           id={`${providerKey}-apiKey`}
           type="password"
-          placeholder={t('settings:provider.apiKeyPlaceholder')}
+          placeholder={getAutoFillValue(providerKey, 'api_key') ? '••••••••••••••••' : t('settings:provider.apiKeyPlaceholder')}
           value={config.api_key ?? ''}
           onChange={(e) => handleChange('api_key', e.target.value)}
           className="w-full"
         />
         <p className="text-xs text-gray-500">
-          {t('settings:provider.apiKeyDescription')}
+          {getAutoFillValue(providerKey, 'api_key') ?
+            'Auto-filled from environment variables. You can override by typing here.' :
+            t('settings:provider.apiKeyDescription')
+          }
         </p>
       </div>
 

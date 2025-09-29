@@ -7,7 +7,8 @@ import useConfigsStore from '@/stores/configs'
 import { LLMConfig } from '@/types/types'
 import { getConfig, updateConfig } from '@/api/config'
 import { useRefreshModels } from '@/contexts/configs'
-import { Plus, Save } from 'lucide-react'
+import { useEnvConfig } from '@/hooks/use-env-config'
+import { Plus, Save, RefreshCw, Settings } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -20,12 +21,25 @@ const SettingProviders = () => {
   const [errorMessage, setErrorMessage] = useState('')
   const [isAddProviderDialogOpen, setIsAddProviderDialogOpen] = useState(false)
 
+  // Environment configuration auto-fill
+  const {
+    envConfig,
+    isAutoFillEnabled,
+    setIsAutoFillEnabled,
+    getAutoFillSummary,
+    mergeWithDefaults,
+    refetch: refetchEnvConfig
+  } = useEnvConfig()
+
   useEffect(() => {
     const loadConfig = async () => {
       try {
         const config: { [key: string]: LLMConfig } = await getConfig()
 
-        setProviders(config)
+        // Merge with environment defaults if auto-fill is enabled
+        const finalConfig = isAutoFillEnabled ? mergeWithDefaults(config) : config
+
+        setProviders(finalConfig)
       } catch (error) {
         console.error('Error loading configuration:', error)
         setErrorMessage(t('settings:messages.failedToLoad'))
@@ -35,7 +49,7 @@ const SettingProviders = () => {
     }
 
     loadConfig()
-  }, [])
+  }, [isAutoFillEnabled, mergeWithDefaults])
 
   const handleConfigChange = (key: string, newConfig: LLMConfig) => {
     setProviders({
@@ -77,8 +91,42 @@ const SettingProviders = () => {
     }
   }
 
+  const autoFillSummary = getAutoFillSummary()
+
   return (
     <div className="flex flex-col items-center justify-center p-4 w-full sm:pb-0 pb-10 relative">
+      {/* Auto-fill Status Banner */}
+      {envConfig && (
+        <div className="w-full mb-4 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Settings className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
+                Environment Auto-fill: {autoFillSummary.totalValues} values available for {autoFillSummary.totalProviders} providers
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => refetchEnvConfig()}
+                className="h-8 px-2 text-blue-600 hover:text-blue-700 dark:text-blue-400"
+              >
+                <RefreshCw className="h-3 w-3" />
+              </Button>
+              <Button
+                variant={isAutoFillEnabled ? "default" : "outline"}
+                size="sm"
+                onClick={() => setIsAutoFillEnabled(!isAutoFillEnabled)}
+                className="h-8 px-3 text-xs"
+              >
+                {isAutoFillEnabled ? 'Enabled' : 'Disabled'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isLoading && (
         <div className="flex justify-center items-center h-32">
           <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-zinc-500"></div>
