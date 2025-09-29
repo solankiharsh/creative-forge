@@ -434,4 +434,5 @@ class FileService:
 
 
 # Create a global instance
-file_service = FileService()
+from .config_service import FILES_DIR
+file_service = FileService(FILES_DIR)
