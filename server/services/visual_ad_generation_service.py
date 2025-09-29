@@ -920,6 +920,7 @@ class VisualAdGenerationService:
                 
                 # Collect results as they complete
                 results = [None] * len(headlines)
+                failed_count = 0
                 for future in as_completed(future_to_index):
                     index = future_to_index[future]
                     try:
@@ -928,16 +929,25 @@ class VisualAdGenerationService:
                         logger.info(f"Completed processing headline {index + 1}")
                     except Exception as e:
                         logger.error(f"Error processing headline {index + 1}: {e}")
-                        raise
+                        results[index] = None  # Mark as failed
+                        failed_count += 1
+                        continue  # Continue processing other ads
                 
-                # Filter out None results (in case of errors)
+                # Filter out None results (failed ads)
                 whatsapp_telegram_ads = [result for result in results if result is not None]
+                
+                # Validate that we have some successful results
+                if not whatsapp_telegram_ads:
+                    raise ValueError("All ads failed to generate")
+                elif failed_count > 0:
+                    logger.warning(f"Only {len(whatsapp_telegram_ads)}/{len(headlines)} ads generated successfully ({failed_count} failed)")
             
             step4_time = time.time() - step4_start
             total_time = time.time() - start_time
             
             # Final timing summary
-            logger.info(f"Step 4: Parallel ad generation completed: {len(whatsapp_telegram_ads)}/{num_ads} ads generated successfully - {step4_time:.2f}s")
+            success_rate = (len(whatsapp_telegram_ads) / num_ads) * 100
+            logger.info(f"Step 4: Parallel ad generation completed: {len(whatsapp_telegram_ads)}/{num_ads} ads generated successfully ({success_rate:.1f}% success rate) - {step4_time:.2f}s")
             logger.info(f"⏱️  TOTAL TIMER SUMMARY:")
             logger.info(f"   Step 1 (Product Document): {step1_time:.2f}s")
             logger.info(f"   Step 2 (Parameters): {step2_time:.2f}s") 
