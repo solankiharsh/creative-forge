@@ -1129,21 +1129,28 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
                     compliance_guidelines
                 )
                 
-                # Convert response to our compliance model with fallback for unknown categories
+                # Convert response to our compliance model with proper error handling
                 try:
                     category = ComplianceCategory(compliance_response["category"])
-                except ValueError:
-                    logger.warning(f"Unknown compliance category: {compliance_response['category']}, using UNKNOWN")
-                    category = ComplianceCategory.UNKNOWN
+                except ValueError as e:
+                    raise ValueError(f"Unknown compliance category '{compliance_response['category']}' returned by Cobocop API. Supported categories: {[c.value for c in ComplianceCategory]}")
                 
                 try:
-                    severity = ComplianceSeverity(compliance_response.get("severity", "N/A"))
-                except ValueError:
-                    logger.warning(f"Unknown compliance severity: {compliance_response.get('severity', 'N/A')}, using NONE")
-                    severity = ComplianceSeverity.NONE
+                    severity_value = compliance_response.get("severity")
+                    if severity_value is None:
+                        severity = ComplianceSeverity.NONE
+                    else:
+                        severity = ComplianceSeverity(severity_value)
+                except ValueError as e:
+                    raise ValueError(f"Unknown compliance severity '{severity_value}' returned by Cobocop API. Supported severities: {[s.value for s in ComplianceSeverity]}")
+                
+                try:
+                    status = ComplianceStatus(compliance_response["status"])
+                except ValueError as e:
+                    raise ValueError(f"Unknown compliance status '{compliance_response['status']}' returned by Cobocop API. Supported statuses: {[s.value for s in ComplianceStatus]}")
                 
                 compliance_result = ComplianceResult(
-                    status=ComplianceStatus(compliance_response["status"]),
+                    status=status,
                     category=category,
                     evidence=compliance_response["evidence"],
                     severity=severity,
