@@ -1085,7 +1085,7 @@ class VisualAdGenerationService:
             disclaimer, 
             image_aspect_ratio,
             check_compliance=True,
-            compliance_guidelines="affiliates"
+            compliance_guidelines="internal_marketing"
         )
         final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
         processing_time = time.time() - processing_start
