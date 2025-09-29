@@ -104,13 +104,37 @@ module "prod_service" {
       # Add dependency if necessary
       dependsOn = [ ] 
 
-      # TODO: Add static environment variables if needed, for secrets use Secrets Manager
-      # environment = [
-      #   {
-      #     name = "PATH"
-      #     value = "/app"
-      #   }
-      # ]
+      # Static environment variables
+      environment = [
+        {
+          name = "NODE_ENV"
+          value = "production"
+        },
+        {
+          name = "PORT"
+          value = "8080"
+        },
+        {
+          name = "HOST"
+          value = "0.0.0.0"
+        },
+        {
+          name = "USER_DATA_DIR"
+          value = "./server/user_data"
+        },
+        {
+          name = "CONFIG_PATH"
+          value = "./server/user_data/config.toml"
+        },
+        {
+          name = "VITE_BASE_API_URL"
+          value = "https://creative-forge.deriv.ai"
+        },
+        {
+          name = "CORS_ORIGINS"
+          value = "https://creative-forge.deriv.ai,http://localhost:5174,http://localhost:3000"
+        }
+      ]
 
       # TODO: If your application has healtchecks
       # healthCheck = {
@@ -129,19 +153,30 @@ module "prod_service" {
       #   # }
       # ]
 
-      # TODO: Add secrets from Secrets Manager using ARN if the application does not have aws_secrets.py file
-      # NOTE: When you add secrets, it needs to be in the format ARN_FOR_YOUR_SECRET_IN_SECRETS_MANAGER:SECRET_NAME::
-      # NOTE: Don't forget the :: at the end of the ARN
-      # secrets = [
-      #   {
-      #     name      = "OPENAI_API_KEY"
-      #     valueFrom = "arn:aws:secretsmanager:us-east-1:058264144981:OPENAI_API_KEY::"
-      #   },
-       #   {
-      #     name      = "SUPABASE_KEY"
-      #     valueFrom = "arn:aws:secretsmanager:us-east-1:058264144981:SUPABASE_KEY::"
-      #   }
-      # ]
+      # Secrets from AWS Secrets Manager - automatically injected as environment variables
+      secrets = [
+        for secret_name in [
+          "OPENAI_API_KEY", 
+          "OPENAI_BASE_URL", 
+          "GOOGLE_API_KEY", 
+          "LITELLM_API_KEY", 
+          "LITELLM_BASE_URL", 
+          "ANTHROPIC_API_KEY", 
+          "RECRAFT_API_KEY",
+          "FREEPIK_API_KEY",
+          "DISCORD_MIDJOURNEY_BOT_TOKEN",
+          "DISCORD_MIDJOURNEY_APPLICATION_ID", 
+          "DISCORD_MIDJOURNEY_CHANNEL_ID",
+          "DISCORD_MIDJOURNEY_GUILD_ID",
+          "COMFYUI_URL",
+          "COMFYUI_API_KEY",
+          "OLLAMA_URL", 
+          "OLLAMA_API_KEY"
+        ] : {
+          name      = secret_name
+          valueFrom = "${local.secret_arn}:${secret_name}::"
+        }
+      ]
     }
 
     # # add more containers here if needed
@@ -163,3 +198,21 @@ module "prod_service" {
     # }
   ]
 }
+
+# Make sure your AWS Secrets Manager contains these keys for production:
+# OPENAI_API_KEY
+# OPENAI_BASE_URL  
+# GOOGLE_API_KEY
+# LITELLM_API_KEY
+# LITELLM_BASE_URL
+# ANTHROPIC_API_KEY
+# RECRAFT_API_KEY
+# FREEPIK_API_KEY
+# DISCORD_MIDJOURNEY_BOT_TOKEN
+# DISCORD_MIDJOURNEY_APPLICATION_ID
+# DISCORD_MIDJOURNEY_CHANNEL_ID
+# DISCORD_MIDJOURNEY_GUILD_ID
+# COMFYUI_URL
+# COMFYUI_API_KEY
+# OLLAMA_URL
+# OLLAMA_API_KEY
