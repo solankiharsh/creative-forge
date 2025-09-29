@@ -31,14 +31,29 @@ def _validate_api_keys_for_ad_generation():
     missing_keys = []
     
     # Check OpenAI API key (needed for text generation)
-    openai_config = config_service.app_config.get('openai', {})
-    if not openai_config.get('api_key'):
+    # First try environment variables (deployment), then config service (local)
+    openai_api_key = os.getenv('OPENAI_API_KEY')
+    if not openai_api_key:
+        openai_config = config_service.app_config.get('openai', {})
+        openai_api_key = openai_config.get('api_key')
+    
+    if not openai_api_key:
         missing_keys.append("OpenAI API key")
     
     # Check Google API key (needed for image generation)
-    google_config = config_service.app_config.get('google', {})
-    if not google_config.get('api_key'):
+    # First try environment variables (deployment), then config service (local)
+    google_api_key = os.getenv('GOOGLE_API_KEY')
+    if not google_api_key:
+        google_config = config_service.app_config.get('google', {})
+        google_api_key = google_config.get('api_key')
+    
+    if not google_api_key:
         missing_keys.append("Google API key")
+    
+    # Log what we found for debugging
+    logger.info(f"🔑 API Key validation:")
+    logger.info(f"   • OpenAI API key: {'✅ Found' if openai_api_key else '❌ Missing'}")
+    logger.info(f"   • Google API key: {'✅ Found' if google_api_key else '❌ Missing'}")
     
     # Check Anthropic API key (needed for Claude service)
     # anthropic_config = config_service.app_config.get('anthropic', {})
@@ -47,6 +62,7 @@ def _validate_api_keys_for_ad_generation():
     
     if missing_keys:
         missing_keys_str = ", ".join(missing_keys)
+        logger.error(f"❌ Missing API keys: {missing_keys_str}")
         raise HTTPException(
             status_code=400,
             detail=f"Missing API keys: {missing_keys_str}. Go to Settings (top right corner) → Configure API keys and save."
