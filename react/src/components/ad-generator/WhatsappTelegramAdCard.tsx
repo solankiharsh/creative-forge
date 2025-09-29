@@ -79,6 +79,16 @@ export default function WhatsappTelegramAdCard({
 }: WhatsappTelegramAdCardProps) {
     const [isFlipped, setIsFlipped] = useState(false)
 
+    // Debug compliance data
+    console.log('🔍 Ad Card Compliance Data:', {
+        adIndex: index,
+        headline: ad.headline,
+        complianceResult: ad.compliance_result,
+        status: ad.compliance_result?.status,
+        statusType: typeof ad.compliance_result?.status,
+        isCompliant: ad.compliance_result?.status === 'COMPLIANT'
+    })
+
     const handleFlip = () => {
         setIsFlipped(!isFlipped)
     }
@@ -210,9 +220,22 @@ export default function WhatsappTelegramAdCard({
                                         alt={ad.visual_description || 'Generated ad image'}
                                         className="w-full h-auto object-contain"
                                         onError={(e) => {
+                                            console.error('❌ Image failed to load:', {
+                                                src: ad.image_url,
+                                                isBase64: ad.image_url?.startsWith('data:'),
+                                                length: ad.image_url?.length,
+                                                adIndex: index
+                                            })
                                             // Fallback to placeholder if image fails to load
                                             e.currentTarget.style.display = 'none'
                                             e.currentTarget.nextElementSibling?.classList.remove('hidden')
+                                        }}
+                                        onLoad={() => {
+                                            console.log('✅ Image loaded successfully:', {
+                                                src: ad.image_url?.substring(0, 50) + '...',
+                                                isBase64: ad.image_url?.startsWith('data:'),
+                                                adIndex: index
+                                            })
                                         }}
                                     />
                                 ) : null}

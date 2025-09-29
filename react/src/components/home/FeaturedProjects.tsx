@@ -67,7 +67,7 @@ const FeaturedProjects: React.FC = () => {
     ]
 
     return (
-        <div className="flex flex-col px-10 mt-10 gap-4 select-none max-w-[1200px] mx-auto">
+        <div className="flex flex-col px-10 mt-10 gap-4 select-none max-w-[1200px] mx-auto" style={{ display: 'none' }}>
             <motion.div
                 className="flex items-center gap-2"
                 initial={{ opacity: 0, y: 10 }}

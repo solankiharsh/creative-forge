@@ -1,7 +1,7 @@
 import { useConfigs } from '@/contexts/configs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ChevronLeft, ImageIcon, FileText, ChevronDown, Settings, Sparkles, Wand2, Target } from 'lucide-react'
+import { ChevronLeft, ImageIcon, FileText, ChevronDown, Settings, Sparkles, Wand2, Target, MessageSquare } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from '@tanstack/react-router'
@@ -70,6 +70,7 @@ export default function TopMenu({
               window.location.pathname === '/template' && 'bg-blue-600 text-white hover:bg-blue-700'
             )}
             onClick={() => navigate({ to: '/template' })}
+            style={{ display: 'none' }}
           >
             <FileText className="size-4" />
             Template
@@ -83,6 +84,7 @@ export default function TopMenu({
               window.location.pathname === '/custom-gpt' && 'bg-blue-600 text-white hover:bg-blue-700'
             )}
             onClick={() => navigate({ to: '/custom-gpt' })}
+            style={{ display: 'none' }}
           >
             <Wand2 className="size-4" />
             Custom GPT
@@ -96,8 +98,8 @@ export default function TopMenu({
             )}
             onClick={() => navigate({ to: '/ad-generator' })}
           >
-            <Target className="size-4" />
-            Ad Generator
+            <MessageSquare className="size-4" />
+            ChatAds
           </Button>
         </div>
       </div>
