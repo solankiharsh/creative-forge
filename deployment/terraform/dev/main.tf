@@ -52,6 +52,14 @@ module "dev_service" {
   memory                   = "4096"
   task_role_arn            = "arn:aws:iam::058264144981:role/deriv-ai-ecs-task-role"
   should_expose            = var.should_expose
+  
+  # Add volumes for persistent storage of generated files
+  volumes = [
+    {
+      name = "creative-forge-user-data"
+    }
+  ]
+  
   container_definitions    = [
     {
       name      = "app"
@@ -77,6 +85,14 @@ module "dev_service" {
       ],
       dependsOn = []
 
+      # Add mount points for persistent storage
+      mountPoints = [
+        {
+          sourceVolume  = "creative-forge-user-data"
+          containerPath = "/app/user_data"
+        }
+      ]
+
       # Static environment variables for app
       environment = [
         {
@@ -93,11 +109,11 @@ module "dev_service" {
         },
         {
           name = "USER_DATA_DIR"
-          value = "./server/user_data"
+          value = "/app/user_data"
         },
         {
           name = "CONFIG_PATH"
-          value = "./server/user_data/config.toml"
+          value = "/app/user_data/config.toml"
         },
         {
           name = "VITE_BASE_API_URL"

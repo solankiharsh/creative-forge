@@ -232,9 +232,22 @@ app.include_router(internal_tools_router.router)
 @app.get("/api/serve_file")
 async def serve_file_compatibility(file_path: str, request: Request):
     """Compatibility endpoint for /api/serve_file requests"""
+    from loguru import logger
     from services.file_service import file_service
-
-    return file_service.handle_serve_file_request(file_path)
+    
+    logger.info(f"🌐 /api/serve_file endpoint called")
+    logger.info(f"   📥 file_path parameter: {file_path}")
+    logger.info(f"   🌍 Client IP: {request.client.host if request.client else 'unknown'}")
+    logger.info(f"   🔗 User-Agent: {request.headers.get('user-agent', 'unknown')}")
+    
+    try:
+        result = file_service.handle_serve_file_request(file_path)
+        logger.info(f"✅ Successfully handled serve_file request for: {file_path}")
+        return result
+    except Exception as e:
+        logger.error(f"❌ Error in serve_file_compatibility: {str(e)}")
+        logger.exception("Full exception details:")
+        raise
 
 
 # Add this after your existing routes, around line 100
