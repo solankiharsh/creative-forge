@@ -18,6 +18,16 @@ class EnvironmentConfigService:
     """Service for managing environment-based configuration"""
     
     def __init__(self):
+        # Debug: Log some environment variables at startup
+        logger.info("EnvironmentConfigService initializing...")
+        sample_env_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY']
+        for var in sample_env_vars:
+            value = os.getenv(var)
+            if value:
+                logger.info(f"Found {var}: {value[:10]}...")
+            else:
+                logger.info(f"No value found for {var}")
+        
         self.env_mapping = {
             # Map environment variable names to provider configurations
             'openai': {
@@ -69,7 +79,9 @@ class EnvironmentConfigService:
         """
         value = os.getenv(env_key, default)
         if value:
-            logger.debug(f"Found environment value for {env_key}")
+            logger.info(f"Found environment value for {env_key}: {env_key[:10]}...")
+        else:
+            logger.debug(f"No environment value found for {env_key}")
         return value
     
     def get_provider_configs(self) -> Dict[str, Dict[str, str]]:
