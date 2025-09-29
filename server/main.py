@@ -4,7 +4,64 @@ import io
 from pathlib import Path
 from dotenv import load_dotenv
 
+print("🚀 Starting Creative Forge server...")
+print(f"📍 Current working directory: {os.getcwd()}")
+print(f"📍 Script location: {__file__}")
+print(f"📍 Script parent: {Path(__file__).parent}")
+print(f"📍 Project root: {Path(__file__).parent.parent}")
+
+# Log filesystem structure for debugging deployment
+print("\n📁 Filesystem structure analysis:")
+current_path = Path(__file__).parent
+print(f"📂 Server directory ({current_path}):")
+try:
+    for item in current_path.iterdir():
+        print(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
+except Exception as e:
+    print(f"   ❌ Error reading server directory: {e}")
+
+project_root = Path(__file__).parent.parent
+print(f"📂 Project root ({project_root}):")
+try:
+    for item in project_root.iterdir():
+        print(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
+except Exception as e:
+    print(f"   ❌ Error reading project root: {e}")
+
+# Check if we're in a container
+print(f"\n🐳 Container detection:")
+print(f"   - Is /app directory: {Path('/app').exists()}")
+print(f"   - Is /app/.env file: {Path('/app/.env').exists()}")
+print(f"   - Current user: {os.getenv('USER', 'unknown')}")
+print(f"   - Home directory: {os.getenv('HOME', 'unknown')}")
+
+# Log environment variables for AWS debugging
+print(f"\n🔐 Environment variables analysis:")
+all_env = dict(os.environ)
+print(f"   - Total environment variables: {len(all_env)}")
+
+# Check for AWS-specific environment variables
+aws_vars = {k: v for k, v in all_env.items() if any(keyword in k.upper() for keyword in ['AWS', 'ECS', 'TASK', 'CONTAINER'])}
+if aws_vars:
+    print(f"   - AWS/ECS variables found: {len(aws_vars)}")
+    for k, v in aws_vars.items():
+        # Don't log sensitive values, just show they exist
+        print(f"     • {k}: {'***' if 'SECRET' in k or 'KEY' in k or 'TOKEN' in k else v}")
+else:
+    print(f"   - No AWS/ECS variables found")
+
+# Check for our expected API keys
+api_key_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY', 'RECRAFT_API_KEY', 'LITELLM_API_KEY', 'FREEPIK_API_KEY']
+print(f"   - API Key availability:")
+for var in api_key_vars:
+    value = os.getenv(var)
+    if value:
+        print(f"     ✅ {var}: {value[:10]}...")
+    else:
+        print(f"     ❌ {var}: Not found")
+
 # Load environment variables from .env file - try multiple locations
+print(f"\n📄 .env file loading:")
 env_paths = [
     Path(__file__).parent.parent / ".env",  # Project root (../env from server/main.py)
     Path(__file__).parent / ".env",  # Server directory
@@ -12,15 +69,45 @@ env_paths = [
     Path(".env"),  # Current working directory
 ]
 
+print(f"   - Checking .env file locations:")
+for i, env_path in enumerate(env_paths, 1):
+    exists = env_path.exists()
+    print(f"     {i}. {env_path}: {'✅ EXISTS' if exists else '❌ Not found'}")
+    if exists:
+        try:
+            size = env_path.stat().st_size
+            print(f"        📊 Size: {size} bytes")
+        except Exception as e:
+            print(f"        ❌ Error reading file stats: {e}")
+
+env_loaded = False
 for env_path in env_paths:
     if env_path.exists():
-        load_dotenv(env_path)
-        print(f"✅ Loaded environment variables from {env_path}")
-        break
-else:
+        try:
+            load_dotenv(env_path)
+            print(f"✅ Loaded environment variables from {env_path}")
+            env_loaded = True
+            break
+        except Exception as e:
+            print(f"❌ Error loading {env_path}: {e}")
+            continue
+
+if not env_loaded:
     # If no .env file found, that's okay - use environment variables from container
     print("ℹ️ No .env file found, using container environment variables")
-    pass
+    
+    # In deployment, let's check if we have the expected variables anyway
+    found_vars = []
+    for var in api_key_vars:
+        if os.getenv(var):
+            found_vars.append(var)
+    
+    if found_vars:
+        print(f"✅ Found {len(found_vars)} API keys in environment: {found_vars}")
+    else:
+        print("⚠️ No API keys found in environment variables")
+
+print("🎯 Environment loading complete, starting application...\n")
 
 # Ensure stdout and stderr use utf-8 encoding to prevent emoji logs from crashing python server
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
