@@ -111,7 +111,24 @@ module "dev_service" {
 
       # Secrets for app
       secrets = [
-        for secret_name in ["OPENAI_API_KEY", "OPENAI_BASE_URL", "GOOGLE_API_KEY", "LITELLM_API_KEY", "LITELLM_BASE_URL", "ANTHROPIC_API_KEY", "RECRAFT_API_KEY"] : {
+        for secret_name in [
+          "OPENAI_API_KEY", 
+          "OPENAI_BASE_URL", 
+          "GOOGLE_API_KEY", 
+          "LITELLM_API_KEY", 
+          "LITELLM_BASE_URL", 
+          "ANTHROPIC_API_KEY", 
+          "RECRAFT_API_KEY",
+          "FREEPIK_API_KEY",
+          "DISCORD_MIDJOURNEY_BOT_TOKEN",
+          "DISCORD_MIDJOURNEY_APPLICATION_ID", 
+          "DISCORD_MIDJOURNEY_CHANNEL_ID",
+          "DISCORD_MIDJOURNEY_GUILD_ID",
+          "COMFYUI_URL",
+          "COMFYUI_API_KEY",
+          "OLLAMA_URL", 
+          "OLLAMA_API_KEY"
+        ] : {
           name      = secret_name
           valueFrom = "${local.secret_arn}:${secret_name}::"
         }
@@ -128,3 +145,12 @@ module "dev_service" {
 # LITELLM_BASE_URL
 # ANTHROPIC_API_KEY
 # RECRAFT_API_KEY
+# FREEPIK_API_KEY
+# DISCORD_MIDJOURNEY_BOT_TOKEN
+# DISCORD_MIDJOURNEY_APPLICATION_ID
+# DISCORD_MIDJOURNEY_CHANNEL_ID
+# DISCORD_MIDJOURNEY_GUILD_ID
+# COMFYUI_URL
+# COMFYUI_API_KEY
+# OLLAMA_URL
+# OLLAMA_API_KEY
