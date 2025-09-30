@@ -108,6 +108,10 @@ async def generate_simple_image(visual_description: str, aspect_ratio: str) -> D
             json_data = response.json()
             logger.info("📡 Google API response received")
             
+            # Debug: Log response structure
+            logger.debug(f"Google API response keys: {json_data.keys() if json_data else 'None'}")
+            logger.debug(f"Predictions count: {len(json_data.get('predictions', [])) if json_data else 0}")
+            
             # Extract image data from Google's response format
             if 'predictions' in json_data and len(json_data['predictions']) > 0:
                 prediction = json_data['predictions'][0]
@@ -150,11 +154,15 @@ async def generate_simple_image(visual_description: str, aspect_ratio: str) -> D
             else:
                 error_msg = "No predictions found in Google API response"
                 logger.error(error_msg)
+                # Log full response for debugging
+                logger.error(f"Full Google API response: {json_data}")
+                logger.error(f"Visual description used: {visual_description[:200]}...")
                 return {
                     "success": False,
                     "error": error_msg,
                     "description": visual_description,
-                    "message": f"Failed to generate image: {error_msg}"
+                    "message": f"Failed to generate image: {error_msg}",
+                    "debug_response": json_data  # Include for debugging
                 }
         
     except Exception as e:

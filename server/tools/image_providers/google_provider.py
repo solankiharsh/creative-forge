@@ -84,6 +84,10 @@ class GoogleImageProvider(ImageProviderBase):
                 # Parse the response
                 json_data = response.json()
                 print('🦄 Google API response received')
+                
+                # Debug: Log response structure
+                print(f"🦄 Response keys: {json_data.keys() if json_data else 'None'}")
+                print(f"🦄 Predictions count: {len(json_data.get('predictions', [])) if json_data else 0}")
 
                 # Extract image data from Google's response format
                 if 'predictions' in json_data and len(json_data['predictions']) > 0:
@@ -103,6 +107,9 @@ class GoogleImageProvider(ImageProviderBase):
                     else:
                         raise Exception("No image data found in Google API response")
                 else:
+                    # Log full response for debugging
+                    print(f"🦄 ERROR: Full Google API response: {json_data}")
+                    print(f"🦄 ERROR: Prompt used: {prompt[:200]}...")
                     raise Exception("No predictions found in Google API response")
 
                 filename = f'{image_id}.{extension}'
