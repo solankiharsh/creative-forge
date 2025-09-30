@@ -194,7 +194,7 @@ def visual_ad_generator_impl(
             raise ValueError("OpenAI API key is not configured. Please configure it in Settings.")
 
         llm = ChatOpenAI(
-            model="gpt-4o",  # Use available model from config
+            model="gpt-5-chat-latest",  # Use available model from config
             api_key=SecretStr(api_key),
             temperature=0.7,  # Higher temperature for creative visual concepts
             base_url=openai_config.get('url'),
@@ -412,7 +412,7 @@ def complete_social_ad_generator_impl(
             raise ValueError("OpenAI API key is not configured. Please configure it in Settings.")
 
         llm = ChatOpenAI(
-            model="gpt-4o",  # Use available model from config
+            model="gpt-5-chat-latest",  # Use available model from config
             api_key=SecretStr(api_key),
             temperature=0.6,
             base_url=openai_config.get('url'),

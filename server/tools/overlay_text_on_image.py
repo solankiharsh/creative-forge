@@ -1104,6 +1104,37 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
         
         logger.info("Successfully created branded ad with proper semi-transparent backgrounds")
         
+        # Save PIL overlay image to assets library
+        try:
+            from tools.utils.image_assets_utils import save_pil_overlay_to_assets
+            
+            # Create metadata for the image
+            metadata = {
+                "headline": headline,
+                "subheadline": subheadline,
+                "disclaimer": disclaimer,
+                "aspect_ratio": aspect_ratio,
+                "image_lighting": image_lighting,
+                "generated_at": datetime.now().isoformat(),
+                "type": "branded_ad_with_overlay"
+            }
+            
+            # Save to assets library
+            assets_info = save_pil_overlay_to_assets(
+                pil_image=composite_image,
+                headline=headline,
+                subheadline=subheadline,
+                session_id="chatads_session",  # You can pass actual session_id if available
+                metadata=metadata
+            )
+            
+            logger.info(f"✅ Saved PIL overlay image to assets library: {assets_info["filename"]}")
+            logger.info(f"   🔗 URL: {assets_info["url"]}")
+            
+        except Exception as e:
+            logger.warning(f"⚠️ Failed to save PIL overlay to assets library: {e}")
+            # Continue execution even if assets save fails
+        
         # Generate final base64 image
         final_image_base64 = image_to_base64(composite_image)
         

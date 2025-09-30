@@ -92,7 +92,7 @@ Respond with ONLY valid JSON that contains EXACTLY these four fields, nothing el
         # Get other config values
         base_url = openai_config.get('url', None)
         max_tokens = openai_config.get('max_tokens', 8192)
-        model = "gpt-4o"  # Use available model from config
+        model = "gpt-5-chat-latest"  # Use available model from config
 
         llm = ChatOpenAI(
             model=model,
