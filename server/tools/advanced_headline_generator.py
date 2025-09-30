@@ -194,6 +194,8 @@ def advanced_headline_generator_impl(
 
     try:
         logger.info(f"Starting advanced headline generation with ToT={use_tree_of_thoughts}")
+        logger.info(f"🎯 REQUESTED: {num_headlines} headlines")
+        logger.info(f"📋 Extracted params keys: {list(extracted_params.keys())}")
 
         # Initialize LLM with fixed temperature for WhatsApp/Telegram ads
         tone_config = {"temperature": 0.7}
@@ -206,7 +208,7 @@ def advanced_headline_generator_impl(
             raise ValueError("OpenAI API key is not configured. Please configure it in Settings.")
 
         llm = ChatOpenAI(
-            model="gpt-4o",  # Use available model from config
+            model="gpt-5-chat-latest",  # Use available model from config
             api_key=SecretStr(api_key),
             temperature=tone_config["temperature"],
             base_url=openai_config.get('url'),
@@ -259,9 +261,13 @@ def advanced_headline_generator_impl(
                     "compliance": "too_long"
                 })
 
+        logger.info(f"🎯 FINAL RESULT: {len(valid_headlines)} headlines generated (requested: {num_headlines})")
+        
+        logger.info(f"🎯 ToT RESULT: {len(all_headlines)} headlines generated (requested: {num_headlines})")
+        
         return {
             "success": True,
-            "headlines": valid_headlines[:10],  # Ensure max 10
+            "headlines": valid_headlines[:num_headlines],  # Return exactly requested number
             "extracted_params": extracted_params,
             "methodology": "tree_of_thoughts" if use_tree_of_thoughts else "direct",
             "objective": "drive_sales",
@@ -279,6 +285,10 @@ def advanced_headline_generator_impl(
 
     except Exception as e:
         logger.error(f"Error in advanced headline generator: {str(e)}")
+        logger.info(f"🎯 FINAL RESULT: {len(valid_headlines)} headlines generated (requested: {num_headlines})")
+        
+        logger.info(f"🎯 ToT RESULT: {len(all_headlines)} headlines generated (requested: {num_headlines})")
+        
         return {
             "success": False,
             "error": str(e),
@@ -294,6 +304,7 @@ def generate_headlines_with_tot(
     """Generate headlines using Tree of Thoughts methodology"""
 
     logger.info("Starting Tree of Thoughts headline generation")
+    logger.info(f"🎯 ToT REQUESTED: {num_headlines} headlines")
 
     try:
         # Step 1: Propose branches
@@ -316,6 +327,10 @@ def generate_headlines_with_tot(
             
         all_headlines = expand_branches(llm, branches, top_branches, extracted_params, num_headlines)
 
+        logger.info(f"🎯 FINAL RESULT: {len(valid_headlines)} headlines generated (requested: {num_headlines})")
+        
+        logger.info(f"🎯 ToT RESULT: {len(all_headlines)} headlines generated (requested: {num_headlines})")
+        
         return {
             "headlines": all_headlines[:num_headlines],  # Use requested number
             "tot_metadata": {
@@ -530,127 +545,6 @@ def evaluate_branches(
         logger.error(f"Error evaluating branches: {e}")
         raise RuntimeError(f"Branch evaluation failed: {str(e)}")
 
-def expand_branches(
-    llm: ChatOpenAI,
-    branches: List[Dict[str, Any]],
-    top_branch_ids: List[str],
-    extracted_params: dict,
-    num_headlines: int
-) -> List[Dict[str, Any]]:
-    """Expand top branches into actual headlines"""
-    
-    all_headlines = []
-
-    for branch_id in top_branch_ids:
-        branch = next((b for b in branches if b["id"] == branch_id), None)
-        if not branch:
-            continue
-
-        try:
-            branch_headlines = expand_single_branch(llm, branch, extracted_params)
-            all_headlines.extend(branch_headlines)
-        except Exception as e:
-            logger.error(f"Error expanding branch {branch_id}: {e}")
-            continue
-
-    return all_headlines
-
-def expand_single_branch(
-    llm: ChatOpenAI,
-    branch: Dict[str, Any],
-    extracted_params: dict
-) -> List[Dict[str, Any]]:
-    """Expand a single branch into 4 headlines"""
-
-    prompt = f"""
-    <objective>
-    Generate exactly 4 headlines following this specific hook archetype approach
-    </objective>
-
-    <branch_details>
-    {json.dumps(branch, indent=2)}
-    </branch_details>
-
-    <hook_archetype_focus>
-    This branch uses: {branch.get("approach", "Unknown")}
-    Pattern: {branch.get("hook_pattern", "N/A")}
-    Psychological trigger: {branch.get("psychological_trigger", "N/A")}
-
-    STRICT ADHERENCE REQUIRED:
-    - Every headline MUST use this specific hook archetype
-    - Every headline MUST follow the hook pattern structure
-    - Create variety within the archetype, not outside it
-    </hook_archetype_focus>
-
-    <requirements>
-    - All headlines MUST follow this branch's psychological hook archetype strictly
-    - Create curiosity and emotional connection WITHOUT directly mentioning product name
-    - Target 25-40 characters each (WhatsApp/Telegram optimized)
-    - British spelling, sentence case
-    - No periods unless strong statements
-    - Each headline must be distinct but unified by the psychological approach
-    - Use the specific hook pattern for this archetype: {branch.get("hook_pattern", "N/A")}
-    - Psychological trigger: {branch.get("psychological_trigger", "N/A")}
-    </requirements>
-
-    <generation_context>
-    Product: {extracted_params.get('product_name', 'Trading Product')}
-    Core Concept: {extracted_params['core_concept']}
-    Key Benefits: {', '.join(extracted_params.get('competitive_advantages', []))}
-    Risk as Benefit: {extracted_params.get('risk_as_benefit', '')}
-    Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
-    Platform: WhatsApp/Telegram ads for trading products
-    Approach: Psychological engagement, not direct product promotion
-    </generation_context>
-
-    <psychological_focus>
-    Headlines should create curiosity about the benefits without naming the product.
-    The subheadline will later provide the product-specific answer.
-    Use specific hook patterns based on the branch approach:
-    - Question Hooks: "What if...?", "How can...?", "Why don't...?", "What's the secret...?"
-    - Statement Hooks: "The secret to...", "Some traders never...", "The difference between...", "The way to..."
-    - Challenge Hooks: "Stop...", "Don't settle...", "Your current...", "Why are you..."
-    - Emotional Hooks: "Finally...", "Your path to...", "The way to...", "Don't miss..."
-    - Curiosity Hooks: "What pros know...", "The strategy that...", "What's the difference...", "The secret..."
-    Focus on emotions, desires, challenges, and aspirations related to: {extracted_params['core_concept']}
-    </psychological_focus>
-
-    <task>
-    Generate exactly 4 headlines that exemplify this psychological hook archetype approach.
-    Each should create curiosity or emotional connection that makes users want to know more.
-
-    Return ONLY valid JSON:
-    {{
-        "branch_id": "{branch.get('id', 'unknown')}",
-        "headlines": [
-            {{
-                "text": "Headline text here",
-                "char_count": 25,
-                "hook_archetype": "{branch.get('approach', 'Unknown')}",
-                "approach_used": "How this follows hook archetype",
-                "voice_applied": "Voice characteristics shown"
-            }}
-        ]
-    }}
-    </task>
-    """
-
-    try:
-        response = llm.invoke([
-            {"role": "system", "content": "You are Headline Hero generating headlines for a specific hook archetype approach. Return ONLY valid JSON."},
-            {"role": "user", "content": prompt}
-        ])
-
-        logger.info(f"Expand branch response length: {len(response.content) if response.content else 0}")
-        logger.info(f"Expand branch response preview: {response.content[:200] if response.content else 'EMPTY'}")
-
-        result = extract_json_from_response(response.content)
-        return result.get("headlines", [])
-
-    except Exception as e:
-        logger.error(f"Error expanding branch {branch.get('id', 'unknown')}: {e}")
-        raise RuntimeError(f"Branch expansion failed for {branch.get('id', 'unknown')}: {str(e)}")
-
 def generate_headlines_direct(
     llm: ChatOpenAI,
     extracted_params: dict,
@@ -755,6 +649,10 @@ def generate_headlines_direct(
         logger.info(f"Direct generation response preview: {response.content[:200] if response.content else 'EMPTY'}")
 
         result = extract_json_from_response(response.content)
+        logger.info(f"🎯 FINAL RESULT: {len(valid_headlines)} headlines generated (requested: {num_headlines})")
+        
+        logger.info(f"🎯 ToT RESULT: {len(all_headlines)} headlines generated (requested: {num_headlines})")
+        
         return {
             "headlines": result.get("headlines", []),
             "tot_metadata": {"fallback_used": True}
@@ -783,3 +681,151 @@ def advanced_headline_generator(
 
 # Also expose the implementation function for direct calling
 advanced_headline_generator_func = advanced_headline_generator_impl
+
+def expand_single_branch(
+    llm: ChatOpenAI,
+    branch: Dict[str, Any],
+    extracted_params: dict,
+    num_headlines_per_branch: int = 4
+) -> List[Dict[str, Any]]:
+    """Expand a single branch into a specified number of headlines"""
+
+    prompt = f"""
+    <objective>
+    Generate exactly {num_headlines_per_branch} headlines following this specific hook archetype approach
+    </objective>
+
+    <branch_details>
+    {json.dumps(branch, indent=2)}
+    </branch_details>
+
+    <hook_archetype_focus>
+    This branch uses: {branch.get("approach", "Unknown")}
+    Pattern: {branch.get("hook_pattern", "N/A")}
+    Psychological trigger: {branch.get("psychological_trigger", "N/A")}
+
+    STRICT ADHERENCE REQUIRED:
+    - Every headline MUST use this specific hook archetype
+    - Every headline MUST follow the hook pattern structure
+    - Create variety within the archetype, not outside it
+    </hook_archetype_focus>
+
+    <requirements>
+    - All headlines MUST follow this branch's psychological hook archetype strictly
+    - Create curiosity and emotional connection WITHOUT directly mentioning product name
+    - Target 25-40 characters each (WhatsApp/Telegram optimized)
+    - British spelling, sentence case
+    - No periods unless strong statements
+    - Each headline must be distinct but unified by the psychological approach
+    - Use the specific hook pattern for this archetype: {branch.get("hook_pattern", "N/A")}
+    - Psychological trigger: {branch.get("psychological_trigger", "N/A")}
+    </requirements>
+
+    <generation_context>
+    Product: {extracted_params.get('product_name', 'Trading Product')}
+    Core Concept: {extracted_params['core_concept']}
+    Key Benefits: {', '.join(extracted_params.get('competitive_advantages', []))}
+    Risk as Benefit: {extracted_params.get('risk_as_benefit', '')}
+    Target Audience: {', '.join(extracted_params.get('target_audience_segments', []))}
+    Platform: WhatsApp/Telegram ads for trading products
+    Approach: Psychological engagement, not direct product promotion
+    </generation_context>
+
+    <psychological_focus>
+    Headlines should create curiosity about the benefits without naming the product.
+    The subheadline will later provide the product-specific answer.
+    Use specific hook patterns based on the branch approach:
+    - Question Hooks: "What if...?", "How can...?", "Why don't...?", "What's the secret...?"
+    - Statement Hooks: "The secret to...", "Some traders never...", "The difference between...", "The way to..."
+    - Challenge Hooks: "Stop...", "Don't settle...", "Your current...", "Why are you..."
+    - Emotional Hooks: "Finally...", "Your path to...", "The way to...", "Don't miss..."
+    - Curiosity Hooks: "What pros know...", "The strategy that...", "What's the difference...", "The secret..."
+    Focus on emotions, desires, challenges, and aspirations related to: {extracted_params['core_concept']}
+    </psychological_focus>
+
+    <task>
+    Generate exactly {num_headlines_per_branch} headlines that exemplify this psychological hook archetype approach.
+    Each should create curiosity or emotional connection that makes users want to know more.
+
+    Return ONLY valid JSON:
+    {{
+        "branch_id": "{branch.get('id', 'unknown')}",
+        "headlines": [
+            {{
+                "text": "Headline text here",
+                "char_count": 25,
+                "hook_archetype": "{branch.get('approach', 'Unknown')}",
+                "approach_used": "How this follows hook archetype",
+                "voice_applied": "Voice characteristics shown"
+            }}
+        ]
+    }}
+    </task>
+    """
+
+    try:
+        response = llm.invoke([
+            {"role": "system", "content": "You are Headline Hero generating headlines for a specific hook archetype approach. Return ONLY valid JSON."},
+            {"role": "user", "content": prompt}
+        ])
+
+        logger.info(f"Expand branch response length: {len(response.content) if response.content else 0}")
+        logger.info(f"Expand branch response preview: {response.content[:200] if response.content else 'EMPTY'}")
+
+        result = extract_json_from_response(response.content)
+        return result.get("headlines", [])
+
+    except Exception as e:
+        logger.error(f"Error expanding branch {branch.get('id', 'unknown')}: {e}")
+        raise RuntimeError(f"Branch expansion failed for {branch.get('id', 'unknown')}: {str(e)}")
+
+def expand_branches(
+    llm: ChatOpenAI,
+    branches: List[Dict[str, Any]],
+    top_branch_ids: List[str],
+    extracted_params: dict,
+    num_headlines: int
+) -> List[Dict[str, Any]]:
+    """Expand top branches into exact number of headlines requested"""
+    
+    all_headlines = []
+    
+    # Calculate how many headlines each branch should generate
+    num_branches = len(top_branch_ids)
+    if num_branches == 0:
+        logger.error("No branches to expand")
+        return []
+    
+    # Distribute headlines evenly across branches
+    base_headlines_per_branch = num_headlines // num_branches
+    extra_headlines = num_headlines % num_branches
+    
+    logger.info(f"🎯 EXPAND BRANCHES: Expanding {num_branches} branches to generate {num_headlines} headlines")
+    logger.info(f"📋 Branch IDs: {top_branch_ids}")
+    logger.info(f"Base headlines per branch: {base_headlines_per_branch}, Extra: {extra_headlines}")
+
+    for i, branch_id in enumerate(top_branch_ids):
+        branch = next((b for b in branches if b["id"] == branch_id), None)
+        if not branch:
+            logger.warning(f"Branch {branch_id} not found")
+            continue
+
+        # Calculate headlines for this branch
+        headlines_for_this_branch = base_headlines_per_branch
+        if i < extra_headlines:  # Distribute extra headlines to first few branches
+            headlines_for_this_branch += 1
+
+        logger.info(f"Branch {branch_id} will generate {headlines_for_this_branch} headlines")
+
+        try:
+            branch_headlines = expand_single_branch(
+                llm, branch, extracted_params, headlines_for_this_branch
+            )
+            all_headlines.extend(branch_headlines)
+            logger.info(f"Generated {len(branch_headlines)} headlines from branch {branch_id}")
+        except Exception as e:
+            logger.error(f"Error expanding branch {branch_id}: {e}")
+            continue
+
+    logger.info(f"Total headlines generated: {len(all_headlines)} (requested: {num_headlines})")
+    return all_headlines

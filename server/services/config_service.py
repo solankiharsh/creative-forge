@@ -27,6 +27,9 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     'creativeforge': {
         'models': {
             # text models
+            'gpt-5-chat-latest': {'type': 'text'},
+            'gpt-5': {'type': 'text'},
+            'gpt-5-mini': {'type': 'text'},
             'gpt-4o': {'type': 'text'},
             'gpt-4o-mini': {'type': 'text'},
             'deepseek/deepseek-chat-v3-0324': {'type': 'text'},
@@ -51,6 +54,9 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     },
     'openai': {
         'models': {
+            'gpt-5-chat-latest': {'type': 'text'},
+            'gpt-5': {'type': 'text'},
+            'gpt-5-mini': {'type': 'text'},
             'gpt-4o': {'type': 'text'},
             'gpt-4o-mini': {'type': 'text'},
             'gpt-image-1': {'type': 'image'},
