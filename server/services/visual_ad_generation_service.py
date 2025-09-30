@@ -1032,7 +1032,7 @@ class VisualAdGenerationService:
             headline=headline_text,
             sub_headline=sub_headline,
             concept_message=extracted_params['core_concept'],
-            simple_image=random.choice([True, False])
+            simple_image=random.choices([True, False], weights=[40, 60])[0]
         )
         
         if not visual_result.get("success", False):
