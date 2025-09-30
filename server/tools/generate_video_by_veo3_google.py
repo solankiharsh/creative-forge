@@ -3,7 +3,6 @@ from pydantic import BaseModel, Field
 from langchain_core.tools import tool, InjectedToolCallId
 from langchain_core.runnables import RunnableConfig
 from services.google_service import GoogleService
-from tools.video_generation.video_canvas_utils import send_video_start_notification, process_video_result
 
 
 class GenerateVideoByVeo3GoogleInputSchema(BaseModel):
@@ -11,46 +10,43 @@ class GenerateVideoByVeo3GoogleInputSchema(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-@tool("generate_video_by_veo3_google", description="Generate high-quality videos using Google's Veo3 model. Fast text-to-video generation with excellent quality.", args_schema=GenerateVideoByVeo3GoogleInputSchema)
+@tool("generate_video_by_veo3_google", description="Generate high-quality videos using Google's Veo3 model. Advanced text-to-video generation with excellent quality and realistic motion.", args_schema=GenerateVideoByVeo3GoogleInputSchema)
 async def generate_video_by_veo3_google(
     prompt: str,
+    tool_call_id: str,
     config: RunnableConfig,
-    tool_call_id: Annotated[str, InjectedToolCallId],
 ) -> str:
     """
-    Generate a video using Google's Veo3 model
+    Generate video using Google's Veo3 model
+    
+    Args:
+        prompt: Text prompt for video generation
+        tool_call_id: Tool call ID for tracking
+        config: Runnable configuration
+        
+    Returns:
+        Result message with video URL
     """
-    print(f'🛠️ Google Veo3 Video Generation tool_call_id: {tool_call_id}')
-    ctx = config.get('configurable', {})
-    canvas_id = ctx.get('canvas_id', '')
-    session_id = ctx.get('session_id', '')
-    print(f'🛠️ canvas_id {canvas_id} session_id {session_id}')
-
-    ctx['tool_call_id'] = tool_call_id
-
     try:
-        await send_video_start_notification(session_id, f"Starting Google Veo3 video generation...")
-
+        # Get session info from config
+        session_id = config.get("configurable", {}).get("session_id", "default")
+        
+        print(f"🎬 Starting Google Veo3 video generation for session: {session_id}")
+        print(f"📝 Prompt: {prompt}")
+        
+        # Initialize Google service
         google_service = GoogleService()
-        result = await google_service.generate_video(
-            prompt=prompt,
-            model="veo-3.0-generate-preview",
-        )
-
-        video_url = result.get('result_url')
-        if not video_url:
-            raise Exception("No video URL returned from Google Veo3 generation")
-
-        return await process_video_result(
-            video_url=video_url,
-            session_id=session_id,
-            canvas_id=canvas_id,
-            provider_name="google_veo3",
-        )
-
+        
+        # Generate video
+        result = await google_service.generate_video(prompt)
+        
+        video_url = result["result_url"]
+        result_message = f"✅ Google Veo3 video generated successfully!\n\n🎬 Video URL: {video_url}\n\n📝 Prompt used: {prompt}"
+        
+        print(f"✅ Google Veo3 video generation completed: {video_url}")
+        return result_message
+        
     except Exception as e:
-        print(f"Error in Google Veo3 video generation: {e}")
-        raise e
-
-
-__all__ = ["generate_video_by_veo3_google"]
+        error_message = f"❌ Error generating video with Google Veo3: {str(e)}"
+        print(error_message)
+        return error_message

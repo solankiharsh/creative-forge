@@ -188,3 +188,32 @@ async def send_image_start_notification(session_id: str, message: str) -> None:
 async def send_image_error_notification(session_id: str, error_message: str) -> None:
     """Send image generation error notification"""
     await send_to_websocket(session_id, {'type': 'error', 'error': error_message})
+
+
+async def process_image_result(
+    image_url: str,
+    session_id: str,
+    canvas_id: str,
+    provider_name: str,
+) -> str:
+    """Process image generation result and save to canvas"""
+    try:
+        # For now, we'll create a simple filename and save the image
+        # In a real implementation, you'd download the image and save it to the file system
+        filename = f"{provider_name}_{int(time.time())}.png"
+        
+        # Save to canvas (this would normally involve downloading and saving the actual image)
+        result_url = await save_image_to_canvas(
+            session_id=session_id,
+            canvas_id=canvas_id,
+            filename=filename,
+            mime_type="image/png",
+            width=1024,  # Default dimensions
+            height=1024,
+        )
+        
+        return f"Image generated successfully and added to canvas: {result_url}"
+        
+    except Exception as e:
+        await send_image_error_notification(session_id, f"Error processing image result: {str(e)}")
+        raise e

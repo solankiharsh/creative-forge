@@ -6,7 +6,7 @@ from services.config_service import config_service
 
 
 class GoogleService:
-    """Google API service for video generation - FIXED VERSION"""
+    """Google API service for both image and video generation"""
 
     def __init__(self):
         """Initialize Google service"""
@@ -31,6 +31,74 @@ class GoogleService:
             "Content-Type": "application/json",
         }
 
+    async def generate_image(
+        self,
+        prompt: str,
+        model: str = "gemini-2.5-flash-image-preview",
+        **kwargs: Any
+    ) -> Dict[str, Any]:
+        """
+        Generate image using Google's Nano Banana model (gemini-2.5-flash-image-preview)
+        
+        Args:
+            prompt: Text prompt for image generation
+            model: Model name (default: gemini-2.5-flash-image-preview)
+            
+        Returns:
+            Dict containing result_url
+        """
+        if not self._is_configured():
+            raise ValueError("Google API key is not configured. Please add your API key in settings.")
+
+        # Use the correct endpoint for image generation
+        image_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        
+        payload = {
+            "contents": [
+                {
+                    "parts": [
+                        {
+                            "text": prompt
+                        }
+                    ]
+                }
+            ],
+            "generationConfig": {
+                "temperature": 0.7,
+                "maxOutputTokens": 1024
+            }
+        }
+
+        async with HttpClient.create_aiohttp() as session:
+            async with session.post(
+                f"{image_url}?key={self.api_key}",
+                headers=self._build_headers(),
+                json=payload,
+                timeout=aiohttp.ClientTimeout(total=60.0)
+            ) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    # Extract image URL from response
+                    if 'candidates' in data and len(data['candidates']) > 0:
+                        candidate = data['candidates'][0]
+                        if 'content' in candidate and 'parts' in candidate['content']:
+                            for part in candidate['content']['parts']:
+                                if 'inlineData' in part and 'data' in part['inlineData']:
+                                    # For inline data, we might need to save it as a file
+                                    # For now, return the data as base64
+                                    image_data = part['inlineData']['data']
+                                    print(f"✅ Google Nano Banana image generated successfully")
+                                    return {"result_url": f"data:image/png;base64,{image_data}"}
+                    
+                    # If we get here, the response structure is unexpected
+                    print(f"⚠️ Unexpected response structure: {data}")
+                    raise Exception(f"Unexpected response structure from Google Nano Banana: {data}")
+                    
+                else:
+                    error_text = await response.text()
+                    raise Exception(f"Failed to generate Google Nano Banana image: HTTP {response.status} - {error_text}")
+
     async def generate_video(
         self,
         prompt: str,
@@ -38,7 +106,7 @@ class GoogleService:
         **kwargs: Any
     ) -> Dict[str, Any]:
         """
-        Generate video using Google's Veo3 model - FIXED VERSION
+        Generate video using Google's Veo3 model
         
         Args:
             prompt: Text prompt for video generation
@@ -54,7 +122,7 @@ class GoogleService:
         # The URL in config is for Imagen, but Veo3 uses a different endpoint
         veo3_url = "https://generativelanguage.googleapis.com/v1beta/models/veo-3.0-generate-preview:predict"
         
-        # FIXED: Use the correct payload structure for Google's Veo3 API
+        # Use the correct payload structure for Google's Veo3 API
         payload = {
             "instances": [
                 {

@@ -53,6 +53,7 @@ from tools.generate_image_by_recraft_v3_replicate import (
 )
 from tools.generate_video_by_hailuo_02_jaaz import generate_video_by_hailuo_02_jaaz
 from tools.generate_video_by_veo3_google import generate_video_by_veo3_google
+from tools.generate_image_by_nano_banana_google import generate_image_by_nano_banana_google
 from tools.generate_video_by_freepik import generate_video_by_freepik
 from tools.generate_video_by_freepik_enhanced import generate_video_by_freepik_enhanced
 from tools.generate_image_by_freepik_imagen3 import generate_image_by_freepik_imagen3
@@ -197,6 +198,12 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "video",
         "provider": "google",
         "tool_function": generate_video_by_veo3_google,
+    },
+    "generate_image_by_nano_banana_google": {
+        "display_name": "Nano Banana Google",
+        "type": "image",
+        "provider": "google",
+        "tool_function": generate_image_by_nano_banana_google,
     },
     "generate_video_by_freepik": {
         "display_name": "Freepik Video Animate",
