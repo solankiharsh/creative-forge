@@ -315,9 +315,10 @@ def copy_text_generator_impl(
             - End with clear call-to-action
             - British spelling throughout
             - Use COMPLIANT language only
-            - IMPORTANT: Must includes the `<a href=referalLink>.....</a>` tag where users would naturally click to take action
-            - Insert the tag `<a href=referalLink>.....</a>` exactly once, in the most natural spot for a clickable call-to-action.
-            - **DO NOT** change "referalLink"—use precisely `<a href=referalLink>.....</a>` (post-processing will handle the URL).
+            - IMPORTANT: Must includes the <referalLink> tag at the end of the copy body where users would click to take action
+            - Insert the tag <referalLink> exactly once, naturally for a clickable call-to-action.
+            - **DO NOT** change <referalLink>, use precisely <referalLink> (post-processing will handle the URL).
+            - Example usage of <referalLink>: Unlock the opportunity you deserve—don’t let this chance slip by. Take the next step now and see the difference for yourself. Start your journey to better results today: <referalLink>
         
         HEADLINE-SUBHEADLINE COHESION:
         - Headline creates curiosity → Subheadline provides the answer
@@ -423,15 +424,9 @@ def copy_text_generator_impl(
             "tone_applied": "Basic tone"
         }
 
-@tool(
-    "copy_text_generator",
-    description="Generate sophisticated WhatsApp/Telegram copy using advanced psychological persuasion techniques based on headlines and campaign context",
-    args_schema=CopyTextInputSchema,
-)
-
 def replace_em_dashes(text):
     # Include em dash, en dash, and horizontal bar (but NOT regular hyphen)
-    dash_pattern = r'[—–―]'  # U+2014, U+2013, U+2015
+    dash_pattern = r'[—–―—]'  # U+2014, U+2013, U+2015
     
     # 1. Replace dash before <a href with a comma ( , )
     text = re.sub(f'{dash_pattern}\s*(<a href)', r', \1', text)
@@ -449,7 +444,8 @@ def replace_em_dashes(text):
     
     return text
 
-def copy_text_generator(
+def generate_copy(
+    product_name: str,
     headline: str,
     extracted_params: dict,
     platform_context: List[Dict[str, Any]] = None,
@@ -457,6 +453,7 @@ def copy_text_generator(
 ) -> Dict[str, Any]:
     """Tool wrapper for copy text generator"""
     generated_copy = copy_text_generator_impl(
+        product_name=product_name,
         headline=headline,
         extracted_params=extracted_params,
         platform_context=platform_context or [],
@@ -468,6 +465,3 @@ def copy_text_generator(
     generated_copy["copy_body"] = replace_em_dashes(generated_copy["copy_body"])
     generated_copy["psychological_elements_used"] = replace_em_dashes(generated_copy["psychological_elements_used"])
     return generated_copy
-
-# Expose implementation function for direct calling
-copy_text_generator_func = copy_text_generator_impl 

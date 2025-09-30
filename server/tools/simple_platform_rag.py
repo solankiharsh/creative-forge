@@ -188,12 +188,22 @@ Analyze the campaign requirements and determine:
 2. Which platforms (if any) would provide relevant context?
 3. Why would this additional context be beneficial?
 
+IMPORTANT: Only recommend additional platform context if you are HIGHLY CONFIDENT (90%+ certainty) that:
+- The campaign explicitly mentions or strongly implies platform-specific features
+- The platform context would SIGNIFICANTLY improve headline quality
+- Generic headlines would be insufficient for the campaign goals
+
 Consider factors like:
 - Whether the campaign targets specific trading platforms or features
 - If the brand tone suggests platform-specific messaging
 - Whether the target audience would benefit from platform-specific benefits
 - If the product rules mention platform-specific compliance requirements
 
+Only recommend platform context when you find EXPLICIT evidence of:
+- Direct platform mentions in campaign brief (e.g., "MT5 features campaign")
+- Technical feature requirements that are platform-specific
+- Compliance requirements mentioning specific platform regulations
+- Target audience defined by platform usage (e.g., "existing MT5 users")
 
 Respond in JSON format with:
 - "needs_additional_context": boolean
@@ -211,7 +221,7 @@ Respond with ONLY valid JSON that contains EXACTLY these four fields, nothing el
 Example: If the campaign is about advanced trading tools for professional traders, platforms like "DerivX" or "Deriv MT5" might provide relevant context about sophisticated features.
 """
 
-    user_prompt = "Analyze this campaign and determine platform context needs"
+    user_prompt = "Analyze this campaign and determine if platform-specific context is ESSENTIAL (not just helpful) for creating effective headlines. Only recommend fetching additional context if you have high confidence it will significantly impact campaign quality. "
 
 
     try:

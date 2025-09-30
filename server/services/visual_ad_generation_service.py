@@ -997,7 +997,7 @@ class VisualAdGenerationService:
         ad_start_time = time.time()
         logger.info(f"Starting processing for ad {index+1}: {headline_text}")
         
-        from tools.copy_text_generator import copy_text_generator_func
+        from tools.copy_text_generator import generate_copy
         from tools.visual_description_generator import visual_description_generator_func
         from tools.simple_image_generator import generate_simple_image
         from tools.simple_copy_refiner import finalize_copy
@@ -1005,7 +1005,7 @@ class VisualAdGenerationService:
         
         # Generate subheadline and copy text using specific extracted parameters and platform context
         copy_start = time.time()
-        copy_result = copy_text_generator_func(
+        copy_result = generate_copy(
             product_name=product_name,
             headline=headline_text,
             extracted_params=extracted_params,
