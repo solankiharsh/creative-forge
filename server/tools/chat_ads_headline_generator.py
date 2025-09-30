@@ -302,27 +302,58 @@ def generate_headlines_with_tot(
         # Step 2: Evaluate branches
         evaluation = evaluate_branches(llm, extracted_params, branches)
 
-        # Step 3: Expand top branches with randomization for diversity
+        # Step 3: Expand top branches with calculated minimum to ensure enough headlines
         recommended_branches = evaluation.get("recommended_branches", branches[:3])
         
-        # Add randomization to ensure diversity - don't always pick the same top branches
+        # Calculate minimum branches needed: each branch generates 4 headlines
+        HEADLINES_PER_BRANCH = 4
+        import math
+        min_branches_needed = math.ceil(num_headlines / HEADLINES_PER_BRANCH)
+        
+        # Ensure we select enough branches to generate at least num_headlines
         import random
-        if len(recommended_branches) >= 3:
-            # Randomly select 2-3 branches from top recommendations for variety
-            num_to_select = random.randint(2, min(3, len(recommended_branches)))
-            top_branches = random.sample(recommended_branches, num_to_select)
+        if len(recommended_branches) >= min_branches_needed:
+            # Select at least min_branches_needed, up to 3 maximum for diversity
+            num_to_select = min(max(min_branches_needed, 2), min(3, len(recommended_branches)))
+            # Ensure we always have enough by selecting top branches first, then adding random ones
+            top_branches = recommended_branches[:min_branches_needed]
+            if num_to_select > min_branches_needed:
+                remaining = [b for b in recommended_branches[min_branches_needed:] if b not in top_branches]
+                if remaining:
+                    additional = random.sample(remaining, min(num_to_select - min_branches_needed, len(remaining)))
+                    top_branches.extend(additional)
         else:
+            # Not enough recommended branches, use all of them
             top_branches = recommended_branches
+            logger.warning(f"Only {len(recommended_branches)} branches available, but {min_branches_needed} needed for {num_headlines} headlines")
             
+        logger.info(f"Selected {len(top_branches)} branches to generate at least {num_headlines} headlines ({len(top_branches)} * {HEADLINES_PER_BRANCH} = {len(top_branches) * HEADLINES_PER_BRANCH} headlines)")
+        
         all_headlines = expand_branches(llm, branches, top_branches, extracted_params, num_headlines)
 
+        # Safety check: ensure we have exactly num_headlines
+        if len(all_headlines) < num_headlines:
+            logger.warning(f"Generated only {len(all_headlines)} headlines, but {num_headlines} requested. Generating additional headlines...")
+            # Generate additional headlines using direct method to fill the gap
+            shortage = num_headlines - len(all_headlines)
+            additional_result = generate_headlines_direct(llm, extracted_params, shortage)
+            additional_headlines = additional_result.get("headlines", [])
+            all_headlines.extend(additional_headlines[:shortage])
+            logger.info(f"Added {len(additional_headlines[:shortage])} additional headlines to meet requirement")
+        
+        # Final validation - must have exactly num_headlines
+        final_headlines = all_headlines[:num_headlines]
+        if len(final_headlines) != num_headlines:
+            raise RuntimeError(f"Failed to generate exactly {num_headlines} headlines. Got {len(final_headlines)} after all attempts.")
+
         return {
-            "headlines": all_headlines[:num_headlines],  # Use requested number
+            "headlines": final_headlines,
             "tot_metadata": {
                 "branches_proposed": len(branches),
                 "branches_expanded": len(top_branches),
                 "total_headlines_generated": len(all_headlines),
-                "requested_headlines": num_headlines
+                "requested_headlines": num_headlines,
+                "final_count": len(final_headlines)
             },
             "branches_explored": branches,
             "branch_evaluations": evaluation
@@ -755,9 +786,15 @@ def generate_headlines_direct(
         logger.info(f"Direct generation response preview: {response.content[:200] if response.content else 'EMPTY'}")
 
         result = extract_json_from_response(response.content)
+        headlines = result.get("headlines", [])
+        
+        # Validation: ensure we got the right number of headlines
+        if len(headlines) < num_headlines:
+            logger.warning(f"Direct generation returned {len(headlines)} headlines, but {num_headlines} requested. This may cause issues.")
+        
         return {
-            "headlines": result.get("headlines", []),
-            "tot_metadata": {"fallback_used": True}
+            "headlines": headlines,
+            "tot_metadata": {"fallback_used": True, "requested": num_headlines, "generated": len(headlines)}
         }
 
     except Exception as e:
