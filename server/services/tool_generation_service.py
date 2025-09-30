@@ -36,7 +36,7 @@ class ToolGenerationService:
 
                 if openai_config.get('api_key'):
                     self.llm = ChatOpenAI(
-                        model="gpt-4o",
+                        model="gpt-5-chat-latest",
                         api_key=SecretStr(openai_config.get('api_key', "")),
                         temperature=0.1,
                     )

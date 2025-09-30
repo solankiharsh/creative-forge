@@ -345,3 +345,31 @@ if __name__ == "__main__":
         access_log=True,
         loop="asyncio",
     )
+
+# Add catch-all route for SPA routing (must be last)
+@app.get("/{full_path:path}")
+async def serve_spa_routes(full_path: str):
+    """Catch-all route for SPA routing - serves React app for any path not handled by API routes"""
+    # Skip API routes and static files
+    if full_path.startswith('api/') or full_path.startswith('ws/') or full_path.startswith('file/'):
+        return JSONResponse(
+            content={"detail": "Not Found"},
+            status_code=404
+        )
+    
+    # For all other paths, serve the React app
+    if react_index_exists:
+        response = FileResponse(os.path.join(react_build_dir, "index.html"))
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
+    else:
+        return JSONResponse(
+            content={
+                "message": "Creative Forge API Server",
+                "status": "running",
+                "path": full_path
+            },
+            status_code=200
+        )
