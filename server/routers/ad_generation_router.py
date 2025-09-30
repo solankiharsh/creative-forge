@@ -738,8 +738,6 @@ async def generate_visual_ads_endpoint(request: CampaignAnalysisRequest):
         logger.error(f"Error generating visual ads: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate visual ads: {str(e)}")
 
-
-
 @router.post("/generate-ads-enhanced", response_model=List[WhatsAppTelegramAdResponse])
 async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
     """
@@ -916,7 +914,6 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
         raise HTTPException(status_code=500, detail=f"Failed to generate enhanced ads: {str(e)}")
 
 # Ad Session Persistence Endpoints (similar to canvas)
-
 @router.get("/sessions")
 async def list_ad_sessions(limit: int = 50):
     """List recent ad generation sessions"""
@@ -1083,7 +1080,6 @@ async def get_visual_ad_concepts_endpoint():
         raise HTTPException(status_code=500, detail="Failed to get ad concepts")
 
 # Advanced Generation Endpoints
-
 @router.get("/advanced/options")
 async def get_advanced_generation_options():
     """Get available options for advanced generation"""

@@ -4,20 +4,22 @@ Handles canvas operations, locking, and notifications
 """
 
 import asyncio
-import random
+import base64
 import time
+import os
 import json
+import random
+import re
 from contextlib import asynccontextmanager
-from typing import Dict, List, Any, Optional, Union, cast
-from nanoid import generate
+from typing import Dict, Any, List, Optional, cast
+from services.config_service import FILES_DIR
 from services.db_service import db_service
-from services.websocket_service import broadcast_session_update
-from services.websocket_service import send_to_websocket
-from utils.canvas import find_next_best_element_position
+from services.websocket_service import broadcast_session_update, send_to_websocket
 
 
 def generate_file_id() -> str:
     """Generate unique file ID"""
+    from nanoid import generate
     return 'im_' + generate(size=8)
 
 
@@ -38,6 +40,17 @@ class CanvasLockManager:
 
 # Global lock manager instance
 canvas_lock_manager = CanvasLockManager()
+
+
+async def find_next_best_element_position(canvas_data: Dict[str, Any]) -> tuple[int, int]:
+    """Find the next best position for a new element"""
+    elements = canvas_data.get("elements", [])
+    if not elements:
+        return 100, 100
+
+    # Find the rightmost element
+    max_x = max((elem.get("x", 0) + elem.get("width", 0)) for elem in elements)
+    return max_x + 50, 100
 
 
 async def generate_new_image_element(
@@ -120,9 +133,10 @@ async def save_image_to_canvas(
         if 'files' not in canvas_data:
             canvas_data['files'] = {}
 
-        # Use filename as file_id for Excalidraw compatibility
-        file_id = filename  # This ensures fileId matches the actual filename
-        url = f'/api/file/{filename}'
+        # Generate a clean file_id without spaces or special characters
+        clean_filename = re.sub(r'[^a-zA-Z0-9._-]', '_', filename)
+        file_id = clean_filename
+        url = f'/api/file/{filename}'  # Keep original filename for URL
 
         file_data: Dict[str, Any] = {
             'mimeType': mime_type,
@@ -131,7 +145,7 @@ async def save_image_to_canvas(
             'created': int(time.time() * 1000),
         }
 
-        print(f"📁 Using filename as file_id: {file_id}")
+        print(f"📁 Using clean file_id: {file_id} for filename: {filename}")
 
         new_image_element: Dict[str, Any] = await generate_new_image_element(
             canvas_id,
@@ -198,21 +212,57 @@ async def process_image_result(
 ) -> str:
     """Process image generation result and save to canvas"""
     try:
-        # For now, we'll create a simple filename and save the image
-        # In a real implementation, you'd download the image and save it to the file system
-        filename = f"{provider_name}_{int(time.time())}.png"
+        # Generate a clean filename without spaces or special characters
+        clean_provider_name = re.sub(r'[^a-zA-Z0-9._-]', '_', provider_name)
+        filename = f"{clean_provider_name}_{int(time.time())}.png"
+        file_path = os.path.join(FILES_DIR, filename)
         
-        # Save to canvas (this would normally involve downloading and saving the actual image)
-        result_url = await save_image_to_canvas(
-            session_id=session_id,
-            canvas_id=canvas_id,
-            filename=filename,
-            mime_type="image/png",
-            width=1024,  # Default dimensions
-            height=1024,
-        )
-        
-        return f"Image generated successfully and added to canvas: {result_url}"
+        # Handle base64 data URL
+        if image_url.startswith("data:image"):
+            # Extract base64 data from data URL
+            header, base64_data = image_url.split(",", 1)
+            
+            # Decode and save the image
+            image_data = base64.b64decode(base64_data)
+            with open(file_path, "wb") as f:
+                f.write(image_data)
+            
+            print(f"✅ Image saved to: {file_path}")
+            
+            # Save to canvas
+            result_url = await save_image_to_canvas(
+                session_id=session_id,
+                canvas_id=canvas_id,
+                filename=filename,
+                mime_type="image/png",
+                width=1024,  # Default dimensions
+                height=1024,
+            )
+            
+            return f"Image generated successfully and added to canvas: {result_url}"
+        else:
+            # Handle regular URL (download and save)
+            import httpx
+            async with httpx.AsyncClient() as client:
+                response = await client.get(image_url)
+                response.raise_for_status()
+                
+                with open(file_path, "wb") as f:
+                    f.write(response.content)
+            
+            print(f"✅ Image downloaded and saved to: {file_path}")
+            
+            # Save to canvas
+            result_url = await save_image_to_canvas(
+                session_id=session_id,
+                canvas_id=canvas_id,
+                filename=filename,
+                mime_type="image/png",
+                width=1024,  # Default dimensions
+                height=1024,
+            )
+            
+            return f"Image generated successfully and added to canvas: {result_url}"
         
     except Exception as e:
         await send_image_error_notification(session_id, f"Error processing image result: {str(e)}")
