@@ -27,8 +27,7 @@ terraform {
 
 locals {
   images = jsondecode(var.images)
-  # TODO put secret arn here - UPDATE THIS WITH YOUR PROD SECRET ARN
-  secret_arn = "arn:aws:secretsmanager:us-east-1:058264144981:secret:deriv-ai/prod/creative-forge-XXXXXX"
+  # TODO put secret arn here
 }
 
 # replace with real name
