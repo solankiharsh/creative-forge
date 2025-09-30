@@ -9,7 +9,7 @@ from pydantic import SecretStr
 import logging
 from prompts.whatsapp_telegram_ads.simple_rag_prompts import get_summarize_platform_context_system_prompt, get_access_context_need_system_prompt
 from tools.simple_campaign_strategy_generator import extract_json_from_response
-from langfuse import Langfuse
+from utils.prompt_utils import get_prompt_with_fallback
 
 
 langfuse = Langfuse(
@@ -185,19 +185,19 @@ def assess_context_needs(campaign: AdCampaign) -> PlatformContextAssessment:
         
     available_platforms = get_available_platforms()
     # Get System Prompt
-    try:
-        prompt = langfuse.get_prompt(name="simple_rag/access_context_need")
-        system_prompt = prompt.compile(
-            available_platforms=available_platforms,
-            campaign_brief=campaign.campaign_brief,
-            campaign_primary_objective=campaign.primary_objective,
-            campaign_brand_tone=campaign.brand_tone,
-            campaign_target_audience=campaign.target_audience,
-        )
-    except Exception as e:
-        logger.error(f"Fallback, Error compiling system prompt: {e}")
-        system_prompt = get_access_context_need_system_prompt(campaign, available_platforms)
-        logger.info(f"Using fallback system prompt: {system_prompt[:20]}")
+    system_prompt = get_prompt_with_fallback(
+        langfuse,
+        "simple_rag/access_context_need",
+        lambda: get_access_context_need_system_prompt(campaign, available_platforms),
+        compile_params={
+            "available_platforms": available_platforms,
+            "campaign_brief": campaign.campaign_brief,
+            "campaign_primary_objective": campaign.primary_objective,
+            "campaign_brand_tone": campaign.brand_tone,
+            "campaign_target_audience": campaign.target_audience
+        },
+        prompt_type="system"
+    )
 
     # Get User Prompt
     user_prompt = "Analyze this campaign and determine if platform-specific context is ESSENTIAL (not just helpful) for creating effective headlines. Only recommend fetching additional context if you have high confidence it will significantly impact campaign quality. "
@@ -259,18 +259,18 @@ def summarize_platform_context(
     ) -> PlatformContextSummary:
     """Summarize platform context based on campaign requirements"""
     # Get System Prompt
-    try:
-        prompt = langfuse.get_prompt(name="simple_rag/summarizer")
-        system_prompt = prompt.compile(
-            campaign_primary_objective=campaign.primary_objective,
-            campaign_brand_tone=campaign.brand_tone,
-            campaign_target_audience=campaign.target_audience,
-            platform_content=platform_content,
-        )
-    except Exception as e:
-        logger.error(f"Fallback, Error compiling system prompt: {e}")
-        system_prompt = get_summarize_platform_context_system_prompt(campaign, platform_content)
-        logger.info(f"Using fallback system prompt: {system_prompt[:20]}")
+    system_prompt = get_prompt_with_fallback(
+        langfuse,
+        "simple_rag/summarizer",
+        lambda: get_summarize_platform_context_system_prompt(campaign, platform_content),
+        compile_params={
+            "campaign_primary_objective": campaign.primary_objective,
+            "campaign_brand_tone": campaign.brand_tone,
+            "campaign_target_audience": campaign.target_audience,
+            "platform_content": platform_content
+        },
+        prompt_type="system"
+    )
 
     # Get User Prompt
     user_prompt = "Summarize the platform context for campaign headline generation"
