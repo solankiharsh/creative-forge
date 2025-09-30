@@ -16,7 +16,7 @@ from tools.generate_image_by_ideogram3_bal_jaaz import (
 )
 from tools.generate_fintech_3d_icon import generate_fintech_3d_icon
 
-# from tools.generate_image_by_flux_1_1_pro import generate_image_by_flux_1_1_pro
+from tools.generate_image_by_flux_1_1_pro_jaaz import generate_image_by_flux_1_1_pro
 from tools.generate_image_by_flux_kontext_pro_jaaz import (
     generate_image_by_flux_kontext_pro_jaaz,
 )
@@ -47,11 +47,6 @@ from tools.generate_video_by_seedance_v1_lite_volces import (
     generate_video_by_seedance_v1_lite_i2v,
 )
 from tools.generate_video_by_kling_v2_jaaz import generate_video_by_kling_v2_jaaz
-from tools.generate_image_by_recraft_v3_jaaz import generate_image_by_recraft_v3_jaaz
-from tools.generate_image_by_recraft_v3_replicate import (
-    generate_image_by_recraft_v3_replicate,
-)
-from tools.generate_video_by_hailuo_02_jaaz import generate_video_by_hailuo_02_jaaz
 from tools.generate_video_by_veo3_google import generate_video_by_veo3_google
 from tools.generate_image_by_nano_banana_google import generate_image_by_nano_banana_google
 from tools.generate_video_by_freepik import generate_video_by_freepik
@@ -85,24 +80,18 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "provider": "creativeforge",
         "tool_function": generate_fintech_3d_icon,
     },
-    "generate_image_by_recraft_v3_jaaz": {
-        "display_name": "Recraft v3",
-        "type": "image",
-        "provider": "recraft",
-        "tool_function": generate_image_by_recraft_v3_jaaz,
-    },
     "generate_image_by_ideogram3_bal_jaaz": {
         "display_name": "Ideogram 3 Balanced",
         "type": "image",
         "provider": "creativeforge",
         "tool_function": generate_image_by_ideogram3_bal_jaaz,
     },
-    # "generate_image_by_flux_1_1_pro_jaaz": {
-    #     "display_name": "Flux 1.1 Pro",
-    #     "type": "image",
-    #     "provider": "creativeforge",
-    #     "tool_function": generate_image_by_flux_1_1_pro,
-    # },
+    "generate_image_by_flux_1_1_pro_jaaz": {
+        "display_name": "Flux 1.1 Pro",
+        "type": "image",
+        "provider": "creativeforge",
+        "tool_function": generate_image_by_flux_1_1_pro,
+    },
     "generate_image_by_flux_kontext_pro_jaaz": {
         "display_name": "Flux Kontext Pro",
         "type": "image",
@@ -162,12 +151,6 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "video",
         "provider": "creativeforge",
         "tool_function": generate_video_by_seedance_v1_jaaz,
-    },
-    "generate_video_by_hailuo_02_jaaz": {
-        "display_name": "Hailuo 02",
-        "type": "video",
-        "provider": "creativeforge",
-        "tool_function": generate_video_by_hailuo_02_jaaz,
     },
     "generate_video_by_kling_v2_jaaz": {
         "display_name": "Kling v2.1 Standard",
@@ -231,12 +214,6 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "image",
         "provider": "replicate",
         "tool_function": generate_image_by_imagen_4_replicate,
-    },
-    "generate_image_by_recraft_v3_replicate": {
-        "display_name": "Recraft v3",
-        "type": "image",
-        "provider": "replicate",
-        "tool_function": generate_image_by_recraft_v3_replicate,
     },
     "generate_image_by_flux_kontext_pro_replicate": {
         "display_name": "Flux Kontext Pro",

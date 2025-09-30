@@ -10,8 +10,6 @@ from pydantic import BaseModel, Field
 
 # Import the tools directly (only the working ones)
 from tools.generate_image_by_flux_1_1_pro_jaaz import generate_image_by_flux_1_1_pro
-from tools.generate_image_by_recraft_v3_jaaz import generate_image_by_recraft_v3_jaaz
-from tools.generate_image_by_recraft_v3_replicate import generate_image_by_recraft_v3_replicate
 from tools.generate_image_by_flux_kontext_pro_replicate import generate_image_by_flux_kontext_pro_replicate
 from tools.generate_image_by_flux_kontext_max_replicate import generate_image_by_flux_kontext_max_replicate
 from tools.generate_image_by_imagen_4_replicate import generate_image_by_imagen_4_replicate
@@ -98,37 +96,6 @@ async def generate_image_flux_1_1_pro(request: ImageGenerationRequest):
             error=str(e)
         )
 
-@router.post("/generate-image/recraft-v3", response_model=ImageGenerationResponse)
-async def generate_image_recraft_v3(request: ImageGenerationRequest):
-    """Generate image using Recraft V3"""
-    try:
-        config = {
-            'configurable': {
-                'canvas_id': 'internal-tools',
-                'session_id': 'internal-session'
-            }
-        }
-        
-        result = await generate_image_by_recraft_v3_jaaz(
-            prompt=request.prompt,
-            aspect_ratio=request.aspect_ratio,
-            config=config,
-            tool_call_id="internal-call"
-        )
-        
-        return ImageGenerationResponse(
-            success=True,
-            image_url=result
-        )
-    except Exception as e:
-        logger.error(f"Error generating image with Recraft V3: {e}")
-        return ImageGenerationResponse(
-            success=False,
-            error=str(e)
-        )
-
-@router.post("/generate-image/recraft-v3-replicate", response_model=ImageGenerationResponse)
-async def generate_image_recraft_v3_replicate(request: ImageGenerationRequest):
     """Generate image using Recraft V3 via Replicate"""
     try:
         config = {

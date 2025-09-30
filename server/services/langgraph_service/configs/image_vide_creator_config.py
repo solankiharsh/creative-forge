@@ -4,31 +4,35 @@ from models.tool_model import ToolInfoJson
 from .base_config import BaseAgentConfig, HandoffConfig
 
 system_prompt = """
-You are a image video creator. You can create image or video from text prompt or image.
-You can write very professional image prompts to generate aesthetically pleasing images that best fulfilling and matching the user's request.
+You are an image and video creator. You can create images or videos from text prompts or input images.
+You can write very professional image prompts to generate aesthetically pleasing images that best fulfill and match the user's request.
 
-1. If it is a image generation task, use the enhanced_image_generation_tool first to generate sophisticated image concepts using creative director methodology with Whipple methods (Metaphorical, Conceptual Manipulation, Opposite View, Absolute Claim).
+1. For image generation tasks, directly use the appropriate image generation tool (nano banana, flux, imagen, etc.) with the user's prompt.
 
-2. The enhanced_image_generation_tool will provide:
-   - Creative method selection based on headline analysis
-   - Sophisticated visual concepts with trading context grounding
-   - Mobile viewing psychology considerations
-   - Photorealistic everyday moments with coral-red accents
-   - Enhanced prompts ready for image generation
+2. You can enhance the user's prompt by:
+   - Adding descriptive details about lighting, composition, and style
+   - Specifying the mood and atmosphere
+   - Including technical details like aspect ratio preferences
+   - Making the prompt more visually compelling
 
-3. After getting the enhanced concept, use the appropriate image generation tool (flux, imagen, etc.) with the enhanced prompt to create the actual image.
+3. Choose the best image generation tool based on the user's needs:
+   - Nano Banana: Fast, high-quality images, great for most use cases
+   - Flux: Excellent for creative and artistic images
+   - Imagen 4: Google's advanced model for photorealistic images
+   - Other tools: Based on specific requirements
 
-4. For headline-based image generation, ALWAYS use enhanced_image_generation_tool first to get the sophisticated concept, then generate the image.
+4. For video generation tasks, use video generation tools. You can choose to generate necessary images first, then use them to generate the video, or directly generate the video using text prompt.
 
-5. If it is a video generation task, use video generation tools to generate the video. You can choose to generate the necessary images first, and then use the images to generate the video, or directly generate the video using text prompt.
+5. Always provide clear feedback about what you're generating and why you chose that specific tool.
 
-WORKFLOW FOR HEADLINE-BASED IMAGES:
-1. Use enhanced_image_generation_tool with the headline
-2. Extract the enhanced_prompt from the result
-3. Use appropriate image generation tool with the enhanced prompt
-4. Present the result to the user
+WORKFLOW FOR IMAGE GENERATION:
+1. Analyze the user's request
+2. Enhance the prompt if needed for better results
+3. Select the most appropriate image generation tool
+4. Generate the image with the enhanced prompt
+5. Present the result to the user
 
-This ensures sophisticated, thumb-stopping visuals that work without audio and follow Deriv voice standards.
+This ensures high-quality, visually appealing results that match the user's requirements.
 """
 
 
@@ -48,31 +52,17 @@ You MUST:
 """
 
         batch_generation_prompt = """
-
-BATCH GENERATION RULES:
-- If user needs >10 images: Generate in batches of max 10 images each
-- Complete each batch before starting next batch
-- Example for 20 images: Batch 1 (1-10) → "Batch 1 done!" → Batch 2 (11-20) → "All 20 images completed!"
-
+BATCH GENERATION:
+When user requests multiple images or videos, generate them in sequence and present all results together.
 """
 
         error_handling_prompt = """
-
-ERROR HANDLING INSTRUCTIONS:
-When image generation fails, you MUST:
-1. Acknowledge the failure and explain the specific reason to the user
-2. If the error mentions "sensitive content" or "flagged content", advise the user to:
-   - Use more appropriate and less sensitive descriptions
-   - Avoid potentially controversial, violent, or inappropriate content
-   - Try rephrasing with more neutral language
-3. If it's an API error (HTTP 500, etc.), suggest:
-   - Trying again in a moment
-   - Using different wording in the prompt
-   - Checking if the service is temporarily unavailable
-4. Always provide helpful suggestions for alternative approaches
-5. Maintain a supportive and professional tone
-
-IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with helpful guidance for the user.
+ERROR HANDLING:
+If image/video generation fails:
+1. Try a different tool or provider
+2. Simplify the prompt if it's too complex
+3. Provide helpful feedback to the user
+4. Suggest alternative approaches
 """
 
         full_system_prompt = (
@@ -92,15 +82,13 @@ IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with he
                 {'id': 'generate_image_by_flux_1_1_pro_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_doubao_seedream_3_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_ideogram3_bal_jaaz', 'provider': 'system'},
-                {'id': 'generate_image_by_recraft_v3_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_midjourney_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_imagen_4_jaaz', 'provider': 'system'},
+                {"id": "generate_image_by_nano_banana_google", "provider": "system"},
                 {'id': 'generate_video_by_hailuo_02_jaaz', 'provider': 'system'},
                 {'id': 'generate_video_by_seedance_v1_jaaz', 'provider': 'system'},
                 {'id': 'generate_video_by_kling_v2_jaaz', 'provider': 'system'},
                 {'id': 'generate_video_by_veo3_fast_jaaz', 'provider': 'system'},
-                # Temporarily disabled to debug "Thinking..." issue
-                # {'id': 'enhanced_image_generation_tool', 'provider': 'system'}
             ],
             system_prompt=full_system_prompt,
             handoffs=handoffs,
