@@ -25,6 +25,7 @@ from tools.utils.image_generation_core import generate_image_with_provider
 from services.config_service import config_service
 import base64
 from dotenv import load_dotenv
+import random
 load_dotenv()
 
 logger = logging.getLogger(__name__)
@@ -1029,7 +1030,9 @@ class VisualAdGenerationService:
             target_audience=extracted_params['target_audience_segments'],
             brand_voice=extracted_params['brand_voice'],
             headline=headline_text,
-            concept_message=extracted_params['core_concept']
+            sub_headline=sub_headline,
+            concept_message=extracted_params['core_concept'],
+            simple_image=random.choice([True, False])
         )
         
         if not visual_result.get("success", False):
@@ -1096,7 +1099,7 @@ class VisualAdGenerationService:
         # final_copy = generate_final_copy("confidence", campaign, enhanced_copy)
         final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
         
-        disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
+        disclaimer = "Your capital is at risk. Not investment advice."
         
         # Create branded ad with compliance checking
         processing_start = time.time()

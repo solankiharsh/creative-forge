@@ -475,3 +475,171 @@ def get_user_prompt(product_name, headline, selected_method, selected_metaphors,
             Return the JSON exactly as specified in the template:
             """
     return user_prompt
+
+
+# Prompts for simpler images
+def get_simple_system_prompt(IMAGE_GENERATION_PROMPT, product_name):
+    system_prompt = f"""
+        You are a visual director who creates SIMPLE, CLEAR product benefit visuals.
+
+        {IMAGE_GENERATION_PROMPT}
+
+        Create ONE simple visual metaphor for {product_name} that makes the benefit instantly obvious.
+        No complexity. No multiple elements. Just one powerful image.
+        """
+    return system_prompt
+
+def get_simple_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info, sub_headline, core_concept):
+    user_prompt = f"""
+        Create a SALES-FOCUSED visual description for {product_name} that makes traders think "I NEED this product!":
+        
+        {context_info}
+
+        PSYCHOLOGICAL HEADLINE: {headline}
+        (This headline creates psychological/emotional connection - your visual must SUPPORT this psychological hook) and convey the sub_headline: {sub_headline}
+        
+        SELECTED VISUAL METHOD: {selected_method}
+        (Use this specific approach to ensure diversity from previous generations)
+
+        PRODUCT: {product_name}
+        BENEFIT: {core_concept}
+
+        REQUIREMENTS:
+        1. Use ONE simple metaphor from: {selected_metaphors}
+        2. Maximum 3 visual elements total
+        3. NO text, numbers, or labels anywhere
+        4. One coral-red accent
+        5. Describe in 30-50 words what the camera sees
+        HEADLINE-VISUAL SALES CONNECTION:
+        - If headline creates curiosity → Visual should show the SECRET/INSIDER KNOWLEDGE they're missing
+        - If headline challenges → Visual should show their CURRENT LIMITATIONS vs the SOLUTION
+        - If headline promises transformation → Visual should show the BEFORE (struggle) and AFTER (success)
+        - If headline creates urgency → Visual should show what they're MISSING OUT ON
+        - If headline creates desire → Visual should show the LIFESTYLE/BENEFITS they want
+        - Visual must make traders think "This solves MY exact problem!"
+        
+        VISUAL DIVERSITY STRATEGIES:
+        1. METAPHORICAL: Use objects that embody the benefit (scales for balance, shield for protection, etc.)
+        2. CONCEPTUAL: Show transformation or before/after states
+        3. OPPOSITE VIEW: Show what happens without the benefit
+        4. ABSOLUTE CLAIM: Show impossible levels of the benefit
+        5. ABSURDIST: Push ease claims to absurd extremes
+
+        Think minimalist: What's the SIMPLEST way to show {sub_headline}? and immediately convey what {product_name} is and how it works.
+        BACKGROUND GUIDANCE: While keeping the main objects simple and clear, add a hyperrealistic but blurred background that suggests the trading environment or benefit context. The background should add premium aesthetic without competing for attention.
+
+        Return JSON as specified.
+        """
+    return user_prompt
+
+def get_simple_image_generation_prompt():
+    IMAGE_GENERATION_PROMPT = """
+<core_principle>
+Create ONE simple visual metaphor that instantly communicates the trading benefit.
+Think: Apple ads - one object, perfect clarity, zero clutter.
+</core_principle>
+
+<simplicity_mandate>
+THE ONE-OBJECT RULE:
+- ONE hero object/scene that tells the whole story
+- Hyperrealistic blurred background suggesting real-world context
+- Background should enhance atmosphere without distracting
+- Maximum 3 main elements TOTAL in entire image
+- If you can remove it without losing the message, remove it
+
+ABSOLUTELY FORBIDDEN:
+❌ ANY text, labels, numbers, or signs
+❌ Trading screens, charts, or interfaces  
+❌ Split screens or multiple scenes
+❌ Busy backgrounds or environments
+❌ More than one main action
+
+SIMPLICITY TEST:
+- Can a 5-year-old understand this?
+- Could this be an app icon?
+- Is there ONE clear message?
+</simplicity_mandate>
+
+<visual_methods>
+Choose ONE approach based on headline meaning:
+
+1. SINGLE OBJECT METAPHOR
+   - Key = access to opportunity
+   - Shield = protection from loss
+   - Bridge = connection to markets
+   - Magnet = attracting profits
+
+2. SIMPLE BEFORE/AFTER
+   - Wilted plant → Blooming plant
+   - Closed door → Open door  
+   - Empty glass → Full glass
+   - Dark room → Lit room
+
+3. ONE CLEAR ACTION
+   - Hand catching gold coin
+   - Key turning in lock
+   - Plant growing from gold seed
+   - Arrow hitting bullseye
+</visual_methods>
+
+<background_context>
+BACKGROUND ATMOSPHERE GUIDE:
+- For "opportunity/access" metaphors → Blurred modern office, city skyline
+- For "growth/profit" metaphors → Soft nature blur, sunrise/golden hour
+- For "protection/security" metaphors → Architectural blur suggesting stability
+- For "transformation" metaphors → Time-of-day transition blur
+
+BLUR TECHNIQUE:
+- Bokeh effect with light points
+- Depth should suggest environment without readable details
+- Color temperature should complement main object
+- No recognizable text, logos, or specific locations
+</background_context>
+
+<composition_rules>
+- Center the main object/action
+- Use very shallow depth of field (f/1.4-f/2.8)
+- Background: Blurred real-world environment that contextualizes the benefit
+  * Trading benefit = Modern office/cityscape blur
+  * Growth benefit = Natural outdoor blur
+  * Security benefit = Bank/vault atmosphere blur
+- Natural, cinematic lighting
+- Include ONE coral-red accent naturally in main object
+- 50-60% focus on main object, 40-50% atmospheric blur
+- Background should suggest location without showing details
+</composition_rules>
+
+<examples>
+GOOD ✅: "Golden key on marble surface, luxury office interior softly blurred behind"
+BAD ❌: "Person at computer trading while coffee brews and cat watches"
+
+GOOD ✅: "Crystal shield on red velvet cushion, bank vault atmosphere in soft blur"  
+BAD ❌: "Split screen showing stressed trader and relaxed trader with charts"
+
+GOOD ✅: "Gold coin under glass dome, modern trading floor blurred in background"
+BAD ❌: "Complex scene with multiple people doing different activities"
+</examples>
+
+<output_format>
+{
+    "headline": "[original]",
+    "concept": {
+        "method": "[Single Object/Before After/Clear Action]",
+        "visual": "[30-50 words describing main object/action, then 10-15 words for background atmosphere]",
+        "benefit_integration": "[how benefit appears naturally]",,
+        "coral_accent": "[where the red appears]",
+        "instant_understanding": "[what viewer realizes immediately]"
+    }
+}
+</output_format>
+
+<final_checklist>
+Before outputting:
+□ Is there ONE main element?
+□ Zero text anywhere?
+□ Would this work as a minimalist poster?
+□ 30-50 words maximum?
+□ One clear message?
+</final_checklist>
+"""
+    return IMAGE_GENERATION_PROMPT
