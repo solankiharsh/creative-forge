@@ -194,6 +194,8 @@ def advanced_headline_generator_impl(
 
     try:
         logger.info(f"Starting advanced headline generation with ToT={use_tree_of_thoughts}")
+        logger.info(f"🎯 REQUESTED: {num_headlines} headlines")
+        logger.info(f"📋 Extracted params keys: {list(extracted_params.keys())}")
 
         # Initialize LLM with fixed temperature for WhatsApp/Telegram ads
         tone_config = {"temperature": 0.7}
@@ -206,7 +208,7 @@ def advanced_headline_generator_impl(
             raise ValueError("OpenAI API key is not configured. Please configure it in Settings.")
 
         llm = ChatOpenAI(
-            model="gpt-4o",  # Use available model from config
+            model="gpt-5-chat-latest",  # Use available model from config
             api_key=SecretStr(api_key),
             temperature=tone_config["temperature"],
             base_url=openai_config.get('url'),
@@ -259,6 +261,10 @@ def advanced_headline_generator_impl(
                     "compliance": "too_long"
                 })
 
+        logger.info(f"🎯 FINAL RESULT: {len(valid_headlines)} headlines generated (requested: {num_headlines})")
+        
+        logger.info(f"🎯 ToT RESULT: {len(all_headlines)} headlines generated (requested: {num_headlines})")
+        
         return {
             "success": True,
             "headlines": valid_headlines[:10],  # Ensure max 10
@@ -279,6 +285,10 @@ def advanced_headline_generator_impl(
 
     except Exception as e:
         logger.error(f"Error in advanced headline generator: {str(e)}")
+        logger.info(f"🎯 FINAL RESULT: {len(valid_headlines)} headlines generated (requested: {num_headlines})")
+        
+        logger.info(f"🎯 ToT RESULT: {len(all_headlines)} headlines generated (requested: {num_headlines})")
+        
         return {
             "success": False,
             "error": str(e),
@@ -294,6 +304,7 @@ def generate_headlines_with_tot(
     """Generate headlines using Tree of Thoughts methodology"""
 
     logger.info("Starting Tree of Thoughts headline generation")
+    logger.info(f"🎯 ToT REQUESTED: {num_headlines} headlines")
 
     try:
         # Step 1: Propose branches
@@ -316,6 +327,10 @@ def generate_headlines_with_tot(
             
         all_headlines = expand_branches(llm, branches, top_branches, extracted_params, num_headlines)
 
+        logger.info(f"🎯 FINAL RESULT: {len(valid_headlines)} headlines generated (requested: {num_headlines})")
+        
+        logger.info(f"🎯 ToT RESULT: {len(all_headlines)} headlines generated (requested: {num_headlines})")
+        
         return {
             "headlines": all_headlines[:num_headlines],  # Use requested number
             "tot_metadata": {
@@ -538,7 +553,7 @@ def expand_branches(
     num_headlines: int
 ) -> List[Dict[str, Any]]:
     """Expand top branches into actual headlines"""
-    
+
     all_headlines = []
 
     for branch_id in top_branch_ids:
@@ -566,22 +581,18 @@ def expand_single_branch(
     <objective>
     Generate exactly 4 headlines following this specific hook archetype approach
     </objective>
-
     <branch_details>
     {json.dumps(branch, indent=2)}
     </branch_details>
-
     <hook_archetype_focus>
     This branch uses: {branch.get("approach", "Unknown")}
     Pattern: {branch.get("hook_pattern", "N/A")}
     Psychological trigger: {branch.get("psychological_trigger", "N/A")}
-
     STRICT ADHERENCE REQUIRED:
     - Every headline MUST use this specific hook archetype
     - Every headline MUST follow the hook pattern structure
     - Create variety within the archetype, not outside it
     </hook_archetype_focus>
-
     <requirements>
     - All headlines MUST follow this branch's psychological hook archetype strictly
     - Create curiosity and emotional connection WITHOUT directly mentioning product name
@@ -592,7 +603,6 @@ def expand_single_branch(
     - Use the specific hook pattern for this archetype: {branch.get("hook_pattern", "N/A")}
     - Psychological trigger: {branch.get("psychological_trigger", "N/A")}
     </requirements>
-
     <generation_context>
     Product: {extracted_params.get('product_name', 'Trading Product')}
     Core Concept: {extracted_params['core_concept']}
@@ -602,7 +612,6 @@ def expand_single_branch(
     Platform: WhatsApp/Telegram ads for trading products
     Approach: Psychological engagement, not direct product promotion
     </generation_context>
-
     <psychological_focus>
     Headlines should create curiosity about the benefits without naming the product.
     The subheadline will later provide the product-specific answer.
@@ -614,11 +623,9 @@ def expand_single_branch(
     - Curiosity Hooks: "What pros know...", "The strategy that...", "What's the difference...", "The secret..."
     Focus on emotions, desires, challenges, and aspirations related to: {extracted_params['core_concept']}
     </psychological_focus>
-
     <task>
     Generate exactly 4 headlines that exemplify this psychological hook archetype approach.
     Each should create curiosity or emotional connection that makes users want to know more.
-
     Return ONLY valid JSON:
     {{
         "branch_id": "{branch.get('id', 'unknown')}",
@@ -755,6 +762,10 @@ def generate_headlines_direct(
         logger.info(f"Direct generation response preview: {response.content[:200] if response.content else 'EMPTY'}")
 
         result = extract_json_from_response(response.content)
+        logger.info(f"🎯 FINAL RESULT: {len(valid_headlines)} headlines generated (requested: {num_headlines})")
+        
+        logger.info(f"🎯 ToT RESULT: {len(all_headlines)} headlines generated (requested: {num_headlines})")
+        
         return {
             "headlines": result.get("headlines", []),
             "tot_metadata": {"fallback_used": True}
@@ -783,3 +794,5 @@ def advanced_headline_generator(
 
 # Also expose the implementation function for direct calling
 advanced_headline_generator_func = advanced_headline_generator_impl
+
+
