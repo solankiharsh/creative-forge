@@ -14,6 +14,7 @@ from services.config_service import config_service
 from prompts.whatsapp_telegram_ads.visual_description_prompts import get_image_generation_prompt, get_system_prompt, get_user_prompt, get_simple_system_prompt, get_simple_user_prompt, get_simple_image_generation_prompt
 from langfuse import Langfuse
 import os
+from utils.prompt_utils import get_prompt_with_fallback
 
 langfuse = Langfuse(
     public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
@@ -124,85 +125,69 @@ def visual_description_generator_impl(
         
         # Get IMAGE_GENERATION_PROMPT
         if simple_image:
-            try:
-                IMAGE_GENERATION_PROMPT = langfuse.get_prompt(name="image_description_generator/simple_IMAGE_GENERATION_PROMPT")
-                IMAGE_GENERATION_PROMPT = IMAGE_GENERATION_PROMPT.compile()
-                logger.info(f"Using Simple IMAGE_GENERATION_PROMPT prompt from langfuse")
-            except Exception as e:
-                logger.error(f"Fallback, Error compiling system prompt: {e}")
-                IMAGE_GENERATION_PROMPT = get_simple_image_generation_prompt()
-                logger.info(f"Using fallback IMAGE_GENERATION_PROMPT: {IMAGE_GENERATION_PROMPT[:20]}")
-
+            IMAGE_GENERATION_PROMPT = get_prompt_with_fallback(
+                langfuse,
+                "image_description_generator/simple_IMAGE_GENERATION_PROMPT",
+                get_simple_image_generation_prompt,
+                prompt_type="IMAGE_GENERATION_PROMPT"
+            )
         else:
-            try:
-                IMAGE_GENERATION_PROMPT = langfuse.get_prompt(name="image_description_generator/IMAGE_GENERATION_PROMPT")
-                IMAGE_GENERATION_PROMPT = IMAGE_GENERATION_PROMPT.compile()
-                logger.info(f"Using IMAGE_GENERATION_PROMPT prompt from langfuse")
-            except Exception as e:
-                logger.error(f"Fallback, Error compiling system prompt: {e}")
-                IMAGE_GENERATION_PROMPT = get_image_generation_prompt()
-                logger.info(f"Using fallback IMAGE_GENERATION_PROMPT: {IMAGE_GENERATION_PROMPT[:20]}")
+            IMAGE_GENERATION_PROMPT = get_prompt_with_fallback(
+                langfuse,
+                "image_description_generator/IMAGE_GENERATION_PROMPT",
+                get_image_generation_prompt,
+                prompt_type="IMAGE_GENERATION_PROMPT"
+            )
         
         # Get System Prompt
         if simple_image:
-            try:
-                system_prompt = langfuse.get_prompt(name="image_description_generator/simple_system_prompt")
-                system_prompt = system_prompt.compile(
-                    product_name=product_name,
-                    IMAGE_GENERATION_PROMPT=IMAGE_GENERATION_PROMPT,
-                )
-                logger.info(f"Using system prompt from langfuse")
-            except Exception as e:
-                logger.error(f"Fallback, Error compiling system prompt: {e}")
-                system_prompt = get_simple_system_prompt(IMAGE_GENERATION_PROMPT, product_name)
-                logger.info(f"Using fallback system prompt: {system_prompt[:20]}")
+            system_prompt = get_prompt_with_fallback(
+                langfuse,
+                "image_description_generator/simple_system_prompt",
+                lambda: get_simple_system_prompt(IMAGE_GENERATION_PROMPT, product_name),
+                compile_params={"product_name": product_name, "IMAGE_GENERATION_PROMPT": IMAGE_GENERATION_PROMPT},
+                prompt_type="system"
+            )
         else:
-            try:
-                system_prompt = langfuse.get_prompt(name="image_description_generator/system_prompt")
-                system_prompt = system_prompt.compile(
-                    product_name=product_name,
-                    IMAGE_GENERATION_PROMPT=IMAGE_GENERATION_PROMPT,
-                )
-                logger.info(f"Using system prompt from langfuse")
-            except Exception as e:
-                logger.error(f"Fallback, Error compiling system prompt: {e}")
-                system_prompt = get_system_prompt(product_name, IMAGE_GENERATION_PROMPT)
-                logger.info(f"Using fallback system prompt: {system_prompt[:20]}")
+            system_prompt = get_prompt_with_fallback(
+                langfuse,
+                "image_description_generator/system_prompt",
+                lambda: get_system_prompt(product_name, IMAGE_GENERATION_PROMPT),
+                compile_params={"product_name": product_name, "IMAGE_GENERATION_PROMPT": IMAGE_GENERATION_PROMPT},
+                prompt_type="system"
+            )
         
         # Get User Prompt
         if simple_image:
-            try:
-                # TODO
-                user_prompt = langfuse.get_prompt(name="image_description_generator/simple_user_prompt")
-                user_prompt = user_prompt.compile(
-                    product_name=product_name,
-                    selected_method=selected_method,
-                    selected_metaphors=selected_metaphors,
-                    context_info=context_info,
-                    headline=headline,
-                    sub_headline=sub_headline,
-                    core_concept=core_concept,
-                )
-                logger.info(f"Using user prompt from langfuse")
-            except Exception as e:
-                logger.error(f"Fallback, Error compiling user prompt: {e}")
-                user_prompt = get_simple_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info, sub_headline, core_concept)
-                logger.info(f"Using fallback user prompt: {user_prompt[:20]}")
+            user_prompt = get_prompt_with_fallback(
+                langfuse,
+                "image_description_generator/simple_user_prompt",
+                lambda: get_simple_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info, sub_headline, core_concept),
+                compile_params={
+                    "product_name": product_name,
+                    "selected_method": selected_method,
+                    "selected_metaphors": selected_metaphors,
+                    "context_info": context_info,
+                    "headline": headline,
+                    "sub_headline": sub_headline,
+                    "core_concept": core_concept
+                },
+                prompt_type="user"
+            )
         else:
-            try:
-                user_prompt = langfuse.get_prompt(name="image_description_generator/user_prompt")
-                user_prompt = user_prompt.compile(
-                    product_name=product_name,
-                    selected_method=selected_method,
-                    selected_metaphors=selected_metaphors,
-                    context_info=context_info,
-                    headline=headline,
-                )
-                logger.info(f"Using user prompt from langfuse")
-            except Exception as e:
-                logger.error(f"Fallback, Error compiling user prompt: {e}")
-                user_prompt = get_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info)
-                logger.info(f"Using fallback user prompt: {user_prompt[:20]}")
+            user_prompt = get_prompt_with_fallback(
+                langfuse,
+                "image_description_generator/user_prompt",
+                lambda: get_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info),
+                compile_params={
+                    "product_name": product_name,
+                    "selected_method": selected_method,
+                    "selected_metaphors": selected_metaphors,
+                    "context_info": context_info,
+                    "headline": headline
+                },
+                prompt_type="user"
+            )
         
         response = llm.invoke([
             {"role": "system", "content": system_prompt},

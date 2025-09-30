@@ -14,6 +14,8 @@ from services.config_service import config_service
 from prompts.whatsapp_telegram_ads.campaign_description_prompts import get_system_prompt, get_user_prompt
 from langfuse import Langfuse
 import os
+from utils.prompt_utils import get_prompt_with_fallback
+
 langfuse = Langfuse(
     public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
     secret_key=os.getenv("LANGFUSE_SECRET_KEY"),
@@ -58,26 +60,21 @@ def campaign_description_generator_impl(
         )
         
         # Get System Prompt
-        try:
-            system_prompt = langfuse.get_prompt(name="campaign_description_generator/system_prompt")
-            system_prompt = system_prompt.compile()
-            logger.info(f"Using system prompt from langfuse")
-        except Exception as e:
-            logger.error(f"Fallback, Error compiling system prompt: {e}")
-            system_prompt = get_system_prompt()
-            logger.info(f"Using fallback system prompt: {system_prompt[:20]}")
+        system_prompt = get_prompt_with_fallback(
+            langfuse,
+            "campaign_description_generator/system_prompt",
+            get_system_prompt,
+            prompt_type="system"
+        )
 
         # Get User Prompt
-        try:
-            user_prompt = langfuse.get_prompt(name="campaign_description_generator/user_prompt")
-            user_prompt = user_prompt.compile(
-                product_name=product_name,
-                product_document=product_document,
-            )
-        except Exception as e:
-            logger.error(f"Fallback, Error compiling user prompt: {e}")
-            user_prompt = get_user_prompt(product_name, product_document)
-            logger.info(f"Using fallback user prompt: {user_prompt[:20]}")
+        user_prompt = get_prompt_with_fallback(
+            langfuse,
+            "campaign_description_generator/user_prompt",
+            lambda: get_user_prompt(product_name, product_document),
+            compile_params={"product_name": product_name, "product_document": product_document},
+            prompt_type="user"
+        )
         
         response = llm.invoke([
             {"role": "system", "content": system_prompt},

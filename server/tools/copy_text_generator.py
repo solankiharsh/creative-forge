@@ -16,6 +16,7 @@ from prompts.whatsapp_telegram_ads.copy_text_prompts import get_system_prompt, g
 from langfuse import Langfuse
 import os
 import re
+from utils.prompt_utils import get_prompt_with_fallback
 
 langfuse = Langfuse(
     public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
@@ -184,50 +185,47 @@ def copy_text_generator_impl(
     
 
         # Get System Prompt
-        try:
-            # Try to use the system prompt from langfuse
-            system_prompt = langfuse.get_prompt(name="copy_text_generator/system_prompt")
-            system_prompt = system_prompt.compile(
-                technique_name=technique['name'],
-                technique_description=technique['description'],
-                technique_copy_approach=technique['copy_approach'],
-                technique_power_words=', '.join(technique['power_words']),
-                tone_name=tone['name'],
-                tone_description=tone['description'],
-                tone_copy_style=tone['copy_style'],
-                tone_voice_characteristics=', '.join(tone['voice_characteristics']),
-                WHATSAPP_COPY_STRUCTURE_sub_headline_length=WHATSAPP_COPY_STRUCTURE['sub_headline']['length'],
-                WHATSAPP_COPY_STRUCTURE_sub_headline_style=WHATSAPP_COPY_STRUCTURE['sub_headline']['style'],
-                WHATSAPP_COPY_STRUCTURE_copy_body_length=WHATSAPP_COPY_STRUCTURE['copy_body']['length'],
-                WHATSAPP_COPY_STRUCTURE_copy_body_style=WHATSAPP_COPY_STRUCTURE['copy_body']['style'],
-            )
-            logger.info(f"Using system prompt from langfuse")
-        except Exception as e:
-            # Fallback to basic system prompts
-            system_prompt = get_system_prompt(technique, tone, WHATSAPP_COPY_STRUCTURE)
-            logger.error(f"Error compiling system prompt: {e}")
-            logger.info(f"Using fallback system prompt: {system_prompt[:20]}")
+        system_prompt = get_prompt_with_fallback(
+            langfuse,
+            "copy_text_generator/system_prompt",
+            lambda: get_system_prompt(technique, tone, WHATSAPP_COPY_STRUCTURE),
+            compile_params={
+                "technique_name": technique['name'],
+                "technique_description": technique['description'],
+                "technique_copy_approach": technique['copy_approach'],
+                "technique_power_words": ', '.join(technique['power_words']),
+                "tone_name": tone['name'],
+                "tone_description": tone['description'],
+                "tone_copy_style": tone['copy_style'],
+                "tone_voice_characteristics": ', '.join(tone['voice_characteristics']),
+                "WHATSAPP_COPY_STRUCTURE_sub_headline_length": WHATSAPP_COPY_STRUCTURE['sub_headline']['length'],
+                "WHATSAPP_COPY_STRUCTURE_sub_headline_style": WHATSAPP_COPY_STRUCTURE['sub_headline']['style'],
+                "WHATSAPP_COPY_STRUCTURE_copy_body_length": WHATSAPP_COPY_STRUCTURE['copy_body']['length'],
+                "WHATSAPP_COPY_STRUCTURE_copy_body_style": WHATSAPP_COPY_STRUCTURE['copy_body']['style']
+            },
+            prompt_type="system"
+        )
 
         # Get User Prompt
-        try:
-            user_prompt = langfuse.get_prompt(name="copy_text_generator/user_prompt")
-            user_prompt = user_prompt.compile(
-                headline=headline,
-                extracted_params_product_name=extracted_params.get('product_name', 'Trading Product'),
-                extracted_params_core_concept=extracted_params['core_concept'],
-                extracted_params_risk_as_benefit=extracted_params['risk_as_benefit'],
-                extracted_params_competitive_advantages=', '.join(extracted_params.get('competitive_advantages', [])),
-                extracted_params_target_audience_segments=', '.join(extracted_params.get('target_audience_segments', [])),
-                extracted_params_brand_voice=extracted_params.get('brand_voice', 'Professional'),
-                platform_context_text=platform_context_text,
-                technique_name=technique['name'],
-                technique_copy_approach=technique['copy_approach'],
-                technique_power_words=', '.join(technique['power_words']),
-            )
-        except Exception as e:
-            user_prompt = get_user_prompt(headline, extracted_params, platform_context_text, technique)
-            logger.error(f"Fallback, Error compiling user prompt: {e}")
-            logger.info(f"Using fallback user prompt: {user_prompt[:20]}")
+        user_prompt = get_prompt_with_fallback(
+            langfuse,
+            "copy_text_generator/user_prompt",
+            lambda: get_user_prompt(headline, extracted_params, platform_context_text, technique),
+            compile_params={
+                "headline": headline,
+                "extracted_params_product_name": extracted_params.get('product_name', 'Trading Product'),
+                "extracted_params_core_concept": extracted_params['core_concept'],
+                "extracted_params_risk_as_benefit": extracted_params['risk_as_benefit'],
+                "extracted_params_competitive_advantages": ', '.join(extracted_params.get('competitive_advantages', [])),
+                "extracted_params_target_audience_segments": ', '.join(extracted_params.get('target_audience_segments', [])),
+                "extracted_params_brand_voice": extracted_params.get('brand_voice', 'Professional'),
+                "platform_context_text": platform_context_text,
+                "technique_name": technique['name'],
+                "technique_copy_approach": technique['copy_approach'],
+                "technique_power_words": ', '.join(technique['power_words'])
+            },
+            prompt_type="user"
+        )
 
         # Invoke the LLM
         response = llm.invoke([
