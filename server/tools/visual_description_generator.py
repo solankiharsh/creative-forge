@@ -11,7 +11,7 @@ from datetime import datetime
 from langchain_openai import ChatOpenAI
 import logging
 from services.config_service import config_service
-from prompts.whatsapp_telegram_ads.visual_description_prompts import get_image_generation_prompt, get_system_prompt, get_user_prompt
+from prompts.whatsapp_telegram_ads.visual_description_prompts import get_image_generation_prompt, get_system_prompt, get_user_prompt, get_simple_system_prompt, get_simple_user_prompt, get_simple_image_generation_prompt
 from langfuse import Langfuse
 import os
 
@@ -38,7 +38,9 @@ def visual_description_generator_impl(
     target_audience: list,
     brand_voice: str,
     headline: str = "",
-    concept_message: str = ""
+    sub_headline: str = "",
+    concept_message: str = "",
+    simple_image: bool = False
 ) -> Dict[str, Any]:
     """
     Generate product-specific visual descriptions that clearly represent the product.
@@ -121,43 +123,86 @@ def visual_description_generator_impl(
             context_info += f"\nCONCEPT MESSAGE: {concept_message}"
         
         # Get IMAGE_GENERATION_PROMPT
-        try:
-            IMAGE_GENERATION_PROMPT = langfuse.get_prompt(name="image_description_generator/IMAGE_GENERATION_PROMPT")
-            IMAGE_GENERATION_PROMPT = IMAGE_GENERATION_PROMPT.compile()
-            logger.info(f"Using IMAGE_GENERATION_PROMPT prompt from langfuse")
-        except Exception as e:
-            logger.error(f"Fallback, Error compiling system prompt: {e}")
-            IMAGE_GENERATION_PROMPT = get_image_generation_prompt()
-            logger.info(f"Using fallback IMAGE_GENERATION_PROMPT: {IMAGE_GENERATION_PROMPT[:20]}")
+        if simple_image:
+            try:
+                IMAGE_GENERATION_PROMPT = langfuse.get_prompt(name="image_description_generator/simple_IMAGE_GENERATION_PROMPT")
+                IMAGE_GENERATION_PROMPT = IMAGE_GENERATION_PROMPT.compile()
+                logger.info(f"Using Simple IMAGE_GENERATION_PROMPT prompt from langfuse")
+            except Exception as e:
+                logger.error(f"Fallback, Error compiling system prompt: {e}")
+                IMAGE_GENERATION_PROMPT = get_simple_image_generation_prompt()
+                logger.info(f"Using fallback IMAGE_GENERATION_PROMPT: {IMAGE_GENERATION_PROMPT[:20]}")
+
+        else:
+            try:
+                IMAGE_GENERATION_PROMPT = langfuse.get_prompt(name="image_description_generator/IMAGE_GENERATION_PROMPT")
+                IMAGE_GENERATION_PROMPT = IMAGE_GENERATION_PROMPT.compile()
+                logger.info(f"Using IMAGE_GENERATION_PROMPT prompt from langfuse")
+            except Exception as e:
+                logger.error(f"Fallback, Error compiling system prompt: {e}")
+                IMAGE_GENERATION_PROMPT = get_image_generation_prompt()
+                logger.info(f"Using fallback IMAGE_GENERATION_PROMPT: {IMAGE_GENERATION_PROMPT[:20]}")
         
         # Get System Prompt
-        try:
-            system_prompt = langfuse.get_prompt(name="image_description_generator/system_prompt")
-            system_prompt = system_prompt.compile(
-                product_name=product_name,
-                IMAGE_GENERATION_PROMPT=IMAGE_GENERATION_PROMPT,
-            )
-            logger.info(f"Using system prompt from langfuse")
-        except Exception as e:
-            logger.error(f"Fallback, Error compiling system prompt: {e}")
-            system_prompt = get_system_prompt(product_name, IMAGE_GENERATION_PROMPT)
-            logger.info(f"Using fallback system prompt: {system_prompt[:20]}")
+        if simple_image:
+            try:
+                system_prompt = langfuse.get_prompt(name="image_description_generator/simple_system_prompt")
+                system_prompt = system_prompt.compile(
+                    product_name=product_name,
+                    IMAGE_GENERATION_PROMPT=IMAGE_GENERATION_PROMPT,
+                )
+                logger.info(f"Using system prompt from langfuse")
+            except Exception as e:
+                logger.error(f"Fallback, Error compiling system prompt: {e}")
+                system_prompt = get_simple_system_prompt(IMAGE_GENERATION_PROMPT, product_name)
+                logger.info(f"Using fallback system prompt: {system_prompt[:20]}")
+        else:
+            try:
+                system_prompt = langfuse.get_prompt(name="image_description_generator/system_prompt")
+                system_prompt = system_prompt.compile(
+                    product_name=product_name,
+                    IMAGE_GENERATION_PROMPT=IMAGE_GENERATION_PROMPT,
+                )
+                logger.info(f"Using system prompt from langfuse")
+            except Exception as e:
+                logger.error(f"Fallback, Error compiling system prompt: {e}")
+                system_prompt = get_system_prompt(product_name, IMAGE_GENERATION_PROMPT)
+                logger.info(f"Using fallback system prompt: {system_prompt[:20]}")
         
         # Get User Prompt
-        try:
-            user_prompt = langfuse.get_prompt(name="image_description_generator/user_prompt")
-            user_prompt = user_prompt.compile(
-                product_name=product_name,
-                selected_method=selected_method,
-                selected_metaphors=selected_metaphors,
-                context_info=context_info,
-                headline=headline,
-            )
-            logger.info(f"Using user prompt from langfuse")
-        except Exception as e:
-            logger.error(f"Fallback, Error compiling user prompt: {e}")
-            user_prompt = get_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info)
-            logger.info(f"Using fallback user prompt: {user_prompt[:20]}")
+        if simple_image:
+            try:
+                # TODO
+                user_prompt = langfuse.get_prompt(name="image_description_generator/simple_user_prompt")
+                user_prompt = user_prompt.compile(
+                    product_name=product_name,
+                    selected_method=selected_method,
+                    selected_metaphors=selected_metaphors,
+                    context_info=context_info,
+                    headline=headline,
+                    sub_headline=sub_headline,
+                    core_concept=core_concept,
+                )
+                logger.info(f"Using user prompt from langfuse")
+            except Exception as e:
+                logger.error(f"Fallback, Error compiling user prompt: {e}")
+                user_prompt = get_simple_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info, sub_headline, core_concept)
+                logger.info(f"Using fallback user prompt: {user_prompt[:20]}")
+        else:
+            try:
+                user_prompt = langfuse.get_prompt(name="image_description_generator/user_prompt")
+                user_prompt = user_prompt.compile(
+                    product_name=product_name,
+                    selected_method=selected_method,
+                    selected_metaphors=selected_metaphors,
+                    context_info=context_info,
+                    headline=headline,
+                )
+                logger.info(f"Using user prompt from langfuse")
+            except Exception as e:
+                logger.error(f"Fallback, Error compiling user prompt: {e}")
+                user_prompt = get_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info)
+                logger.info(f"Using fallback user prompt: {user_prompt[:20]}")
         
         response = llm.invoke([
             {"role": "system", "content": system_prompt},
@@ -186,7 +231,7 @@ def visual_description_generator_impl(
         coral_accent = result.get("concept", {}).get("coral_accent", "")
         instant_understanding = result.get("concept", {}).get("instant_understanding", "")
         
-        if not visual_description or len(visual_description) < 50:
+        if not visual_description or len(visual_description) < 10:
             raise ValueError("Generated visual description is too short or empty")
             
         return {
@@ -250,6 +295,7 @@ def visual_description_generator(
     return visual_description_generator_impl(
         concept=concept,
         headline=headline,
+        sub_headline=sub_headline,
         concept_message=concept_message,
         emotional_impact=emotional_impact
     )
