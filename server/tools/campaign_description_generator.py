@@ -11,6 +11,13 @@ from datetime import datetime
 from langchain_openai import ChatOpenAI
 import logging
 from services.config_service import config_service
+from langfuse import Langfuse
+import os
+langfuse = Langfuse(
+    public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
+    secret_key=os.getenv("LANGFUSE_SECRET_KEY"),
+    host=os.getenv("LANGFUSE_HOST"),
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +56,7 @@ def campaign_description_generator_impl(
             max_tokens=openai_config.get('max_tokens', 8192)
         )
         
-        system_prompt = """
+        fallback_system_prompt = """
         You are a product marketing strategist specializing in financial trading instruments for WhatsApp/Telegram ad generation.
         Your expertise is in extracting WhatsApp/Telegram-friendly messaging that focuses on benefits over features.
         
@@ -61,6 +68,14 @@ def campaign_description_generator_impl(
         5. Extract emotional payoffs (confidence, control, peace of mind)
         6. Find mobile-friendly phrases that work in social messaging
         
+        EXTRACTION GUIDELINES:
+        - Extract information specific to the product, not generic trading concepts
+        - Focus on benefits over features
+        - Present risk as a selling point, not a warning
+        - Use conversational, mobile-friendly language
+        - Be specific about product mechanics and capabilities
+        - Ensure all fields are populated with relevant information
+
         OUTPUT REQUIREMENTS:
         - 200-400 words of WHATSAPP/TELEGRAM-OPTIMIZED campaign description
         - Lead with simple benefits and emotional payoffs
@@ -69,9 +84,27 @@ def campaign_description_generator_impl(
         - Use simple, conversational language
         - Emphasize flexibility, choice, and control
         - Make it sound appealing for mobile social users
-        """
+
+        EXTRACTION REQUIREMENTS - Return EXACTLY this JSON structure:
         
-        user_prompt = f"""
+        {{
+            "core_concept": "Simple one-liner of what the product does",
+            "risk_as_benefit": "How risk is presented as an advantage for the product",
+            "flexibility_choice": "What options traders have with the product",
+            "simplicity_ease": "What makes the product beginner-friendly",
+            "conversion_triggers": ["Psychological triggers for action including emotional payoffs"],
+            "target_audience_segments": ["Specific audience groups for the product"],
+            "competitive_advantages": ["Unique selling points of the product"],
+            "platform_optimizations": {{
+                "whatsapp": "Platform-specific messaging for WhatsApp including mobile-friendly language",
+                "telegram": "Platform-specific messaging for Telegram including mobile-friendly language"
+            }},
+            "success_indicators": ["Measurable goals for the product campaigns"],
+            "brand_voice": "Consistent tone and personality for the product",
+            "call_to_action_variants": ["Different CTA approaches for the product"]
+        }}
+        """
+        fallback_user_prompt = f"""
         Extract structured parameters from {product_name} documentation for WhatsApp/Telegram ad generation.
         
         PRODUCT DOCUMENTATION (analyze thoroughly):
@@ -106,6 +139,13 @@ def campaign_description_generator_impl(
         
         Return ONLY the JSON structure above with no additional text:
         """
+        system_prompt = langfuse.get_prompt(name="campaign_description_generator/system_prompt")
+        system_prompt = system_prompt.compile()
+        user_prompt = langfuse.get_prompt(name="campaign_description_generator/user_prompt")
+        user_prompt = user_prompt.compile(
+            product_name=product_name,
+            product_document=product_document,
+        )
         
         response = llm.invoke([
             {"role": "system", "content": system_prompt},

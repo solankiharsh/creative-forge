@@ -12,7 +12,16 @@ from datetime import datetime
 from langchain_openai import ChatOpenAI
 import logging
 from services.config_service import config_service
+from langfuse import Langfuse
+import os
 import re
+
+langfuse = Langfuse(
+    public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
+    secret_key=os.getenv("LANGFUSE_SECRET_KEY"),
+    host=os.getenv("LANGFUSE_HOST"),
+)
+
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +182,7 @@ def copy_text_generator_impl(
         technique = PSYCHOLOGICAL_TECHNIQUES.get(psychological_trigger, PSYCHOLOGICAL_TECHNIQUES["social_proof"])
         tone = BRAND_TONES["professional"]  # Fixed value
         
-        system_prompt = f"""
+        fallback_system_prompt = f"""
         You are Bill Bernbach, the legendary advertising copywriter, enhanced with modern psychological persuasion techniques.
         You create WhatsApp/Telegram copy that is honest, conversational, powerful, and psychologically sophisticated and attention-grabbing
         
@@ -239,7 +248,7 @@ def copy_text_generator_impl(
         - Correct: "She was late again."
         """
         
-        user_prompt = f"""
+        fallback_user_prompt = f"""
         Create compelling WhatsApp/Telegram copy that COMPLEMENTS the psychological headline:
         
         PSYCHOLOGICAL HEADLINE: "{headline}"
@@ -346,9 +355,36 @@ def copy_text_generator_impl(
         COMPLIANT COPY EXAMPLE:
         Instead of: "Start earning profits today with our easy trading platform!"
         Write: "Access professional trading tools on our regulated platform. Capital at risk."
-
         """
-        
+        system_prompt = langfuse.get_prompt(name="copy_text_generator/system_prompt")
+        system_prompt = system_prompt.compile(
+            technique_name=technique['name'],
+            technique_description=technique['description'],
+            technique_copy_approach=technique['copy_approach'],
+            technique_power_words=', '.join(technique['power_words']),
+            tone_name=tone['name'],
+            tone_description=tone['description'],
+            tone_copy_style=tone['copy_style'],
+            tone_voice_characteristics=', '.join(tone['voice_characteristics']),
+            WHATSAPP_COPY_STRUCTURE_sub_headline_length=WHATSAPP_COPY_STRUCTURE['sub_headline']['length'],
+            WHATSAPP_COPY_STRUCTURE_sub_headline_style=WHATSAPP_COPY_STRUCTURE['sub_headline']['style'],
+            WHATSAPP_COPY_STRUCTURE_copy_body_length=WHATSAPP_COPY_STRUCTURE['copy_body']['length'],
+            WHATSAPP_COPY_STRUCTURE_copy_body_style=WHATSAPP_COPY_STRUCTURE['copy_body']['style'],
+        )
+        user_prompt = langfuse.get_prompt(name="copy_text_generator/user_prompt")
+        user_prompt = user_prompt.compile(
+            headline=headline,
+            extracted_params_product_name=extracted_params.get('product_name', 'Trading Product'),
+            extracted_params_core_concept=extracted_params['core_concept'],
+            extracted_params_risk_as_benefit=extracted_params['risk_as_benefit'],
+            extracted_params_competitive_advantages=', '.join(extracted_params.get('competitive_advantages', [])),
+            extracted_params_target_audience_segments=', '.join(extracted_params.get('target_audience_segments', [])),
+            extracted_params_brand_voice=extracted_params.get('brand_voice', 'Professional'),
+            platform_context_text=platform_context_text,
+            technique_name=technique['name'],
+            technique_copy_approach=technique['copy_approach'],
+            technique_power_words=', '.join(technique['power_words']),
+        )
         response = llm.invoke([
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
@@ -465,3 +501,4 @@ def generate_copy(
     generated_copy["copy_body"] = replace_em_dashes(generated_copy["copy_body"])
     generated_copy["psychological_elements_used"] = replace_em_dashes(generated_copy["psychological_elements_used"])
     return generated_copy
+

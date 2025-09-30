@@ -13,6 +13,15 @@ import logging
 import re
 from services.config_service import config_service
 import loguru
+from langfuse import Langfuse
+import os
+
+langfuse = Langfuse(
+    public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
+    secret_key=os.getenv("LANGFUSE_SECRET_KEY"),
+    host=os.getenv("LANGFUSE_HOST"),
+)
+
 logger = logging.getLogger(__name__)
 
 def extract_json_from_response(response_content: str) -> dict:

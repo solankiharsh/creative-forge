@@ -24,6 +24,8 @@ from services.compliance_service import compliance_service
 from tools.utils.image_generation_core import generate_image_with_provider
 from services.config_service import config_service
 import base64
+from dotenv import load_dotenv
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 
@@ -876,7 +878,7 @@ class VisualAdGenerationService:
             
             # Step 3: Generate multiple headlines directly (no concept layer)
             step3_start = time.time()
-            from tools.advanced_headline_generator import advanced_headline_generator_impl
+            from tools.chat_ads_headline_generator import advanced_headline_generator_impl
             
             # Pass extracted parameters directly to headline generation
             headlines_result = advanced_headline_generator_impl(
@@ -898,11 +900,6 @@ class VisualAdGenerationService:
             
             # Step 4: Generate copy and images for each headline IN PARALLEL
             step4_start = time.time()
-            from tools.copy_text_generator import copy_text_generator_func
-            from tools.visual_description_generator import visual_description_generator_func
-            from tools.simple_image_generator import generate_simple_image
-            from tools.simple_copy_refiner import generate_final_copy, finalize_copy
-            from tools.overlay_text_on_image import create_branded_ad
             import base64
 
             # Add product_name to extracted_params for copy generation
