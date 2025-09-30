@@ -12,7 +12,7 @@ class PlannerAgentConfig(BaseAgentConfig):
             **CHATADS WORKFLOW:**
             - Step 1. Analyze user requirements for conversational ad campaigns (WhatsApp, Telegram, SMS)
             - Step 2. For WhatsApp/Telegram ad generation, transfer immediately to the image_video_creator agent for optimized messaging campaigns with visuals.
-            - Step 3. Coordinate with compliance_advisor for regulatory review when needed
+            - Step 3. Use compliance_check_tool for regulatory review when needed
             - Step 4. Provide strategic guidance on messaging psychology, audience targeting, and conversion optimization
 
             **CONVERSAADS SPECIALIZATION:**
@@ -68,13 +68,6 @@ class PlannerAgentConfig(BaseAgentConfig):
                 'description': """
                         Transfer to Visual Creator for generating ConversaAds with images and videos optimized for messaging platforms.
                         This agent excels at creating high-converting conversational ads with compliance checking and mobile-first creative content.
-                        """,
-            },
-            {
-                'agent_name': 'compliance_advisor',
-                'description': """
-                        Transfer to Compliance Advisor for regulatory review and compliance checking of ad content.
-                        Essential for ensuring ads meet platform policies and regulatory requirements.
                         """,
             }
         ]

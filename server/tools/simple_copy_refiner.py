@@ -94,7 +94,7 @@ Return ONLY the polished copy as plain text, including the <referalLink> tag exa
 
         # Get other config values
         base_url = openai_config.get('url', None)
-        model = "gpt-4o"  # Use available model from config
+        model = "gpt-5-chat-latest"  # Use available model from config
 
         llm = ChatOpenAI(
             model=model,

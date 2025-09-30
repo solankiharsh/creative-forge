@@ -36,8 +36,11 @@ const NUM_ADS_OPTIONS = [
     { value: 2, label: '2 Ads', description: 'Two different ad variations' },
     { value: 3, label: '3 Ads', description: 'Three different ad variations' },
     { value: 4, label: '4 Ads', description: 'Four different ad variations' },
-    { value: 5, label: '5 Ads', description: 'Five different ad variations' }
-]
+    { value: 5, label: '5 Ads', description: 'Five different ad variations' },
+    { value: 6, label: '6 Ads', description: 'Six different ad variations' },
+    { value: 7, label: '7 Ads', description: 'Seven different ad variations' },
+    { value: 8, label: '8 Ads', description: 'Eight different ad variations' },
+    { value: 9, label: '9 Ads', description: 'Nine different ad variations' }]
 
 // Image aspect ratio options
 const IMAGE_ASPECT_RATIO_OPTIONS = [
@@ -59,7 +62,7 @@ export default function WhatsappTelegramAdForm({
 
     // Enhanced options state - simplified
     const [enhancedOptions, setEnhancedOptions] = useState<EnhancedOptions>({
-        num_ads: 5,
+        num_ads: 9,
         image_aspect_ratio: '1:1'
     })
 

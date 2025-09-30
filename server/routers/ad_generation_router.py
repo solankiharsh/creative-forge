@@ -788,8 +788,8 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
             logger.error(f"❌ Validation failed: Invalid image_aspect_ratio '{image_aspect_ratio}'. Valid options: {valid_aspect_ratios}")
             raise HTTPException(status_code=400, detail=f"Invalid image_aspect_ratio. Must be one of: {valid_aspect_ratios}")
             
-        if not isinstance(num_ads, int) or num_ads < 1 or num_ads > 5:
-            logger.error(f"❌ Validation failed: Invalid num_ads '{num_ads}' (type: {type(num_ads)}). Must be integer between 1 and 5")
+        if not isinstance(num_ads, int) or num_ads < 1 or num_ads > 9:
+            logger.error(f"❌ Validation failed: Invalid num_ads '{num_ads}' (type: {type(num_ads)}). Must be integer between 1 and 9")
             raise HTTPException(status_code=400, detail="num_ads must be an integer between 1 and 5")
         
         logger.info(f"✅ All validations passed, proceeding with ad generation")

@@ -214,7 +214,7 @@ def assess_context_needs(campaign: AdCampaign) -> PlatformContextAssessment:
         # Get other config values
         base_url = openai_config.get('url', None)
         max_tokens = openai_config.get('max_tokens', 8192)
-        model = "gpt-4o"  # Use available model from config
+        model = "gpt-5-chat-latest"  # Use available model from config
 
         llm = ChatOpenAI(
             model=model,
@@ -286,7 +286,7 @@ def summarize_platform_context(
         # Get other config values
         base_url = openai_config.get('url', None)
         max_tokens = openai_config.get('max_tokens', 8192)
-        model = "gpt-4o"  # Use available model from config
+        model = "gpt-5-chat-latest"  # Use available model from config
 
         llm = ChatOpenAI(
             model=model,
