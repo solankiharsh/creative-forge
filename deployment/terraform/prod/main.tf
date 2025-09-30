@@ -27,8 +27,8 @@ terraform {
 
 locals {
   images = jsondecode(var.images)
-  # TODO put secret arn here
-  secret_arn = ""
+  # TODO put secret arn here - UPDATE THIS WITH YOUR PROD SECRET ARN
+  secret_arn = "arn:aws:secretsmanager:us-east-1:058264144981:secret:deriv-ai/prod/creative-forge-XXXXXX"
 }
 
 # replace with real name
@@ -157,29 +157,33 @@ module "prod_service" {
       # NOTE: When you add secrets, it needs to be in the format ARN_FOR_YOUR_SECRET_IN_SECRETS_MANAGER:SECRET_NAME::
       # NOTE: Don't forget the :: at the end of the ARN
       # NOTE: Uncomment and configure the secrets below once you have the proper secret ARN
-      # secrets = [
-      #   for secret_name in [
-      #     "OPENAI_API_KEY", 
-      #     "OPENAI_BASE_URL", 
-      #     "GOOGLE_API_KEY", 
-      #     "LITELLM_API_KEY", 
-      #     "LITELLM_BASE_URL", 
-      #     "ANTHROPIC_API_KEY", 
-      #     "RECRAFT_API_KEY",
-      #     "FREEPIK_API_KEY",
-      #     "DISCORD_MIDJOURNEY_BOT_TOKEN",
-      #     "DISCORD_MIDJOURNEY_APPLICATION_ID", 
-      #     "DISCORD_MIDJOURNEY_CHANNEL_ID",
-      #     "DISCORD_MIDJOURNEY_GUILD_ID",
-      #     "COMFYUI_URL",
-      #     "COMFYUI_API_KEY",
-      #     "OLLAMA_URL", 
-      #     "OLLAMA_API_KEY"
-      #   ] : {
-      #     name      = secret_name
-      #     valueFrom = "${local.secret_arn}:${secret_name}::"
-      #   }
-      # ]
+      secrets = [
+        for secret_name in [
+          "OPENAI_API_KEY", 
+          "OPENAI_BASE_URL", 
+          "GOOGLE_API_KEY", 
+          "LITELLM_API_KEY", 
+          "LITELLM_BASE_URL", 
+          "ANTHROPIC_API_KEY", 
+          "RECRAFT_API_KEY",
+          "FREEPIK_API_KEY",
+          "DISCORD_MIDJOURNEY_BOT_TOKEN",
+          "DISCORD_MIDJOURNEY_APPLICATION_ID", 
+          "DISCORD_MIDJOURNEY_CHANNEL_ID",
+          "DISCORD_MIDJOURNEY_GUILD_ID",
+          "COMFYUI_URL",
+          "COMFYUI_API_KEY",
+          "OLLAMA_URL", 
+          "OLLAMA_API_KEY",
+          "LANGFUSE_PUBLIC_KEY",
+          "LANGFUSE_SECRET_KEY", 
+          "LANGFUSE_HOST",
+          "PROMPT_MODE"
+        ] : {
+          name      = secret_name
+          valueFrom = "${local.secret_arn}:${secret_name}::"
+        }
+      ]
     }
 
     # # add more containers here if needed
