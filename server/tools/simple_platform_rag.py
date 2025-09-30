@@ -3,11 +3,22 @@ from typing import List, Dict, Any
 from services.visual_ad_generation_service import AdCampaign, PlatformContextAssessment, PlatformContextSummary
 from services.config_service import config_service
 from langchain_openai import ChatOpenAI
+from langfuse import Langfuse
+import os
 from pydantic import SecretStr
 import logging
 from tools.simple_campaign_strategy_generator import extract_json_from_response
+from langfuse import Langfuse
+
+
+langfuse = Langfuse(
+    public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
+    secret_key=os.getenv("LANGFUSE_SECRET_KEY"),
+    host=os.getenv("LANGFUSE_HOST"),
+)
 
 logger = logging.getLogger(__name__)
+
 # Platform context mappings (new for agentic RAG)
 PLATFORM_CONTEXT = {
     "Deriv cTrader": "documents/platforms/Deriv cTrader_ Platform Guide.docx", 
@@ -172,9 +183,9 @@ def assess_context_needs(campaign: AdCampaign) -> PlatformContextAssessment:
     """Analyze campaign to determine if additional platform context is needed"""
         
     available_platforms = get_available_platforms()
-    system_prompt =f"""You are an expert marketing analyst. Your task is to analyze the given campaign strategy and product rules to determine if additional platform context would be beneficial for generating effective headlines and sub-headlines.
+    fallback_system_prompt =f"""You are an expert marketing analyst. Your task is to analyze the given campaign strategy and product rules to determine if additional platform context would be beneficial for generating effective headlines and sub-headlines.
 
-Available platforms for additional context: f{available_platforms}
+Available platforms for additional context: {available_platforms}
 
 Campaign Strategy:
 - Campaign Brief: {campaign.campaign_brief}
@@ -220,7 +231,14 @@ Respond with ONLY valid JSON that contains EXACTLY these four fields, nothing el
 </instructions>
 Example: If the campaign is about advanced trading tools for professional traders, platforms like "DerivX" or "Deriv MT5" might provide relevant context about sophisticated features.
 """
-
+    prompt = langfuse.get_prompt(name="simple_rag/access_context_need")
+    system_prompt = prompt.compile(
+        available_platforms=available_platforms,
+        campaign_brief=campaign.campaign_brief,
+        campaign_primary_objective=campaign.primary_objective,
+        campaign_brand_tone=campaign.brand_tone,
+        campaign_target_audience=campaign.target_audience,
+    )
     user_prompt = "Analyze this campaign and determine if platform-specific context is ESSENTIAL (not just helpful) for creating effective headlines. Only recommend fetching additional context if you have high confidence it will significantly impact campaign quality. "
 
 
@@ -281,7 +299,7 @@ def summarize_platform_context(
     """Summarize platform context based on campaign requirements"""
         
 
-    system_prompt = f"""You are an expert content analyst. Your task is to extract and summarize the most relevant information from the platform documentation that would be useful for creating headlines and sub-headlines for the given campaign.
+    fallback_system_prompt = f"""You are an expert content analyst. Your task is to extract and summarize the most relevant information from the platform documentation that would be useful for creating headlines and sub-headlines for the given campaign.
 
 Campaign Context:
 - Primary Objective: {campaign.primary_objective}
@@ -312,7 +330,14 @@ Respond with ONLY valid JSON that contains EXACTLY these four fields, nothing el
 }}
 </instructions>
 Keep the summary focused and actionable for headline generation."""
-
+    prompt = langfuse.get_prompt(name="simple_rag/summarizer")
+    system_prompt = prompt.compile(
+        campaign_primary_objective=campaign.primary_objective,
+        campaign_brand_tone=campaign.brand_tone,
+        campaign_target_audience=campaign.target_audience,
+        platform_content=platform_content,
+    )
+    logger.info(f"System prompt: {system_prompt}")
     user_prompt = "Summarize the platform context for campaign headline generation"
     
     try:

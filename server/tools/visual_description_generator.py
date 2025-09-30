@@ -11,10 +11,18 @@ from datetime import datetime
 from langchain_openai import ChatOpenAI
 import logging
 from services.config_service import config_service
+from langfuse import Langfuse
+import os
+
+langfuse = Langfuse(
+    public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
+    secret_key=os.getenv("LANGFUSE_SECRET_KEY"),
+    host=os.getenv("LANGFUSE_HOST"),
+)
 
 logger = logging.getLogger(__name__)
 
-IMAGE_GENERATION_PROMPT = """
+FALLBACK_IMAGE_GENERATION_PROMPT = """
 <objective>
 You are a highly imaginative creative director with a track record of award-winning social campaigns. 
 Core principle: Push beyond finance clichés into unexpected human moments that surprise and dont use common stock images.
@@ -498,15 +506,15 @@ def visual_description_generator_impl(
             max_tokens=openai_config.get('max_tokens', 8192)
         )
         
-        system_prompt = f"""
-        You are a highly imaginative creative director specializing in SALES-FOCUSED visual metaphors for financial trading products.
+        # fallback_system_prompt = f"""
+        # You are a highly imaginative creative director specializing in SALES-FOCUSED visual metaphors for financial trading products.
         
-        {IMAGE_GENERATION_PROMPT}
+        # {IMAGE_GENERATION_PROMPT}
         
-        Your task is to create a visual concept that SELLS the {product_name} product by making traders think "I NEED this product!"
-        Use product-specific visual metaphors that create EMOTIONAL CONNECTION to the headline's psychological hook.
-        Focus on making traders feel their current pain/frustration, then see the solution/relief.
-        """
+        # Your task is to create a visual concept that SELLS the {product_name} product by making traders think "I NEED this product!"
+        # Use product-specific visual metaphors that create EMOTIONAL CONNECTION to the headline's psychological hook.
+        # Focus on making traders feel their current pain/frustration, then see the solution/relief.
+        # """
         
         # Build product-specific context
         context_info = f"""
@@ -522,7 +530,7 @@ def visual_description_generator_impl(
         if concept_message:
             context_info += f"\nCONCEPT MESSAGE: {concept_message}"
         
-        user_prompt = f"""
+        fallback_user_prompt = f"""
         Create a SALES-FOCUSED visual description for {product_name} that makes traders think "I NEED this product!":
         
         {context_info}
@@ -581,6 +589,23 @@ def visual_description_generator_impl(
         
         Return the JSON exactly as specified in the template:
         """
+        IMAGE_GENERATION_PROMPT = langfuse.get_prompt(name="image_description_generator/IMAGE_GENERATION_PROMPT")
+        IMAGE_GENERATION_PROMPT = IMAGE_GENERATION_PROMPT.compile()
+        
+        system_prompt = langfuse.get_prompt(name="image_description_generator/system_prompt")
+        system_prompt = system_prompt.compile(
+            product_name=product_name,
+            IMAGE_GENERATION_PROMPT=IMAGE_GENERATION_PROMPT,
+        )
+
+        user_prompt = langfuse.get_prompt(name="image_description_generator/user_prompt")
+        user_prompt = user_prompt.compile(
+            product_name=product_name,
+            selected_method=selected_method,
+            selected_metaphors=selected_metaphors,
+            context_info=context_info,
+            headline=headline,
+        )
         
         response = llm.invoke([
             {"role": "system", "content": system_prompt},
