@@ -28,6 +28,7 @@ terraform {
 locals {
   images = jsondecode(var.images)
   # TODO put secret arn here
+  secret_arn = ""
 }
 
 # replace with real name
