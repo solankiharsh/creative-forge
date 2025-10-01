@@ -3,66 +3,65 @@ import sys
 import io
 from pathlib import Path
 from dotenv import load_dotenv
-from loguru import logger
 
-logger.info("🚀 Starting Creative Forge server...")
-logger.info(f"📍 Current working directory: {os.getcwd()}")
-logger.info(f"📍 Script location: {__file__}")
-logger.info(f"📍 Script parent: {Path(__file__).parent}")
-logger.info(f"📍 Project root: {Path(__file__).parent.parent}")
+print("🚀 Starting Creative Forge server...")
+print(f"📍 Current working directory: {os.getcwd()}")
+print(f"📍 Script location: {__file__}")
+print(f"📍 Script parent: {Path(__file__).parent}")
+print(f"📍 Project root: {Path(__file__).parent.parent}")
 
 # Log filesystem structure for debugging deployment
-logger.info("\n📁 Filesystem structure analysis:")
+print("\n📁 Filesystem structure analysis:")
 current_path = Path(__file__).parent
-logger.info(f"📂 Server directory ({current_path}):")
+print(f"📂 Server directory ({current_path}):")
 try:
     for item in current_path.iterdir():
-        logger.info(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
+        print(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
 except Exception as e:
-    logger.info(f"   ❌ Error reading server directory: {e}")
+    print(f"   ❌ Error reading server directory: {e}")
 
 project_root = Path(__file__).parent.parent
-logger.info(f"📂 Project root ({project_root}):")
+print(f"📂 Project root ({project_root}):")
 try:
     for item in project_root.iterdir():
-        logger.info(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
+        print(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
 except Exception as e:
-    logger.info(f"   ❌ Error reading project root: {e}")
+    print(f"   ❌ Error reading project root: {e}")
 
 # Check if we're in a container
-logger.info(f"\n🐳 Container detection:")
-logger.info(f"   - Is /app directory: {Path('/app').exists()}")
-logger.info(f"   - Is /app/.env file: {Path('/app/.env').exists()}")
-logger.info(f"   - Current user: {os.getenv('USER', 'unknown')}")
-logger.info(f"   - Home directory: {os.getenv('HOME', 'unknown')}")
+print(f"\n🐳 Container detection:")
+print(f"   - Is /app directory: {Path('/app').exists()}")
+print(f"   - Is /app/.env file: {Path('/app/.env').exists()}")
+print(f"   - Current user: {os.getenv('USER', 'unknown')}")
+print(f"   - Home directory: {os.getenv('HOME', 'unknown')}")
 
 # Log environment variables for AWS debugging
-logger.info(f"\n🔐 Environment variables analysis:")
+print(f"\n🔐 Environment variables analysis:")
 all_env = dict(os.environ)
-logger.info(f"   - Total environment variables: {len(all_env)}")
+print(f"   - Total environment variables: {len(all_env)}")
 
 # Check for AWS-specific environment variables
 aws_vars = {k: v for k, v in all_env.items() if any(keyword in k.upper() for keyword in ['AWS', 'ECS', 'TASK', 'CONTAINER'])}
 if aws_vars:
-    logger.info(f"   - AWS/ECS variables found: {len(aws_vars)}")
+    print(f"   - AWS/ECS variables found: {len(aws_vars)}")
     for k, v in aws_vars.items():
         # Don't log sensitive values, just show they exist
-        logger.info(f"     • {k}: {'***' if 'SECRET' in k or 'KEY' in k or 'TOKEN' in k else v}")
+        print(f"     • {k}: {'***' if 'SECRET' in k or 'KEY' in k or 'TOKEN' in k else v}")
 else:
-    logger.info(f"   - No AWS/ECS variables found")
+    print(f"   - No AWS/ECS variables found")
 
 # Check for our expected API keys
 api_key_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY', 'RECRAFT_API_KEY', 'LITELLM_API_KEY', 'FREEPIK_API_KEY']
-logger.info(f"   - API Key availability:")
+print(f"   - API Key availability:")
 for var in api_key_vars:
     value = os.getenv(var)
     if value:
-        logger.info(f"     ✅ {var}: {value[:10]}...")
+        print(f"     ✅ {var}: {value[:10]}...")
     else:
-        logger.info(f"     ❌ {var}: Not found")
+        print(f"     ❌ {var}: Not found")
 
 # Load environment variables from .env file - try multiple locations
-logger.info(f"\n📄 .env file loading:")
+print(f"\n📄 .env file loading:")
 env_paths = [
     Path(__file__).parent.parent / ".env",  # Project root (../env from server/main.py)
     Path(__file__).parent / ".env",  # Server directory
@@ -70,32 +69,32 @@ env_paths = [
     Path(".env"),  # Current working directory
 ]
 
-logger.info(f"   - Checking .env file locations:")
+print(f"   - Checking .env file locations:")
 for i, env_path in enumerate(env_paths, 1):
     exists = env_path.exists()
-    logger.info(f"     {i}. {env_path}: {'✅ EXISTS' if exists else '❌ Not found'}")
+    print(f"     {i}. {env_path}: {'✅ EXISTS' if exists else '❌ Not found'}")
     if exists:
         try:
             size = env_path.stat().st_size
-            logger.info(f"        📊 Size: {size} bytes")
+            print(f"        📊 Size: {size} bytes")
         except Exception as e:
-            logger.info(f"        ❌ Error reading file stats: {e}")
+            print(f"        ❌ Error reading file stats: {e}")
 
 env_loaded = False
 for env_path in env_paths:
     if env_path.exists():
         try:
             load_dotenv(env_path)
-            logger.info(f"✅ Loaded environment variables from {env_path}")
+            print(f"✅ Loaded environment variables from {env_path}")
             env_loaded = True
             break
         except Exception as e:
-            logger.info(f"❌ Error loading {env_path}: {e}")
+            print(f"❌ Error loading {env_path}: {e}")
             continue
 
 if not env_loaded:
     # If no .env file found, that's okay - use environment variables from container
-    logger.info("ℹ️ No .env file found, using container environment variables")
+    print("ℹ️ No .env file found, using container environment variables")
     
     # In deployment, let's check if we have the expected variables anyway
     found_vars = []
@@ -104,19 +103,19 @@ if not env_loaded:
             found_vars.append(var)
     
     if found_vars:
-        logger.info(f"✅ Found {len(found_vars)} API keys in environment: {found_vars}")
+        print(f"✅ Found {len(found_vars)} API keys in environment: {found_vars}")
     else:
-        logger.info("⚠️ No API keys found in environment variables")
+        print("⚠️ No API keys found in environment variables")
 
-logger.info("🎯 Environment loading complete, starting application...\n")
+print("🎯 Environment loading complete, starting application...\n")
 
 # Ensure stdout and stderr use utf-8 encoding to prevent emoji logs from crashing python server
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8")
-logger.info('Importing websocket_router')
+print('Importing websocket_router')
 from routers.websocket_router import *  # DO NOT DELETE THIS LINE, OTHERWISE, WEBSOCKET WILL NOT WORK
 
-logger.info('Importing routers')
+print('Importing routers')
 from routers import (
     internal_tools_router,
     config_router,
@@ -124,7 +123,7 @@ from routers import (
     root_router,
     workspace,
     canvas,
-    # ssl_test,
+    ssl_test,
     chat_router,
     settings,
     tool_confirmation,
@@ -145,39 +144,39 @@ from starlette.responses import Response
 import socketio.asgi  # type: ignore
 from starlette.requests import Request
 
-logger.info('Importing websocket_state')
+print('Importing websocket_state')
 from services.websocket_state import sio
 
-logger.info('Importing websocket_service')
+print('Importing websocket_service')
 from services.websocket_service import broadcast_init_done
 
-logger.info('Importing config_service')
+print('Importing config_service')
 from services.config_service import config_service
 
-logger.info('Importing tool_service')
+print('Importing tool_service')
 from services.tool_service import tool_service
 
-logger.info('Importing ad generation services')
+print('Importing ad generation services')
 from services.claude_service import claude_service
 from services.compliance_service import compliance_service
 from services.document_service import document_service
 from services.ad_generation_config import ad_generation_config
 
-logger.info('Importing logging service')
+print('Importing logging service')
 from services.supabase_logging_service import supabase_logging_service
 
 
 async def initialize():
-    logger.info('Initializing config_service')
+    print('Initializing config_service')
     await config_service.initialize()
     
-    logger.info('Initializing Supabase logging service')
+    print('Initializing Supabase logging service')
     await supabase_logging_service.initialize()
-    logger.info('Initializing broadcast_init_done')
+    print('Initializing broadcast_init_done')
     await broadcast_init_done()
-    logger.info('Initializing claude_service')
+    print('Initializing claude_service')
     await claude_service.initialize()
-    logger.info("Initializing ad_generation_config")
+    print("Initializing ad_generation_config")
     # ad_generation_config is initialized automatically when imported
 
 root_dir = os.path.dirname(__file__)
@@ -193,7 +192,7 @@ async def lifespan(app: FastAPI):
     # onshutdown
 
 
-logger.info('Creating FastAPI app')
+print('Creating FastAPI app')
 app = FastAPI(lifespan=lifespan)
 
 # Add CORS middleware
@@ -211,14 +210,14 @@ app.add_middleware(
 )
 
 # Include routers
-logger.info('Including routers')
+print('Including routers')
 app.include_router(config_router.router)
 app.include_router(settings.router)
 app.include_router(root_router.router)
 app.include_router(canvas.router)
 app.include_router(workspace.router)
 app.include_router(image_router.router)
-# app.include_router(ssl_test.router)
+app.include_router(ssl_test.router)
 app.include_router(chat_router.router)
 app.include_router(tool_confirmation.router)
 app.include_router(template_router.router)
@@ -267,9 +266,9 @@ react_build_dir = os.environ.get(
 react_build_exists = os.path.exists(react_build_dir)
 react_index_exists = os.path.exists(os.path.join(react_build_dir, "index.html"))
 
-logger.info(f"React build directory: {react_build_dir}")
-logger.info(f"React build exists: {react_build_exists}")
-logger.info(f"React index.html exists: {react_index_exists}")
+print(f"React build directory: {react_build_dir}")
+print(f"React build exists: {react_build_exists}")
+print(f"React index.html exists: {react_index_exists}")
 
 
 # No cache static file class
