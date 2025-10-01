@@ -28,7 +28,7 @@ async def generate_simple_image(visual_description: str, aspect_ratio: str) -> D
     Returns:
         Dict containing base64 image data and metadata
     """
-    
+
     # Check for required environment variables
     if not GOOGLE_API_KEY:
         error_msg = "GOOGLE_API_KEY not found in environment variables. Please set it in your .env file."
@@ -55,19 +55,15 @@ async def generate_simple_image(visual_description: str, aspect_ratio: str) -> D
         # Prepare payload for Google Imagen API
 
         extra_prompt = """
-                UNIVERSAL POSITIONING RULE:
+        Follow the visual description exactly as written. 
+        No text overlays, logos, watermarks, percentages, or labels in the image. 
+        Focus on making all described elements clearly visible and logically consistent. 
+        Ensure spatial relationships and physics make sense. 
+        If specific objects, actions, or details are mentioned, they must be clearly depicted. 
+        Maintain photorealistic quality without adding elements not mentioned in the description.
 
-                NO EXCEPTIONS. If it's visible and focused, it stays below 60%.
-
-                FRAMING: Wide shot with everything compressed into bottom portion.
-
-                THIS APPLIES TO:
-                - Every object (coins, bars, money)
-                - Every human element (hands, heads, full bodies)
-                - Every prop (scales, safes, containers)
-                - Every environmental detail
-                - Every shadow and reflection
-                """
+        Visual description: \n 
+        """
         # extra_prompt = ""
                 
         payload = {

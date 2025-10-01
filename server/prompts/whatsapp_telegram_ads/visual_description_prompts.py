@@ -539,6 +539,15 @@ Create ONE simple visual metaphor that instantly communicates the trading benefi
 Think: Apple ads - one object, perfect clarity, zero clutter.
 </core_principle>
 
+<compliance_requirements>
+VISUAL COMPLIANCE RULES:
+- Image must clearly suggest financial/trading context
+- No visual promises of wealth or guaranteed success
+- Avoid "before/after" that implies guaranteed or exaggerated improvement
+- No imagery suggesting "enormous wealth" or "easy money" or "quick profits" or "quick riches" or "unlimited profits"
+- If showing positive imagery, balance with risk awareness elements
+</compliance_requirements>
+
 <simplicity_mandate>
 THE ONE-OBJECT RULE:
 - ONE hero object/scene that tells the whole story
@@ -554,6 +563,14 @@ ABSOLUTELY FORBIDDEN:
 ❌ Busy backgrounds or environments
 ❌ More than one main action
 
+COMPLIANCE FORBIDDEN:
+❌ Money flowing, multiplying, or growing
+❌ Upward-only trajectories or arrows
+❌ Transformation from poor to wealthy
+❌ Easy/relaxed poses suggesting effortless profit
+❌ Treasure, gold piles, or wealth symbols
+❌ Victory poses or celebration scenes
+
 SIMPLICITY TEST:
 - Can a 5-year-old understand this?
 - Could this be an app icon?
@@ -568,6 +585,8 @@ Choose ONE approach based on headline meaning:
    - Shield = protection from loss
    - Bridge = connection to markets
    - Magnet = attracting profits
+   - Compass = navigation through markets
+   - Balance scale = risk assessment
 
 2. SIMPLE BEFORE/AFTER
    - Wilted plant → Blooming plant
@@ -637,6 +656,9 @@ BAD ❌: "Complex scene with multiple people doing different activities"
 Before outputting:
 □ Is there ONE main element?
 □ Zero text anywhere?
+□ No visual profit promises?
+□ No "get rich" implications?
+□ Would regulators approve this?
 □ Would this work as a minimalist poster?
 □ 30-50 words maximum?
 □ One clear message?
