@@ -1162,7 +1162,15 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
                 
                 # Convert response to our compliance model with proper error handling
                 try:
-                    category = ComplianceCategory(compliance_response["category"])
+                    # Handle prefixed categories like "CommunicationAndTransparency: Include Risk Disclaimers"
+                    category_str = compliance_response["category"]
+                    
+                    # Strip prefix if present (everything before colon + space)
+                    if ": " in category_str:
+                        category_str = category_str.split(": ", 1)[1]  # Get part after first ": "
+                        logger.info(f"Stripped category prefix, using: {category_str}")
+                    
+                    category = ComplianceCategory(category_str)
                 except ValueError as e:
                     raise ValueError(f"Unknown compliance category '{compliance_response['category']}' returned by Cobocop API. Supported categories: {[c.value for c in ComplianceCategory]}")
                 

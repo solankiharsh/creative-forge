@@ -24,6 +24,9 @@ from services.compliance_service import compliance_service
 from tools.utils.image_generation_core import generate_image_with_provider
 from services.config_service import config_service
 import base64
+from dotenv import load_dotenv
+import random
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 
@@ -876,7 +879,7 @@ class VisualAdGenerationService:
             
             # Step 3: Generate multiple headlines directly (no concept layer)
             step3_start = time.time()
-            from tools.advanced_headline_generator import advanced_headline_generator_impl
+            from tools.chat_ads_headline_generator import advanced_headline_generator_impl
             
             # Pass extracted parameters directly to headline generation
             headlines_result = advanced_headline_generator_impl(
@@ -898,11 +901,6 @@ class VisualAdGenerationService:
             
             # Step 4: Generate copy and images for each headline IN PARALLEL
             step4_start = time.time()
-            from tools.copy_text_generator import copy_text_generator_func
-            from tools.visual_description_generator import visual_description_generator_func
-            from tools.simple_image_generator import generate_simple_image
-            from tools.simple_copy_refiner import generate_final_copy, finalize_copy
-            from tools.overlay_text_on_image import create_branded_ad
             import base64
 
             # Add product_name to extracted_params for copy generation
@@ -997,7 +995,7 @@ class VisualAdGenerationService:
         ad_start_time = time.time()
         logger.info(f"Starting processing for ad {index+1}: {headline_text}")
         
-        from tools.copy_text_generator import copy_text_generator_func
+        from tools.copy_text_generator import generate_copy
         from tools.visual_description_generator import visual_description_generator_func
         from tools.simple_image_generator import generate_simple_image
         from tools.simple_copy_refiner import finalize_copy
@@ -1005,7 +1003,7 @@ class VisualAdGenerationService:
         
         # Generate subheadline and copy text using specific extracted parameters and platform context
         copy_start = time.time()
-        copy_result = copy_text_generator_func(
+        copy_result = generate_copy(
             product_name=product_name,
             headline=headline_text,
             extracted_params=extracted_params,
@@ -1032,7 +1030,9 @@ class VisualAdGenerationService:
             target_audience=extracted_params['target_audience_segments'],
             brand_voice=extracted_params['brand_voice'],
             headline=headline_text,
-            concept_message=extracted_params['core_concept']
+            sub_headline=sub_headline,
+            concept_message=extracted_params['core_concept'],
+            simple_image=random.choices([True, False], weights=[40, 60])[0]
         )
         
         if not visual_result.get("success", False):
@@ -1099,7 +1099,7 @@ class VisualAdGenerationService:
         # final_copy = generate_final_copy("confidence", campaign, enhanced_copy)
         final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
         
-        disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
+        disclaimer = "Your capital is at risk. Not investment advice."
         
         # Create branded ad with compliance checking
         processing_start = time.time()

@@ -3,11 +3,23 @@ from typing import List, Dict, Any
 from services.visual_ad_generation_service import AdCampaign, PlatformContextAssessment, PlatformContextSummary
 from services.config_service import config_service
 from langchain_openai import ChatOpenAI
+from langfuse import Langfuse
+import os
 from pydantic import SecretStr
 import logging
+from prompts.whatsapp_telegram_ads.simple_rag_prompts import get_summarize_platform_context_system_prompt, get_access_context_need_system_prompt
 from tools.simple_campaign_strategy_generator import extract_json_from_response
+from utils.prompt_utils import get_prompt_with_fallback
+
+
+langfuse = Langfuse(
+    public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
+    secret_key=os.getenv("LANGFUSE_SECRET_KEY"),
+    host=os.getenv("LANGFUSE_HOST"),
+)
 
 logger = logging.getLogger(__name__)
+
 # Platform context mappings (new for agentic RAG)
 PLATFORM_CONTEXT = {
     "Deriv cTrader": "documents/platforms/Deriv cTrader_ Platform Guide.docx", 
@@ -172,46 +184,23 @@ def assess_context_needs(campaign: AdCampaign) -> PlatformContextAssessment:
     """Analyze campaign to determine if additional platform context is needed"""
         
     available_platforms = get_available_platforms()
-    system_prompt =f"""You are an expert marketing analyst. Your task is to analyze the given campaign strategy and product rules to determine if additional platform context would be beneficial for generating effective headlines and sub-headlines.
+    # Get System Prompt
+    system_prompt = get_prompt_with_fallback(
+        langfuse,
+        "simple_rag/access_context_need",
+        lambda: get_access_context_need_system_prompt(campaign, available_platforms),
+        compile_params={
+            "available_platforms": available_platforms,
+            "campaign_brief": campaign.campaign_brief,
+            "campaign_primary_objective": campaign.primary_objective,
+            "campaign_brand_tone": campaign.brand_tone,
+            "campaign_target_audience": campaign.target_audience
+        },
+        prompt_type="system"
+    )
 
-Available platforms for additional context: f{available_platforms}
-
-Campaign Strategy:
-- Campaign Brief: {campaign.campaign_brief}
-- Primary Objective: {campaign.primary_objective}
-- Brand Tone: {campaign.brand_tone}
-- Target Audience: {campaign.target_audience}
-
-
-Analyze the campaign requirements and determine:
-1. Does this campaign need additional platform-specific context to create compelling headlines?
-2. Which platforms (if any) would provide relevant context?
-3. Why would this additional context be beneficial?
-
-Consider factors like:
-- Whether the campaign targets specific trading platforms or features
-- If the brand tone suggests platform-specific messaging
-- Whether the target audience would benefit from platform-specific benefits
-- If the product rules mention platform-specific compliance requirements
-
-
-Respond in JSON format with:
-- "needs_additional_context": boolean
-- "relevant_platforms": array of platform names (empty if none needed)
-- "reasoning": string explaining your decision
-
-<instructions>
-Respond with ONLY valid JSON that contains EXACTLY these four fields, nothing else. No explanations or commentary. Example format:
-{{
-  "needs_additional_context":True,
-  "relevant_platforms": []
-  "reasoning": ""
-}}
-</instructions>
-Example: If the campaign is about advanced trading tools for professional traders, platforms like "DerivX" or "Deriv MT5" might provide relevant context about sophisticated features.
-"""
-
-    user_prompt = "Analyze this campaign and determine platform context needs"
+    # Get User Prompt
+    user_prompt = "Analyze this campaign and determine if platform-specific context is ESSENTIAL (not just helpful) for creating effective headlines. Only recommend fetching additional context if you have high confidence it will significantly impact campaign quality. "
 
 
     try:
@@ -269,40 +258,21 @@ def summarize_platform_context(
         campaign: AdCampaign
     ) -> PlatformContextSummary:
     """Summarize platform context based on campaign requirements"""
-        
+    # Get System Prompt
+    system_prompt = get_prompt_with_fallback(
+        langfuse,
+        "simple_rag/summarizer",
+        lambda: get_summarize_platform_context_system_prompt(campaign, platform_content),
+        compile_params={
+            "campaign_primary_objective": campaign.primary_objective,
+            "campaign_brand_tone": campaign.brand_tone,
+            "campaign_target_audience": campaign.target_audience,
+            "platform_content": platform_content
+        },
+        prompt_type="system"
+    )
 
-    system_prompt = f"""You are an expert content analyst. Your task is to extract and summarize the most relevant information from the platform documentation that would be useful for creating headlines and sub-headlines for the given campaign.
-
-Campaign Context:
-- Primary Objective: {campaign.primary_objective}
-- Brand Tone: {campaign.brand_tone}
-- Target Audience: {campaign.target_audience}
-
-Platform Documentation:
-{platform_content}
-
-Extract and summarize:
-1. Key features and capabilities that align with the campaign objective
-2. Unique selling points that would resonate with the target audience
-3. Platform-specific benefits that match the brand tone
-4. Technical capabilities that support the campaign goals
-
-Focus on information that would help create compelling, platform-specific headlines and sub-headlines.
-
-Respond in JSON format with:
-- "platform_name": the platform name
-- "relevant_content": a concise summary (2-3 sentences) of the most relevant information
-- "key_features": array of 3-5 key features/benefits that align with the campaign
-<instructions>
-Respond with ONLY valid JSON that contains EXACTLY these four fields, nothing else. No explanations or commentary. Example format:
-{{
-  "platform_name":True,
-  "relevant_content": []
-  "key_features": ""
-}}
-</instructions>
-Keep the summary focused and actionable for headline generation."""
-
+    # Get User Prompt
     user_prompt = "Summarize the platform context for campaign headline generation"
     
     try:

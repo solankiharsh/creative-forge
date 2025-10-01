@@ -37,7 +37,8 @@ class ComplianceCategory(str, Enum):
     INCLUDE_RISK_DISCLAIMERS = "Include Risk Disclaimers"
     BE_CLEAR_ABOUT_PARTNERSHIPS = "Be Clear About Partnerships"
     DO_NOT_IMPERSONATE_DERIV = "Do Not Impersonate Deriv"
-    
+    COMMUNICATION_AND_TRANSPARENCY = "CommunicationAndTransparency - No False Promises"
+
     # API returns this with a typo, so we need to handle it
     NO_INAPPROPRIATE_CONTENT_TYPO = "No Inapproriate Content"
 
