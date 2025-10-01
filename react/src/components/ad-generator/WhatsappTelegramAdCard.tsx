@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { WhatsAppTelegramAd } from '@/types/types'
-import { MessageSquare, Info, ArrowLeft, CheckCircle, XCircle, AlertTriangle, Download } from 'lucide-react'
+import { MessageSquare, Info, ArrowLeft, CheckCircle, XCircle, AlertTriangle, Download, Edit3 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -11,49 +11,158 @@ interface WhatsappTelegramAdCardProps {
     index: number
 }
 
-// Component to render HTML content with clickable links
-function ClickableHtmlContent({ htmlContent }: { htmlContent: string }) {
-    // Parse HTML and convert anchor tags to clickable React elements
+// Component to render HTML content with clickable and editable links
+function ClickableHtmlContent({
+    htmlContent,
+    onUrlChange
+}: {
+    htmlContent: string
+    onUrlChange?: (oldUrl: string, newUrl: string) => void
+}) {
+    const [editingUrl, setEditingUrl] = useState<string | null>(null)
+    const [tempUrl, setTempUrl] = useState<string>('')
+
+    // Function to validate if a string is a valid URL
+    const isValidUrl = (string: string) => {
+        try {
+            const url = new URL(string)
+            return url.protocol === 'http:' || url.protocol === 'https:'
+        } catch (_) {
+            return false
+        }
+    }
+
+    // Parse HTML and convert anchor tags or plain URLs to clickable React elements
     const parseHtmlToReact = (html: string) => {
         const parts: React.ReactNode[] = []
         let lastIndex = 0
 
-        // Find all anchor tags
+        // First, try to find HTML anchor tags
         const anchorRegex = /<a[^>]+href=["']([^"']+)["'][^>]*>([^<]+)<\/a>/gi
+
+        // If no anchor tags found, look for plain URLs
+        const urlRegex = /(https?:\/\/[^\s]+)/gi
+
+        let matches: Array<{
+            type: 'html' | 'plain'
+            index: number
+            length: number
+            url: string
+            text: string
+        }> = []
         let match
 
+        // Check for HTML anchor tags first
         while ((match = anchorRegex.exec(html)) !== null) {
-            // Add text before the anchor tag
-            if (match.index > lastIndex) {
-                const beforeText = html.slice(lastIndex, match.index)
+            matches.push({
+                type: 'html',
+                index: match.index,
+                length: match[0].length,
+                url: match[1],
+                text: match[2]
+            })
+        }
+
+        // If no HTML tags found, look for plain URLs
+        if (matches.length === 0) {
+            while ((match = urlRegex.exec(html)) !== null) {
+                matches.push({
+                    type: 'plain',
+                    index: match.index,
+                    length: match[0].length,
+                    url: match[1],
+                    text: match[1] // For plain URLs, text is same as URL
+                })
+            }
+        }
+
+        // Sort matches by index
+        matches.sort((a, b) => a.index - b.index)
+
+        // Process matches
+        matches.forEach((matchItem, matchIndex) => {
+            // Add text before the match
+            if (matchItem.index > lastIndex) {
+                const beforeText = html.slice(lastIndex, matchItem.index)
                 if (beforeText) {
                     parts.push(beforeText)
                 }
             }
 
-            // Add the clickable link
-            const url = match[1]
-            const linkText = match[2]
-            parts.push(
-                <a
-                    key={match.index}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-400 hover:text-blue-300 underline cursor-pointer"
-                    onClick={(e) => {
-                        e.preventDefault()
-                        window.open(url, '_blank', 'noopener,noreferrer')
-                    }}
-                >
-                    {linkText}
-                </a>
-            )
+            // Check if this URL is being edited
+            if (editingUrl === matchItem.url) {
+                // Show input field
+                parts.push(
+                    <input
+                        key={`edit-${matchItem.index}`}
+                        type="text"
+                        value={tempUrl}
+                        onChange={(e) => setTempUrl(e.target.value)}
+                        onBlur={() => {
+                            if (tempUrl !== matchItem.url && tempUrl.trim() !== '' && isValidUrl(tempUrl.trim())) {
+                                onUrlChange?.(matchItem.url, tempUrl.trim())
+                            } else {
+                                // If empty or invalid URL, revert to original URL
+                                setTempUrl(matchItem.url)
+                            }
+                            setEditingUrl(null)
+                        }}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                if (tempUrl !== matchItem.url && tempUrl.trim() !== '' && isValidUrl(tempUrl.trim())) {
+                                    onUrlChange?.(matchItem.url, tempUrl.trim())
+                                } else {
+                                    // If empty or invalid URL, revert to original URL
+                                    setTempUrl(matchItem.url)
+                                }
+                                setEditingUrl(null)
+                            }
+                            if (e.key === 'Escape') {
+                                setTempUrl(matchItem.url) // Reset to original
+                                setEditingUrl(null)
+                            }
+                        }}
+                        className={`bg-slate-700 rounded px-2 py-1 text-sm w-full max-w-[300px] min-w-[150px] ${tempUrl.trim() === '' || isValidUrl(tempUrl.trim())
+                            ? 'text-blue-400 border border-blue-500'
+                            : 'text-red-400 border border-red-500'
+                            }`}
+                        autoFocus
+                    />
+                )
+            } else {
+                // Show link with edit button on hover
+                parts.push(
+                    <span key={`link-${matchItem.index}`} className="group inline-flex items-center gap-1">
+                        <a
+                            href={matchItem.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-400 hover:text-blue-300 underline cursor-pointer break-all"
+                            onClick={(e) => {
+                                e.preventDefault()
+                                window.open(matchItem.url, '_blank', 'noopener,noreferrer')
+                            }}
+                        >
+                            {matchItem.text}
+                        </a>
+                        <button
+                            onClick={() => {
+                                setTempUrl(matchItem.url)
+                                setEditingUrl(matchItem.url)
+                            }}
+                            className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-200 ml-1 p-1 rounded hover:bg-slate-700 transition-opacity"
+                            title="Edit link"
+                        >
+                            <Edit3 className="w-3 h-3" />
+                        </button>
+                    </span>
+                )
+            }
 
-            lastIndex = match.index + match[0].length
-        }
+            lastIndex = matchItem.index + matchItem.length
+        })
 
-        // Add remaining text after the last anchor tag
+        // Add remaining text after the last match
         if (lastIndex < html.length) {
             const remainingText = html.slice(lastIndex)
             if (remainingText) {
@@ -67,7 +176,7 @@ function ClickableHtmlContent({ htmlContent }: { htmlContent: string }) {
     const reactContent = parseHtmlToReact(htmlContent)
 
     return (
-        <p className="text-slate-200 leading-relaxed whitespace-pre-wrap">
+        <p className="text-slate-200 leading-relaxed whitespace-pre-wrap break-words overflow-wrap-anywhere">
             {reactContent}
         </p>
     )
@@ -78,6 +187,7 @@ export default function WhatsappTelegramAdCard({
     index
 }: WhatsappTelegramAdCardProps) {
     const [isFlipped, setIsFlipped] = useState(false)
+    const [modifiedCopy, setModifiedCopy] = useState(ad.copy)
 
     // Debug compliance data
     console.log('🔍 Ad Card Compliance Data:', {
@@ -91,6 +201,12 @@ export default function WhatsappTelegramAdCard({
 
     const handleFlip = () => {
         setIsFlipped(!isFlipped)
+    }
+
+    const handleUrlChange = (oldUrl: string, newUrl: string) => {
+        // Replace the URL in the copy text
+        const updatedCopy = modifiedCopy.replace(oldUrl, newUrl)
+        setModifiedCopy(updatedCopy)
     }
 
     const handleDownload = async () => {
@@ -121,10 +237,10 @@ export default function WhatsappTelegramAdCard({
                     URL.revokeObjectURL(url)
                 }
 
-                // Copy ad text to clipboard
-                if (ad.copy) {
-                    await navigator.clipboard.writeText(ad.copy)
-                    toast.success('Image downloaded and copy text copied to clipboard!')
+                // Copy modified ad text to clipboard
+                if (modifiedCopy) {
+                    await navigator.clipboard.writeText(modifiedCopy)
+                    toast.success('Image downloaded and modified copy text copied to clipboard!')
                 } else {
                     toast.success('Image downloaded successfully!')
                 }
@@ -255,9 +371,15 @@ export default function WhatsappTelegramAdCard({
 
                             {/* Copy Section */}
                             <div className="space-y-3">
-                                {/* Main copy with clickable inline links */}
-                                <div>
-                                    <ClickableHtmlContent htmlContent={ad.copy} />
+                                {/* Main copy with clickable and editable inline links */}
+                                <div className="relative">
+                                    <ClickableHtmlContent
+                                        htmlContent={modifiedCopy}
+                                        onUrlChange={handleUrlChange}
+                                    />
+                                    <div className="mt-2 text-xs text-slate-400">
+                                        💡 Hover over links to edit them
+                                    </div>
                                 </div>
                             </div>
 
