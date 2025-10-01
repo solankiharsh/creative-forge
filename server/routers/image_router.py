@@ -244,7 +244,17 @@ async def check_image_compliance(request: ComplianceCheckRequest):
         
         # Convert response to our compliance model with proper error handling
         try:
-            category = ComplianceCategory(compliance_response["category"])
+            # Handle prefixed categories with either ": " or " - " separators
+            category_str = compliance_response["category"]
+            
+            # Strip any prefix before the actual category name
+            if " - " in category_str or ": " in category_str:
+                # Normalize both separators to " - " then split
+                parts = category_str.replace(": ", " - ").split(" - ", 1)
+                if len(parts) == 2:
+                    category_str = parts[1].strip()
+            
+            category = ComplianceCategory(category_str)
         except ValueError as e:
             raise ValueError(f"Unknown compliance category '{compliance_response['category']}' returned by Cobocop API. Supported categories: {[c.value for c in ComplianceCategory]}")
         
@@ -320,7 +330,17 @@ async def check_multiple_images_compliance(
                 
                 # Convert response to our compliance model with proper error handling
                 try:
-                    category = ComplianceCategory(compliance_response["category"])
+                    # Handle prefixed categories with either ": " or " - " separators
+                    category_str = compliance_response["category"]
+                    
+                    # Strip any prefix before the actual category name
+                    if " - " in category_str or ": " in category_str:
+                        # Normalize both separators to " - " then split
+                        parts = category_str.replace(": ", " - ").split(" - ", 1)
+                        if len(parts) == 2:
+                            category_str = parts[1].strip()
+                    
+                    category = ComplianceCategory(category_str)
                 except ValueError as e:
                     raise ValueError(f"Unknown compliance category '{compliance_response['category']}' returned by Cobocop API. Supported categories: {[c.value for c in ComplianceCategory]}")
                 
