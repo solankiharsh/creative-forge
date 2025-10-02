@@ -5,6 +5,7 @@ import { WhatsAppTelegramAd } from '@/types/types'
 import { MessageSquare, Info, ArrowLeft, CheckCircle, XCircle, AlertTriangle, Download, Edit3 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { validateReferralUrl } from '@/utils/referralUrlValidator'
 
 interface WhatsappTelegramAdCardProps {
     ad: WhatsAppTelegramAd
@@ -21,6 +22,7 @@ function ClickableHtmlContent({
 }) {
     const [editingUrl, setEditingUrl] = useState<string | null>(null)
     const [tempUrl, setTempUrl] = useState<string>('')
+    const [urlValidationError, setUrlValidationError] = useState<string>('')
 
     // Function to validate if a string is a valid URL
     const isValidUrl = (string: string) => {
@@ -91,43 +93,74 @@ function ClickableHtmlContent({
 
             // Check if this URL is being edited
             if (editingUrl === matchItem.url) {
-                // Show input field
+                // Validate without triggering state update during render
+                const validationResult = validateReferralUrl(tempUrl)
+                const isUrlValid = validationResult.isValid
+
                 parts.push(
-                    <input
-                        key={`edit-${matchItem.index}`}
-                        type="text"
-                        value={tempUrl}
-                        onChange={(e) => setTempUrl(e.target.value)}
-                        onBlur={() => {
-                            if (tempUrl !== matchItem.url && tempUrl.trim() !== '' && isValidUrl(tempUrl.trim())) {
-                                onUrlChange?.(matchItem.url, tempUrl.trim())
-                            } else {
-                                // If empty or invalid URL, revert to original URL
-                                setTempUrl(matchItem.url)
-                            }
-                            setEditingUrl(null)
-                        }}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                                if (tempUrl !== matchItem.url && tempUrl.trim() !== '' && isValidUrl(tempUrl.trim())) {
+                    <div key={`edit-container-${matchItem.index}`} className="inline-flex flex-col gap-1 my-1">
+                        <input
+                            key={`edit-${matchItem.index}`}
+                            type="text"
+                            value={tempUrl}
+                            onChange={(e) => {
+                                const newValue = e.target.value
+                                setTempUrl(newValue)
+                                // Update error state in event handler (not during render)
+                                const result = validateReferralUrl(newValue)
+                                setUrlValidationError(result.errorMessage)
+                            }}
+                            onBlur={() => {
+                                const result = validateReferralUrl(tempUrl.trim())
+                                if (tempUrl !== matchItem.url && tempUrl.trim() !== '' && result.isValid) {
                                     onUrlChange?.(matchItem.url, tempUrl.trim())
+                                    setEditingUrl(null)
+                                    setUrlValidationError('')
                                 } else {
-                                    // If empty or invalid URL, revert to original URL
-                                    setTempUrl(matchItem.url)
+                                    // If invalid URL, show error toast and keep edit mode open
+                                    if (!result.isValid) {
+                                        toast.error(`Invalid referral link: ${result.errorMessage}`)
+                                        setUrlValidationError(result.errorMessage)
+                                    } else {
+                                        // If URL unchanged, just close edit mode
+                                        setEditingUrl(null)
+                                        setUrlValidationError('')
+                                    }
                                 }
-                                setEditingUrl(null)
-                            }
-                            if (e.key === 'Escape') {
-                                setTempUrl(matchItem.url) // Reset to original
-                                setEditingUrl(null)
-                            }
-                        }}
-                        className={`bg-slate-700 rounded px-2 py-1 text-sm w-full max-w-[300px] min-w-[150px] ${tempUrl.trim() === '' || isValidUrl(tempUrl.trim())
-                            ? 'text-blue-400 border border-blue-500'
-                            : 'text-red-400 border border-red-500'
-                            }`}
-                        autoFocus
-                    />
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    const result = validateReferralUrl(tempUrl.trim())
+                                    if (tempUrl !== matchItem.url && tempUrl.trim() !== '' && result.isValid) {
+                                        onUrlChange?.(matchItem.url, tempUrl.trim())
+                                        setEditingUrl(null)
+                                        setUrlValidationError('')
+                                    } else {
+                                        // If invalid URL, show error toast and keep edit mode open
+                                        if (!result.isValid) {
+                                            toast.error(`Invalid referral link: ${result.errorMessage}`)
+                                            setUrlValidationError(result.errorMessage)
+                                        }
+                                    }
+                                }
+                                if (e.key === 'Escape') {
+                                    setTempUrl(matchItem.url) // Reset to original
+                                    setEditingUrl(null)
+                                    setUrlValidationError('')
+                                }
+                            }}
+                            className={`bg-slate-700 rounded px-2 py-1 text-sm w-full max-w-[400px] min-w-[200px] ${isUrlValid
+                                ? 'text-blue-400 border border-blue-500'
+                                : 'text-red-400 border-2 border-red-500'
+                                }`}
+                            autoFocus
+                        />
+                        {!isUrlValid && validationResult.errorMessage && (
+                            <span className="text-red-400 text-xs max-w-[400px] px-2">
+                                {validationResult.errorMessage}
+                            </span>
+                        )}
+                    </div>
                 )
             } else {
                 // Show link with edit button on hover
