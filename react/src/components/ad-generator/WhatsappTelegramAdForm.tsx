@@ -57,7 +57,7 @@ export default function WhatsappTelegramAdForm({
 }: WhatsappTelegramAdFormProps) {
     const [selectedCategory, setSelectedCategory] = useState('Vanilla Options')
     const [selectedSubcategory, setSelectedSubcategory] = useState('')
-    const [referralUrl, setReferralUrl] = useState('http://google.com')
+    const [referralUrl, setReferralUrl] = useState('')
     const [showAdvanced, setShowAdvanced] = useState(false)
 
     // Enhanced options state - simplified
@@ -235,14 +235,14 @@ export default function WhatsappTelegramAdForm({
                 {/* Referral URL */}
                 <div className="bg-white rounded-lg p-6 border border-slate-200">
                     <Label htmlFor="referral-url" className="text-slate-900 font-medium text-sm mb-2 block">
-                        Referral URL
+                        Referral URL <span className="text-red-500">*</span>
                     </Label>
                     <Input
                         id="referral-url"
-                        type="url"
+                        type="text"
                         value={referralUrl}
                         onChange={(e) => setReferralUrl(e.target.value)}
-                        placeholder="https://example.com"
+                        placeholder="Please enter valid referral link"
                         className="h-11 bg-white border-slate-300 focus:border-blue-500 rounded-lg text-slate-900"
                         required
                     />

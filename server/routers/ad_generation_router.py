@@ -23,6 +23,7 @@ from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 from services.supabase_logging_service import supabase_logging_service, BotLogData
 from services.config_service import config_service
 from datetime import datetime, timezone
+from utils.url_validator import validate_referral_url
 
 logger = logging.getLogger(__name__)
 
@@ -786,6 +787,22 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
             logger.error(f"❌ Validation failed: product_name is required")
             raise HTTPException(status_code=400, detail="product_name is required")
         
+        # Validate referral URL for security
+        is_valid_url, url_error = validate_referral_url(referral_link)
+        if not is_valid_url:
+            logger.error(f"❌ Validation failed: Invalid referral URL - {url_error}")
+            
+            # Create user-friendly error message
+            user_message = "Please enter a valid Deriv referral link.\n\n"
+            user_message += f"Error: {url_error}\n\n"
+            user_message += "Valid format:\n"
+            user_message += "https://partners.deriv.com/rx?sidc=YOUR_ID"
+            
+            raise HTTPException(
+                status_code=400, 
+                detail=user_message
+            )
+        
         # Validate parameters
         valid_aspect_ratios = ["1:1", "4:3", "3:4", "16:9", "9:16"]
             
@@ -795,7 +812,7 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
             
         if not isinstance(num_ads, int) or num_ads < 1 or num_ads > 9:
             logger.error(f"❌ Validation failed: Invalid num_ads '{num_ads}' (type: {type(num_ads)}). Must be integer between 1 and 9")
-            raise HTTPException(status_code=400, detail="num_ads must be an integer between 1 and 5")
+            raise HTTPException(status_code=400, detail="num_ads must be an integer between 1 and 9")
         
         logger.info(f"✅ All validations passed, proceeding with ad generation")
         
