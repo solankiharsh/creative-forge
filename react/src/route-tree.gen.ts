@@ -14,7 +14,6 @@ import { Route as KnowledgeRouteImport } from './routes/knowledge'
 import { Route as CustomGptRouteImport } from './routes/custom-gpt'
 import { Route as AssetsRouteImport } from './routes/assets'
 import { Route as Agent_studioRouteImport } from './routes/agent_studio'
-import { Route as AdGeneratorRouteImport } from './routes/ad-generator'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CanvasIdRouteImport } from './routes/canvas.$id'
 import { Route as CanvasSharedShareIdRouteImport } from './routes/canvas.shared.$shareId'
@@ -44,11 +43,6 @@ const Agent_studioRoute = Agent_studioRouteImport.update({
   path: '/agent_studio',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdGeneratorRoute = AdGeneratorRouteImport.update({
-  id: '/ad-generator',
-  path: '/ad-generator',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -67,7 +61,6 @@ const CanvasSharedShareIdRoute = CanvasSharedShareIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/ad-generator': typeof AdGeneratorRoute
   '/agent_studio': typeof Agent_studioRoute
   '/assets': typeof AssetsRoute
   '/custom-gpt': typeof CustomGptRoute
@@ -78,7 +71,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/ad-generator': typeof AdGeneratorRoute
   '/agent_studio': typeof Agent_studioRoute
   '/assets': typeof AssetsRoute
   '/custom-gpt': typeof CustomGptRoute
@@ -90,7 +82,6 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/ad-generator': typeof AdGeneratorRoute
   '/agent_studio': typeof Agent_studioRoute
   '/assets': typeof AssetsRoute
   '/custom-gpt': typeof CustomGptRoute
@@ -103,7 +94,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/ad-generator'
     | '/agent_studio'
     | '/assets'
     | '/custom-gpt'
@@ -114,7 +104,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/ad-generator'
     | '/agent_studio'
     | '/assets'
     | '/custom-gpt'
@@ -125,7 +114,6 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/ad-generator'
     | '/agent_studio'
     | '/assets'
     | '/custom-gpt'
@@ -137,7 +125,6 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdGeneratorRoute: typeof AdGeneratorRoute
   Agent_studioRoute: typeof Agent_studioRoute
   AssetsRoute: typeof AssetsRoute
   CustomGptRoute: typeof CustomGptRoute
@@ -184,13 +171,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Agent_studioRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ad-generator': {
-      id: '/ad-generator'
-      path: '/ad-generator'
-      fullPath: '/ad-generator'
-      preLoaderRoute: typeof AdGeneratorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/': {
       id: '/'
       path: '/'
@@ -217,7 +197,6 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdGeneratorRoute: AdGeneratorRoute,
   Agent_studioRoute: Agent_studioRoute,
   AssetsRoute: AssetsRoute,
   CustomGptRoute: CustomGptRoute,

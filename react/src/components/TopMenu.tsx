@@ -34,14 +34,11 @@ export default function TopMenu({
           className="flex items-center gap-3 cursor-pointer group"
           onClick={() => navigate({ to: '/' })}
         >
-          {window.location.pathname !== '/' && (
-            <ChevronLeft className="size-5 text-white group-hover:-translate-x-0.5 transition-transform duration-300" />
-          )}
           <div className="flex items-center gap-2">
             <Sparkles className="size-6 text-blue-400" />
             <motion.div className="flex relative overflow-hidden items-start h-8">
               <motion.span className="flex items-center text-xl font-bold text-white" layout>
-                {window.location.pathname === '/' ? 'Creative Forge' : t('canvas:back')}
+                Creative Forge
               </motion.span>
             </motion.div>
           </div>
@@ -90,13 +87,13 @@ export default function TopMenu({
             Custom GPT
           </Button>
           <Button
-            variant={window.location.pathname === '/ad-generator' ? 'default' : 'ghost'}
+            variant={window.location.pathname === '/' ? 'default' : 'ghost'}
             size="sm"
             className={cn(
               'flex items-center gap-2 font-medium rounded-none text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2',
-              window.location.pathname === '/ad-generator' && 'bg-blue-600 text-white hover:bg-blue-700'
+              window.location.pathname === '/' && 'bg-blue-600 text-white hover:bg-blue-700'
             )}
-            onClick={() => navigate({ to: '/ad-generator' })}
+            onClick={() => navigate({ to: '/' })}
           >
             <MessageSquare className="size-4" />
             ChatAds
@@ -119,16 +116,6 @@ export default function TopMenu({
           onClick={() => setShowSettingsDialog(true)}
         >
           <Settings className="size-5" />
-        </Button>
-
-        {/* Get Started Button */}
-        <Button
-          size="sm"
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2"
-          onClick={() => navigate({ to: '/' })}
-        >
-          Get started
-          <ChevronLeft className="size-4 rotate-180" />
         </Button>
       </div>
     </motion.div>
