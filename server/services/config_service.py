@@ -4,6 +4,7 @@ import traceback
 import aiofiles
 import toml
 from typing import Dict, TypedDict, Literal, Optional
+from loguru import logger
 
 
 class ModelConfig(TypedDict, total=False):
@@ -156,26 +157,65 @@ class ConfigService:
             + '/api/v1/'
         )
 
+    def _load_openai_google_from_env(self) -> None:
+        """
+        Load OpenAI and Google API keys from environment variables.
+        This ensures WhatsApp ad generation works immediately on startup.
+        
+        Other providers (Anthropic, Recraft, Freepik) still require manual configuration
+        through the settings UI.
+        
+        Environment variables checked:
+        - OPENAI_API_KEY: Maps to openai.api_key
+        - GOOGLE_API_KEY: Maps to google.api_key
+        """
+        openai_key = os.getenv('OPENAI_API_KEY')
+        google_key = os.getenv('GOOGLE_API_KEY')
+        
+        if openai_key:
+            self.app_config['openai']['api_key'] = openai_key
+            masked_key = openai_key[:10] + '...' if len(openai_key) > 10 else '***'
+            logger.info(f"Loaded OpenAI API key from environment: {masked_key}")
+        else:
+            logger.warning("OPENAI_API_KEY not found in environment variables")
+        
+        if google_key:
+            self.app_config['google']['api_key'] = google_key
+            masked_key = google_key[:10] + '...' if len(google_key) > 10 else '***'
+            logger.info(f"Loaded Google API key from environment: {masked_key}")
+        else:
+            logger.warning("GOOGLE_API_KEY not found in environment variables")
+
     async def initialize(self) -> None:
         try:
             # Ensure the user_data directory exists
             os.makedirs(os.path.dirname(self.config_file), exist_ok=True)
 
+            # Load OpenAI and Google API keys from environment variables first
+            # This enables WhatsApp ad generation to work immediately
+            logger.info("Loading OpenAI and Google API keys from environment variables")
+            self._load_openai_google_from_env()
+
             # Check if config file exists
             if not self.exists_config():
-                print(
+                logger.info(
                     f"Config file not found at {self.config_file}, creating default configuration"
                 )
-                # Create default config file
+                # Create default config file with env vars already populated for OpenAI/Google
                 with open(self.config_file, "w") as f:
                     toml.dump(self.app_config, f)
-                print(f"Default config file created at {self.config_file}")
+                logger.info(f"Default config file created at {self.config_file}")
+                logger.info("OpenAI and Google keys loaded from environment (if available)")
+                logger.info("Other providers require configuration through Settings UI")
                 self.initialized = True
                 return
 
+            # Config file exists - load it (file values take precedence over env vars)
+            logger.info(f"Loading existing config file from {self.config_file}")
             async with aiofiles.open(self.config_file, "r") as f:
                 content = await f.read()
                 config: AppConfig = toml.loads(content)
+            
             for provider, provider_config in config.items():
                 if provider not in DEFAULT_PROVIDERS_CONFIG:
                     provider_config['is_custom'] = True
@@ -196,11 +236,14 @@ class ConfigService:
                         provider_models[model_name]['is_custom'] = True
                 self.app_config[provider]['models'] = provider_models
 
+            logger.info("Config file loaded successfully")
+            logger.info("Note: Config file values override environment variables")
+
             # ensure creativeforge URL is always correct
             if 'creativeforge' in self.app_config:
                 self.app_config['creativeforge']['url'] = self._get_creativeforge_url()
         except Exception as e:
-            print(f"Error loading config: {e}")
+            logger.error(f"Error loading config: {e}")
             traceback.print_exc()
         finally:
             self.initialized = True

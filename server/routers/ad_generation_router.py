@@ -27,45 +27,50 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 def _validate_api_keys_for_ad_generation():
-    """Validate that required API keys are configured for ad generation"""
+    """
+    Validate that required API keys are configured for ad generation.
+    
+    OpenAI and Google keys can be provided via:
+    1. Environment variables (OPENAI_API_KEY, GOOGLE_API_KEY) - Preferred for production
+    2. Config file (config.toml) - Set via Settings UI
+    
+    Config file values override environment variables if both are present.
+    """
     missing_keys = []
     
     # Check OpenAI API key (needed for text generation)
-    # First try environment variables (deployment), then config service (local)
-    openai_api_key = os.getenv('OPENAI_API_KEY')
-    if not openai_api_key:
-        openai_config = config_service.app_config.get('openai', {})
-        openai_api_key = openai_config.get('api_key')
+    openai_config = config_service.app_config.get('openai', {})
+    openai_api_key = openai_config.get('api_key')
     
     if not openai_api_key:
-        missing_keys.append("OpenAI API key")
+        missing_keys.append("OpenAI")
     
     # Check Google API key (needed for image generation)
-    # First try environment variables (deployment), then config service (local)
-    google_api_key = os.getenv('GOOGLE_API_KEY')
-    if not google_api_key:
-        google_config = config_service.app_config.get('google', {})
-        google_api_key = google_config.get('api_key')
+    google_config = config_service.app_config.get('google', {})
+    google_api_key = google_config.get('api_key')
     
     if not google_api_key:
-        missing_keys.append("Google API key")
+        missing_keys.append("Google")
     
-    # Log what we found for debugging
-    logger.info(f"🔑 API Key validation:")
-    logger.info(f"   • OpenAI API key: {'✅ Found' if openai_api_key else '❌ Missing'}")
-    logger.info(f"   • Google API key: {'✅ Found' if google_api_key else '❌ Missing'}")
-    
-    # Check Anthropic API key (needed for Claude service)
-    # anthropic_config = config_service.app_config.get('anthropic', {})
-    # if not anthropic_config.get('api_key'):
-    #     missing_keys.append("Anthropic API key")
+    # Log validation results (without emojis)
+    logger.info("API Key validation for ad generation:")
+    logger.info(f"  OpenAI API key: {'Found' if openai_api_key else 'Missing'}")
+    logger.info(f"  Google API key: {'Found' if google_api_key else 'Missing'}")
     
     if missing_keys:
-        missing_keys_str = ", ".join(missing_keys)
-        logger.error(f"❌ Missing API keys: {missing_keys_str}")
+        missing_keys_str = " and ".join(missing_keys)
+        logger.error(f"Missing API keys: {missing_keys_str}")
+        
+        error_message = (
+            f"Missing required API keys: {missing_keys_str}. "
+            f"Please add these keys to your environment variables "
+            f"(OPENAI_API_KEY, GOOGLE_API_KEY) or go to Settings (top right) "
+            f"and configure them manually, then save."
+        )
+        
         raise HTTPException(
             status_code=400,
-            detail=f"Missing API keys: {missing_keys_str}. Go to Settings (top right corner) → Configure API keys and save."
+            detail=error_message
         )
 
 router = APIRouter(prefix="/api/ad-generation", tags=["ad-generation"])
