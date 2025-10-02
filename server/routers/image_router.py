@@ -29,6 +29,7 @@ from models.compliance_model import (
     ComplianceSeverity
 )
 from services.cobocop_client import CobocopClient
+from utils.logger_config import logger
 
 router = APIRouter(prefix="/api")
 os.makedirs(FILES_DIR, exist_ok=True)
@@ -36,7 +37,7 @@ os.makedirs(FILES_DIR, exist_ok=True)
 
 @router.post("/upload_image")
 async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
-    print('🦄upload_image file', file.filename)
+    logger.debug(f'🦄upload_image file: {file.filename}')
 
     file_id = generate_file_id()
     filename = file.filename or ''
@@ -54,7 +55,7 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
 
         # Check if compression is needed
         if original_size_mb > max_size_mb:
-            print(
+            logger.info(
                 f'🦄 Image size ({original_size_mb:.2f}MB) exceeds limit ({max_size_mb}MB), compressing...'
             )
 
@@ -91,7 +92,7 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
                 # compressed_img.save(file_path, format='JPEG', quality=95, optimize=True)
 
             final_size_mb = len(compressed_content) / (1024 * 1024)
-            print(
+            logger.info(
                 f'🦄 Compressed from {original_size_mb:.2f}MB to {final_size_mb:.2f}MB'
             )
         else:
@@ -119,7 +120,7 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
             await run_in_threadpool(img.save, file_path, format=save_format)
 
     # End of upload_image
-    print('🦄upload_image file_path', file_path)
+    logger.debug(f'🦄upload_image file_path: {file_path}')
     return {
         'file_id': f'{file_id}.{extension}',
         'url': f'http://localhost:{DEFAULT_PORT}/api/file/{file_id}.{extension}',
@@ -179,7 +180,7 @@ def compress_image(img: Image.Image, max_size_mb: float) -> bytes:
 @router.get("/file/{file_id}")
 async def get_file(file_id: str):
     file_path = os.path.join(FILES_DIR, f'{file_id}')
-    print('🦄get_file file_path', file_path)
+    logger.debug(f'🦄get_file file_path: {file_path}')
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(file_path)
@@ -204,12 +205,12 @@ async def get_object_info(data: dict):
                 )
     except Exception as e:
         if "ConnectError" in str(type(e)) or "timeout" in str(e).lower():
-            print(f"ComfyUI connection error: {str(e)}")
+            logger.error(f"ComfyUI connection error: {str(e)}")
             raise HTTPException(
                 status_code=503,
                 detail="ComfyUI server is not available. Please make sure ComfyUI is running.",
             )
-        print(f"Unexpected error connecting to ComfyUI: {str(e)}")
+        logger.error(f"Unexpected error connecting to ComfyUI: {str(e)}")
         raise HTTPException(
             status_code=500, detail=f"Failed to connect to ComfyUI: {str(e)}"
         )

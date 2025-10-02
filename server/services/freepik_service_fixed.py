@@ -5,6 +5,7 @@ import aiohttp
 from typing import Dict, Any, Optional, List
 from utils.http_client import HttpClient
 from services.config_service import config_service
+from utils.logger_config import logger
 
 
 class FreepikService:
@@ -18,9 +19,9 @@ class FreepikService:
 
         # Don't raise error during initialization - check during actual usage
         if self.api_token:
-            print(f"✅ Freepik service initialized with API URL: {self.api_url}")
+            logger.success(f"✅ Freepik service initialized with API URL: {self.api_url}")
         else:
-            print(f"⚠️ Freepik service initialized but API key not configured")
+            logger.warning(f"⚠️ Freepik service initialized but API key not configured")
 
     def _is_configured(self) -> bool:
         """Check if Freepik API is configured"""
@@ -83,24 +84,24 @@ class FreepikService:
                             data = await response.json()
                             task_id = data.get('data', {}).get('task_id', '') or data.get('task_id', '')
                             if task_id:
-                                print(f"✅ Freepik video task created: {task_id}")
+                                logger.success(f"✅ Freepik video task created: {task_id}")
                                 return task_id
                             else:
-                                print(f"⚠️ No task_id in response from {endpoint}")
+                                logger.warning(f"⚠️ No task_id in response from {endpoint}")
                                 continue
                         elif response.status == 401:
-                            print(f"❌ Authentication failed for {endpoint}")
+                            logger.error(f"❌ Authentication failed for {endpoint}")
                             continue
                         elif response.status == 404:
-                            print(f"⚠️ Endpoint not found: {endpoint}")
+                            logger.warning(f"⚠️ Endpoint not found: {endpoint}")
                             continue
                         else:
                             error_text = await response.text()
-                            print(f"⚠️ Error {response.status} from {endpoint}: {error_text}")
+                            logger.warning(f"⚠️ Error {response.status} from {endpoint}: {error_text}")
                             last_error = f"HTTP {response.status} - {error_text}"
                             continue
                 except Exception as e:
-                    print(f"⚠️ Exception with {endpoint}: {e}")
+                    logger.warning(f"⚠️ Exception with {endpoint}: {e}")
                     last_error = str(e)
                     continue
             
@@ -147,7 +148,7 @@ class FreepikService:
                                 status = task_data.get('status')
 
                                 if status == 'COMPLETED':
-                                    print(f"✅ Task {task_id} completed successfully")
+                                    logger.success(f"✅ Task {task_id} completed successfully")
                                     generated = task_data.get('generated', [])
                                     if generated and len(generated) > 0:
                                         video_url = generated[0]
@@ -162,15 +163,15 @@ class FreepikService:
                                     await asyncio.sleep(interval)
                                     break  # Break out of endpoint loop, continue polling
                                 else:
-                                    print(f"⚠️ Unknown status {status} from {endpoint}")
+                                    logger.warning(f"⚠️ Unknown status {status} from {endpoint}")
                                     continue
                             elif response.status == 404:
                                 continue  # Try next endpoint
                             else:
-                                print(f"⚠️ Error {response.status} from {endpoint}")
+                                logger.warning(f"⚠️ Error {response.status} from {endpoint}")
                                 continue
                     except Exception as e:
-                        print(f"⚠️ Exception with {endpoint}: {e}")
+                        logger.warning(f"⚠️ Exception with {endpoint}: {e}")
                         continue
                 else:
                     # If we get here, all status endpoints failed
@@ -218,7 +219,7 @@ class FreepikService:
         if not result.get('result_url'):
             raise Exception("No result URL found in Freepik video generation response")
 
-        print(f"✅ Freepik video generated successfully: {result.get('result_url')}")
+        logger.success(f"✅ Freepik video generated successfully: {result.get('result_url')}")
         return result
 
     def is_configured(self) -> bool:
