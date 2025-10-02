@@ -590,7 +590,7 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
             'headline_text_color': (0, 0, 0),  # Default Black text
             'subheadline_bg_color': (255, 255, 255, 128),  # More transparent: light gray with 40% opacity
             'subheadline_text_color': (0, 0, 0),  # Default Black text
-            'deriv_badge_path':"images/preprocessed-light-partner-hub.png",
+            'deriv_badge_path':"images/powered_by_deriv_v1_transparent_lightmode.png",
             'gradient_path':{
                 '9:16':"images/white-top.png",
                 '3:4':"images/white-top.png",
@@ -604,7 +604,7 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
             'headline_text_color': (255, 255, 255),  # Default White text
             'subheadline_bg_color': (0, 0, 0, 100),  # More transparent: dark gray 
             'subheadline_text_color': (255, 255, 255),  # Default White text
-            'deriv_badge_path':"images/preprocessed-slate-partner-hub.png",
+            'deriv_badge_path':"images/powered_by_deriv_v1_transparent_darkmode.png",
             'gradient_path':{
                 '9:16':"images/slate-top.png",
                 '3:4':"images/slate-top.png",
