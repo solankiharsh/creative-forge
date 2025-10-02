@@ -999,7 +999,7 @@ class VisualAdGenerationService:
         from tools.visual_description_generator import visual_description_generator_func
         from tools.simple_image_generator import generate_simple_image
         from tools.simple_copy_refiner import finalize_copy
-        from tools.overlay_text_on_image import create_branded_ad
+        from tools.overlay_text_on_image import create_branded_ad_with_compliance_retry
         
         # Generate subheadline and copy text using specific extracted parameters and platform context
         copy_start = time.time()
@@ -1101,29 +1101,37 @@ class VisualAdGenerationService:
         
         disclaimer = "Your capital is at risk. Not investment advice."
         
-        # Create branded ad with compliance checking
+        # Create branded ad with compliance checking and retry logic
         processing_start = time.time()
-        branded_ad_result = create_branded_ad(
-            image_url, 
-            enhanced_copy.headline, 
-            enhanced_copy.subHeadline, 
-            disclaimer, 
-            image_aspect_ratio,
+        branded_ad_result = asyncio.run(create_branded_ad_with_compliance_retry(
+            ad_image_base64=image_url, 
+            headline=enhanced_copy.headline, 
+            subheadline=enhanced_copy.subHeadline, 
+            disclaimer=disclaimer, 
+            aspect_ratio=image_aspect_ratio,
             check_compliance=True,
-            compliance_guidelines="affiliates"
-        )
+            compliance_guidelines="affiliates",
+            # Pass original content for potential regeneration
+            original_headline=headline_text,
+            original_subheadline=sub_headline,
+            original_visual_description=visual_description,
+            product_name=product_name,
+            extracted_params=extracted_params,
+            platform_context=platform_context,
+            referral_link=referral_link
+        ))
         final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
         processing_time = time.time() - processing_start
         
         # Create final ad with compliance information
         ad = WhatsAppTelegramAd(
-            headline=enhanced_copy.headline,
-            subHeadline=enhanced_copy.subHeadline,
+            headline=branded_ad_result.get("final_headline", enhanced_copy.headline),
+            subHeadline=branded_ad_result.get("final_subheadline", enhanced_copy.subHeadline),
             copy=final_copy,
             copy_text_psychological_elements_used=copy_result["psychological_elements_used"], #copy metadata
             display_img_url=final_image_url,
             original_img_url=image_url,
-            visual_description=visual_description,
+            visual_description=branded_ad_result.get("final_visual_description", visual_description),
             visual_benefit_integration=visual_result["benefit_integration"], #visual metadata
             visual_method=visual_result["method"], #visual metadata
             visual_instant_understanding=visual_result["instant_understanding"], #visual metadata

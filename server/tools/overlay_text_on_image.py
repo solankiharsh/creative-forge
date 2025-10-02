@@ -5,8 +5,9 @@ from PIL import Image, ImageDraw, ImageFont
 import textwrap
 import logging
 from datetime import datetime
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 import numpy as np
+from models.compliance_model import ComplianceResult, ComplianceStatus, ComplianceCategory, ComplianceSeverity
 
 logger = logging.getLogger(__name__)
 
@@ -1152,7 +1153,6 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
             try:
                 logger.info(f"Running compliance check for image {image_id}")
                 from services.cobocop_client import CobocopClient
-                from models.compliance_model import ComplianceResult, ComplianceStatus, ComplianceCategory, ComplianceSeverity
                 
                 cobocop_client = CobocopClient()
                 compliance_response = cobocop_client.check_image_base64_compliance(
@@ -1216,3 +1216,215 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
     except Exception as e:
         logger.error(f"Critical error creating branded ad: {e}")
         raise
+
+
+async def create_branded_ad_with_compliance_retry(
+    ad_image_base64, 
+    headline, 
+    subheadline, 
+    disclaimer, 
+    aspect_ratio, 
+    check_compliance: bool = True,
+    compliance_guidelines: str = "affiliates",
+    # Parameters for compliance-aware regeneration
+    original_headline: str = None,
+    original_subheadline: str = None,
+    original_visual_description: str = None,
+    product_name: str = None,
+    extracted_params: Dict[str, Any] = None,
+    platform_context: List[Dict[str, Any]] = None,
+    referral_link: str = None
+) -> Dict[str, Any]:
+    """
+    Create a branded ad with compliance-aware retry logic.
+    If compliance check fails, regenerate content and retry up to 2 times.
+    """
+    max_retries = 2
+    current_retry = 0
+    
+    # Store original content for regeneration
+    original_content = {
+        "headline": original_headline or headline,
+        "subheadline": original_subheadline or subheadline,
+        "visual_description": original_visual_description or "",
+        "product_name": product_name or "",
+        "extracted_params": extracted_params or {},
+        "platform_context": platform_context or [],
+        "referral_link": referral_link or ""
+    }
+    
+    while current_retry <= max_retries:
+        try:
+            logger.info(f"🔄 Attempt {current_retry + 1}/{max_retries + 1} - Creating branded ad")
+            
+            # Create the branded ad
+            result = create_branded_ad(
+                ad_image_base64=ad_image_base64,
+                headline=headline,
+                subheadline=subheadline,
+                disclaimer=disclaimer,
+                aspect_ratio=aspect_ratio,
+                check_compliance=check_compliance,
+                compliance_guidelines=compliance_guidelines
+            )
+            
+            # Check if compliance check was successful
+            compliance_result = result.get('compliance_result')
+            logger.info(f"🔍 DEBUG: check_compliance={check_compliance}, compliance_result={compliance_result}")
+            
+            if not check_compliance:
+                logger.info("✅ Compliance check disabled, returning result")
+                return result
+                
+            if not compliance_result:
+                logger.warning("⚠️ Compliance check enabled but no result returned, returning result")
+                return result
+            
+            # Log compliance check results
+            logger.info("🔍 COMPLIANCE CHECK RESULTS:")
+            logger.info(f"   Status: {compliance_result.status}")
+            logger.info(f"   Category: {compliance_result.category}")
+            logger.info(f"   Severity: {compliance_result.severity}")
+            logger.info(f"   Evidence: {compliance_result.evidence}")
+            logger.info(f"   Recommendation: {compliance_result.recommendation or 'none'}")
+            
+            # Check if content is compliant
+            logger.info(f"🔍 DEBUG: compliance_result.status={compliance_result.status}, ComplianceStatus.COMPLIANT={ComplianceStatus.COMPLIANT}")
+            logger.info(f"🔍 DEBUG: status comparison result: {compliance_result.status == ComplianceStatus.COMPLIANT}")
+            
+            if compliance_result.status == ComplianceStatus.COMPLIANT:
+                logger.info("✅ Content is compliant, returning result")
+                return result
+            
+            # If not compliant and we have retries left, regenerate content
+            if current_retry < max_retries:
+                logger.warning(f"⚠️ Content not compliant, attempting regeneration (retry {current_retry + 1})")
+                
+                # Log detailed compliance failure information
+                logger.warning("🚨 COMPLIANCE FAILURE DETAILS:")
+                logger.warning(f"   Attempt: {current_retry + 1}/{max_retries + 1}")
+                logger.warning(f"   Status: {compliance_result.status}")
+                logger.warning(f"   Category: {compliance_result.category}")
+                logger.warning(f"   Severity: {compliance_result.severity}")
+                logger.warning(f"   Evidence: {compliance_result.evidence}")
+                logger.warning(f"   Recommendation: {compliance_result.recommendation or 'none'}")
+                
+                # Prepare compliance feedback
+                compliance_feedback = {
+                    "evidence": compliance_result.evidence,
+                    "recommendation": compliance_result.recommendation or '',
+                    "status": compliance_result.status,
+                    "category": compliance_result.category,
+                    "severity": compliance_result.severity
+                }
+                
+                # Regenerate content based on compliance feedback
+                from services.compliance_regeneration_service import compliance_regeneration_service
+                
+                regenerated_content = await compliance_regeneration_service.regenerate_with_compliance_fixes(
+                    original_headline=original_content["headline"],
+                    original_subheadline=original_content["subheadline"],
+                    original_visual_description=original_content["visual_description"],
+                    compliance_feedback=compliance_feedback,
+                    product_name=original_content["product_name"],
+                    extracted_params=original_content["extracted_params"],
+                    platform_context=original_content["platform_context"],
+                    image_aspect_ratio=aspect_ratio,
+                    referral_link=original_content["referral_link"]
+                )
+                
+                if regenerated_content.get("regeneration_applied", False):
+                    logger.info("🔄 Content regenerated, updating for retry")
+                    
+                    # Log what was regenerated
+                    logger.info("📝 REGENERATION RESULTS:")
+                    if regenerated_content["headline"] != original_content["headline"]:
+                        logger.info(f"   Headline changed:")
+                        logger.info(f"     Original: {original_content['headline']}")
+                        logger.info(f"     New: {regenerated_content['headline']}")
+                    
+                    if regenerated_content["subheadline"] != original_content["subheadline"]:
+                        logger.info(f"   Subheadline changed:")
+                        logger.info(f"     Original: {original_content['subheadline']}")
+                        logger.info(f"     New: {regenerated_content['subheadline']}")
+                    
+                    if regenerated_content["visual_description"] != original_content["visual_description"]:
+                        logger.info(f"   Visual description changed:")
+                        logger.info(f"     Original: {original_content['visual_description'][:100]}...")
+                        logger.info(f"     New: {regenerated_content['visual_description'][:100]}...")
+                    
+                    # Update content for retry
+                    headline = regenerated_content["headline"]
+                    subheadline = regenerated_content["subheadline"]
+                    
+                    # If visual description was regenerated, we need to regenerate the image
+                    if regenerated_content["visual_description"] != original_content["visual_description"]:
+                        logger.info("🖼️ Regenerating image with new visual description")
+                        logger.info(f"📝 ORIGINAL visual description: {original_content['visual_description'][:200]}...")
+                        logger.info(f"📝 ENHANCED visual description: {regenerated_content['visual_description'][:200]}...")
+                        
+                        # Regenerate image with new visual description
+                        from tools.simple_image_generator import generate_simple_image
+                        
+                        logger.info(f"🎨 Sending enhanced description to Imagen for image generation")
+                        logger.info(f"📤 Imagen input: {regenerated_content['visual_description'][:300]}...")
+                        
+                        image_result = generate_simple_image(
+                            visual_description=regenerated_content["visual_description"],
+                            aspect_ratio=aspect_ratio
+                        )
+                        
+                        if image_result.get("success", False):
+                            ad_image_base64 = image_result["image_base64"]
+                            logger.info("✅ Image regenerated successfully with Imagen")
+                            logger.info(f"📊 Image generation result: {image_result.get('message', 'Success')}")
+                        else:
+                            logger.error("❌ Failed to regenerate image, using original")
+                            logger.error(f"❌ Image generation error: {image_result.get('error', 'Unknown error')}")
+                    
+                    current_retry += 1
+                    continue
+                else:
+                    logger.warning("⚠️ No regeneration applied, stopping retries")
+                    logger.warning("   Reason: Regeneration service did not apply any changes")
+                    break
+            else:
+                logger.error("🚨 Max retries reached, returning non-compliant result")
+                logger.error("   Final compliance status: NON-COMPLIANT")
+                logger.error(f"   Evidence: {compliance_result.evidence}")
+                logger.error(f"   Recommendation: {compliance_result.recommendation or 'none'}")
+                break
+                
+        except Exception as e:
+            logger.error(f"❌ Error in compliance retry attempt {current_retry + 1}: {e}")
+            if current_retry >= max_retries:
+                raise
+            current_retry += 1
+    
+    # Log final compliance status
+    final_compliance_result = result.get('compliance_result')
+    if final_compliance_result:
+        if final_compliance_result.status == ComplianceStatus.COMPLIANT:
+            logger.info("🎉 FINAL RESULT: COMPLIANT")
+            logger.info(f"   Attempts used: {current_retry + 1}/{max_retries + 1}")
+            logger.info(f"   Status: {final_compliance_result.status}")
+            return result
+        else:
+            logger.error("🚨 FINAL RESULT: NON-COMPLIANT")
+            logger.error(f"   Attempts used: {current_retry + 1}/{max_retries + 1}")
+            logger.error(f"   Status: {final_compliance_result.status}")
+            logger.error(f"   Evidence: {final_compliance_result.evidence}")
+            logger.error(f"   Recommendation: {final_compliance_result.recommendation or 'none'}")
+            logger.error("❌ NOT RETURNING NON-COMPLIANT AD TO USER")
+            
+            # Return error result instead of non-compliant ad
+            return {
+                "success": False,
+                "error": "Ad failed compliance check after maximum retries",
+                "compliance_result": final_compliance_result,
+                "attempts_used": current_retry + 1,
+                "max_attempts": max_retries + 1
+            }
+    
+    # Return the last result (should only be compliant at this point)
+    return result
