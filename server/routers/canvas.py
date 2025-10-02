@@ -4,6 +4,7 @@ from typing import Dict, List, Any
 # from routers.agent import chat
 from services.chat_service import handle_chat
 from services.db_service import db_service
+from utils.logger_config import logger
 import asyncio
 import json
 
@@ -64,9 +65,9 @@ async def share_canvas(id: str, request: Request):
 
     # Get the updated canvas to return share_id
     canvas = await db_service.get_canvas_data(id)
-    print(f"DEBUG: Canvas data returned: {canvas}")
-    print(
-        f"DEBUG: share_id from canvas: {canvas.get('share_id') if canvas else 'None'}"
+    logger.debug(f"Canvas data returned: {canvas}")
+    logger.debug(
+        f"share_id from canvas: {canvas.get('share_id') if canvas else 'None'}"
     )
 
     result = {
@@ -74,7 +75,7 @@ async def share_canvas(id: str, request: Request):
         "is_public": is_public,
         "share_id": canvas.get('share_id') if canvas else None,
     }
-    print(f"DEBUG: Final share endpoint result: {result}")
+    logger.debug(f"Final share endpoint result: {result}")
     return result
 
 

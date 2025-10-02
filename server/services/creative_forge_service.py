@@ -5,6 +5,7 @@ import aiohttp
 from typing import Dict, Any, Optional, List
 from utils.http_client import HttpClient
 from services.config_service import config_service
+from utils.logger_config import logger
 
 
 class CreativeForgeService:
@@ -25,7 +26,7 @@ class CreativeForgeService:
         if not self.api_url.endswith('/api/v1'):
             self.api_url = f"{self.api_url}/api/v1"
 
-        print(f"✅ Creative Forge service initialized with API URL: {self.api_url}")
+        logger.success(f"✅ Creative Forge service initialized with API URL: {self.api_url}")
 
     def _is_configured(self) -> bool:
         """Check if Creative Forge API is configured"""
@@ -50,7 +51,7 @@ class CreativeForgeService:
         """
         try:
             if not image_content or not image_content.startswith('data:image/'):
-                print("❌ Invalid image content format")
+                logger.error("❌ Invalid image content format")
                 return ""
 
             async with HttpClient.create_aiohttp() as session:
@@ -64,20 +65,20 @@ class CreativeForgeService:
                         data = await response.json()
                         task_id = data.get('task_id', '')
                         if task_id:
-                            print(f"✅ Magic task created: {task_id}")
+                            logger.success(f"✅ Magic task created: {task_id}")
                             return task_id
                         else:
-                            print("❌ No task_id in response")
+                            logger.error("❌ No task_id in response")
                             return ""
                     else:
                         error_text = await response.text()
-                        print(
+                        logger.error(
                             f"❌ Failed to create magic task: {response.status} - {error_text}"
                         )
                         return ""
 
         except Exception as e:
-            print(f"❌ Error creating magic task: {e}")
+            logger.error(f"❌ Error creating magic task: {e}")
             return ""
 
     async def create_video_task(
@@ -131,7 +132,7 @@ class CreativeForgeService:
                     data = await response.json()
                     task_id = data.get('task_id', '')
                     if task_id:
-                        print(f"✅ Video task created: {task_id}")
+                        logger.success(f"✅ Video task created: {task_id}")
                         return task_id
                     else:
                         raise Exception("No task_id in response")
@@ -178,7 +179,7 @@ class CreativeForgeService:
                             status = task.get('status')
 
                             if status == 'succeeded':
-                                print(f"✅ Task {task_id} completed successfully")
+                                logger.success(f"✅ Task {task_id} completed successfully")
                                 return task
                             elif status == 'failed':
                                 error_msg = task.get('error', 'Unknown error')
@@ -216,7 +217,7 @@ class CreativeForgeService:
             # 1. Create task
             task_id = await self.create_magic_task(image_content)
             if not task_id:
-                print("❌ Failed to create magic task")
+                logger.error("❌ Failed to create magic task")
                 return {"error": "Failed to create magic task"}
 
             # 2. Wait for task completion
@@ -224,20 +225,20 @@ class CreativeForgeService:
                 task_id, max_attempts=120, interval=5.0
             )  # 10 minutes
             if not result:
-                print("❌ Magic generation failed")
+                logger.error("❌ Magic generation failed")
                 return {"error": "Magic generation failed"}
 
             if not result.get('result_url'):
                 error_msg = result.get('error', 'No result URL found')
-                print(f"❌ Magic generation failed: {error_msg}")
+                logger.error(f"❌ Magic generation failed: {error_msg}")
                 return {"error": f"Magic generation failed: {error_msg}"}
 
-            print(f"✅ Magic image generated successfully: {result.get('result_url')}")
+            logger.success(f"✅ Magic image generated successfully: {result.get('result_url')}")
             return result
 
         except Exception as e:
             error_msg = f"Error in magic image generation: {str(e)}"
-            print(f"❌ {error_msg}")
+            logger.error(f"❌ {error_msg}")
             return {"error": error_msg}
 
     async def generate_video(
@@ -293,7 +294,7 @@ class CreativeForgeService:
         if not result.get('result_url'):
             raise Exception("No result URL found in video generation response")
 
-        print(f"✅ Video generated successfully: {result.get('result_url')}")
+        logger.success(f"✅ Video generated successfully: {result.get('result_url')}")
         return result
 
     async def generate_video_by_seedance(
@@ -355,7 +356,7 @@ class CreativeForgeService:
                         f"Failed to create Seedance video task: HTTP {response.status} - {error_text}"
                     )
 
-        print(f"✅ Seedance video task created: {task_id}")
+        logger.success(f"✅ Seedance video task created: {task_id}")
 
         # 2. Wait for task completion
         result = await self.poll_for_task_completion(task_id)
@@ -368,7 +369,7 @@ class CreativeForgeService:
         if not result.get('result_url'):
             raise Exception("No result URL found in Seedance video generation response")
 
-        print(f"✅ Seedance video generated successfully: {result.get('result_url')}")
+        logger.success(f"✅ Seedance video generated successfully: {result.get('result_url')}")
         return result
 
     async def create_midjourney_task(
@@ -401,7 +402,7 @@ class CreativeForgeService:
                     data = await response.json()
                     task_id = data.get('task_id', '')
                     if task_id:
-                        print(f"✅ Midjourney task created: {task_id}")
+                        logger.success(f"✅ Midjourney task created: {task_id}")
                         return task_id
                     else:
                         raise Exception("No task_id in response")
@@ -440,7 +441,7 @@ class CreativeForgeService:
         task_result = await self.poll_for_task_completion(
             task_id, max_attempts=150, interval=2.0
         )
-        print(f"🎨 Midjourney task result: {task_result}")
+        logger.debug(f"🎨 Midjourney task result: {task_result}")
         if not task_result:
             raise Exception("Midjourney image generation failed")
 
@@ -453,7 +454,7 @@ class CreativeForgeService:
             raise Exception("No result found in Midjourney image generation response")
 
         result = task_result.get('result')
-        print(f"✅ Midjourney image generated successfully: {result}")
+        logger.success(f"✅ Midjourney image generated successfully: {result}")
         return result or {}
 
     def is_configured(self) -> bool:

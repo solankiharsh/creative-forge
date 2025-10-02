@@ -16,6 +16,7 @@ from tools.utils.image_utils import (
     process_input_image,
 )
 from services.config_service import FILES_DIR
+from utils.logger_config import logger
 
 
 class GenerateImageByMidjourneyInputSchema(BaseModel):
@@ -43,11 +44,11 @@ async def generate_image_by_midjourney_jaaz(
     """
     Generate images using Midjourney model via Creative Forge service
     """
-    print(f'🎨 Midjourney Image Generation tool_call_id: {tool_call_id}')
+    logger.debug(f'🎨 Midjourney Image Generation tool_call_id: {tool_call_id}')
     ctx = config.get('configurable', {})
     canvas_id = ctx.get('canvas_id', '')
     session_id = ctx.get('session_id', '')
-    print(f'🎨 canvas_id {canvas_id} session_id {session_id}')
+    logger.debug(f'🎨 canvas_id: {canvas_id}, session_id: {session_id}')
 
     # Inject the tool call id into the context
     ctx['tool_call_id'] = tool_call_id
@@ -66,7 +67,7 @@ async def generate_image_by_midjourney_jaaz(
             processed_image = await process_input_image(first_image)
             if processed_image:
                 processed_input_images = [processed_image]
-                print(f"Using input image for video generation: {first_image}")
+                logger.info(f"Using input image for video generation: {first_image}")
             else:
                 raise ValueError(
                     f"Failed to process input image: {first_image}. Please check if the image exists and is valid."
@@ -90,7 +91,7 @@ async def generate_image_by_midjourney_jaaz(
         if not images or len(images) == 0:
             raise Exception("No images found in Discord Midjourney result")
 
-        print(f"🎨 Midjourney generated {len(images)} images")
+        logger.info(f"🎨 Midjourney generated {len(images)} images")
 
         # Save all images to canvas and collect results
         saved_images: List[Dict[str, Any]] = []
@@ -98,7 +99,7 @@ async def generate_image_by_midjourney_jaaz(
             try:
                 image_url = image_data.get('url')
                 if not image_url:
-                    print(f"Warning: No URL found for image {i}")
+                    logger.warning(f"Warning: No URL found for image {i}")
                     continue
 
                 # Download and save the image
@@ -134,10 +135,10 @@ async def generate_image_by_midjourney_jaaz(
                     }
                 )
 
-                print(f"🎨 Saved image {i+1}/{len(images)}: {filename}")
+                logger.info(f"🎨 Saved image {i+1}/{len(images)}: {filename}")
 
             except Exception as e:
-                print(f"Error saving image {i}: {e}")
+                logger.error(f"Error saving image {i}: {e}")
                 # Continue with other images even if one fails
                 continue
 
@@ -156,12 +157,12 @@ async def generate_image_by_midjourney_jaaz(
             + "\n\n".join(image_links)
         )
 
-        print(f"🎨 Midjourney generation completed: {len(saved_images)} images saved")
+        logger.success(f"🎨 Midjourney generation completed: {len(saved_images)} images saved")
         return result_message
 
     except Exception as e:
         error_message = f"Error in Midjourney image generation: {str(e)}"
-        print(f"🎨 {error_message}")
+        logger.error(f"🎨 {error_message}")
 
         # Send error notification
         await send_image_error_notification(session_id, error_message)
