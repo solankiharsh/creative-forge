@@ -1163,12 +1163,16 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
                 # Convert response to our compliance model with proper error handling
                 try:
                     # Handle prefixed categories like "CommunicationAndTransparency: Include Risk Disclaimers"
+                    # or "CommunicationAndTransparency - Include Risk Disclaimers"
                     category_str = compliance_response["category"]
                     
-                    # Strip prefix if present (everything before colon + space)
-                    if ": " in category_str:
-                        category_str = category_str.split(": ", 1)[1]  # Get part after first ": "
-                        logger.info(f"Stripped category prefix, using: {category_str}")
+                    # Strip any prefix before the actual category name (handles both ": " and " - " separators)
+                    if " - " in category_str or ": " in category_str:
+                        # Normalize both separators to " - " then split
+                        parts = category_str.replace(": ", " - ").split(" - ", 1)
+                        if len(parts) == 2:
+                            category_str = parts[1].strip()
+                            logger.info(f"Stripped category prefix, using: {category_str}")
                     
                     category = ComplianceCategory(category_str)
                 except ValueError as e:
