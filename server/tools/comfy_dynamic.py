@@ -41,6 +41,7 @@ from services.websocket_service import broadcast_session_update, send_to_websock
 
 from .utils.comfyui import ComfyUIWorkflowRunner
 from tools.video_generation.video_canvas_utils import generate_new_video_element
+from utils.logger_config import logger
 
 
 def _python_type(param_type: str, default: Any):
@@ -115,11 +116,11 @@ def build_tool(wf: Dict[str, Any]) -> BaseTool:
         """
         code to call comfyui generating image.
         """
-        print("🛠️ tool_call_id", tool_call_id)
+        logger.debug(f"🛠️ tool_call_id: {tool_call_id}")
         ctx = config.get("configurable", {})
         canvas_id = ctx.get("canvas_id", "")
         session_id = ctx.get("session_id", "")
-        print("🛠️canvas_id", canvas_id, "session_id", session_id)
+        logger.debug(f"🛠️canvas_id: {canvas_id}, session_id: {session_id}")
         # Inject the tool call id into the context
         ctx["tool_call_id"] = tool_call_id
         api_url = str(
@@ -304,8 +305,8 @@ def build_tool(wf: Dict[str, Any]) -> BaseTool:
             return f"workflow executed successfully {', '.join(markdown_images)}"
 
         except Exception as e:
-            print(f"Error generating image: {str(e)}")
-            traceback.print_exc()
+            logger.error(f"Error generating image: {str(e)}")
+            logger.exception("Full exception details:")
             await send_to_websocket(session_id, {"type": "error", "error": str(e)})
             return f"image generation failed: {str(e)}"
 

@@ -9,6 +9,7 @@ from ..utils.image_utils import get_image_info_and_save, generate_image_id
 from services.config_service import FILES_DIR
 from utils.http_client import HttpClient
 from services.config_service import config_service
+from utils.logger_config import logger
 
 
 class CreativeForgeJaazImagesResponse(BaseModel):
@@ -90,7 +91,7 @@ class CreativeForgeImageProvider(ImageProviderBase):
                     url, headers=headers, json=search_data
                 ) as response:
                     if response.status != 200:
-                        print(f'🦄 Task search failed: HTTP {response.status}')
+                        logger.warning(f'🦄 Task search failed: HTTP {response.status}')
                         return None
 
                     json_data = await response.json()
@@ -98,7 +99,7 @@ class CreativeForgeImageProvider(ImageProviderBase):
                         'found'
                     ):
                         task = json_data['data']['task']
-                        print(
+                        logger.info(
                             f'🦄 Found cloud task: {task.get("id")}, status: {task.get("status")}'
                         )
                         return task
@@ -106,7 +107,7 @@ class CreativeForgeImageProvider(ImageProviderBase):
                     return None
 
         except Exception as e:
-            print(f'🦄 Error searching cloud task: {e}')
+            logger.error(f'🦄 Error searching cloud task: {e}')
             return None
 
     async def _wait_for_task_completion(
@@ -133,40 +134,40 @@ class CreativeForgeImageProvider(ImageProviderBase):
             if not task:
                 no_task_retry_count += 1
                 if no_task_retry_count <= max_no_task_retries:
-                    print(
+                    logger.info(
                         f'🦄 No cloud task found, retrying ({no_task_retry_count}/{max_no_task_retries})...'
                     )
                     await asyncio.sleep(3)
                     continue
                 else:
-                    print('🦄 No cloud task found after 5 retries')
+                    logger.warning('🦄 No cloud task found after 5 retries')
                     return None
 
             # Reset retry count when task is found
             no_task_retry_count = 0
 
             status = task.get('status')
-            print(f'🦄 Cloud task status: {status}')
+            logger.info(f'🦄 Cloud task status: {status}')
 
             if status == 'succeeded':
-                print('🦄 Cloud task completed successfully')
+                logger.success('🦄 Cloud task completed successfully')
                 return task
             elif status == 'failed':
-                print('🦄 Cloud task failed')
+                logger.error('🦄 Cloud task failed')
                 return None
             elif status == 'processing':
                 # Check if we've exceeded max wait time
                 elapsed = asyncio.get_event_loop().time() - start_time
                 if elapsed > max_wait_time:
-                    print(
+                    logger.warning(
                         f'🦄 Timeout waiting for cloud task completion ({max_wait_time}s)'
                     )
                     return None
 
-                print('🦄 Cloud task still processing, waiting 2 seconds...')
+                logger.debug('🦄 Cloud task still processing, waiting 2 seconds...')
                 await asyncio.sleep(2)
             else:
-                print(f'🦄 Unknown cloud task status: {status}')
+                logger.warning(f'🦄 Unknown cloud task status: {status}')
                 return None
 
     async def _process_cloud_task_result(
@@ -186,7 +187,7 @@ class CreativeForgeImageProvider(ImageProviderBase):
         if not result_url:
             raise Exception('No result_url found in cloud task')
 
-        print(f'🦄 Using cloud task result: {result_url}')
+        logger.info(f'🦄 Using cloud task result: {result_url}')
 
         # Download and save the image from cloud result
         image_id = generate_image_id()
@@ -207,7 +208,7 @@ class CreativeForgeImageProvider(ImageProviderBase):
             CreativeForgeJaazImagesResponse: Creative Forge compatible image response object
         """
         async with HttpClient.create_aiohttp() as session:
-            print(
+            logger.debug(
                 f'🦄 Creative Forge API request: {url}, model: {data["model"]}, prompt: {data["prompt"]}'
             )
 
@@ -215,12 +216,12 @@ class CreativeForgeImageProvider(ImageProviderBase):
                 if response.status != 200:
                     error_text = await response.text()
                     error_msg = f"HTTP {response.status}: {error_text}"
-                    print(f'🦄 Creative Forge API error: {error_msg}')
+                    logger.error(f'🦄 Creative Forge API error: {error_msg}')
                     raise Exception(f'Image generation failed: {error_msg}')
 
                 # Parse JSON data
                 json_data = await response.json()
-                print('🦄 Creative Forge API response', json_data)
+                logger.debug('🦄 Creative Forge API response', json_data)
 
                 return CreativeForgeJaazImagesResponse(**json_data)
 
@@ -320,7 +321,7 @@ class CreativeForgeImageProvider(ImageProviderBase):
                 # For Replicate format, we take the first image as input_image
                 data['input_image'] = input_images[0]
                 if len(input_images) > 1:
-                    print(
+                    logger.warning(
                         "Warning: Replicate format only supports single image input. Using first image."
                     )
 
@@ -328,20 +329,20 @@ class CreativeForgeImageProvider(ImageProviderBase):
             return await self._process_response(res, "Creative Forge", metadata)
 
         except Exception as e:
-            print(f'Error generating image with Creative Forge: {e}')
-            traceback.print_exc()
+            logger.error(f'Error generating image with Creative Forge: {e}')
+            logger.exception("Full exception details:")
 
             # Always attempt cloud task fallback on any error
-            print('🦄 Attempting cloud task fallback...')
+            logger.info('🦄 Attempting cloud task fallback...')
             try:
                 task = await self._wait_for_task_completion(prompt)
                 if task:
-                    print('🦄 Successfully recovered using cloud task')
+                    logger.success('🦄 Successfully recovered using cloud task')
                     return await self._process_cloud_task_result(task, metadata)
                 else:
-                    print('🦄 No cloud task available for recovery')
+                    logger.warning('🦄 No cloud task available for recovery')
             except Exception as fallback_error:
-                print(f'🦄 Cloud task fallback failed: {fallback_error}')
+                logger.error(f'🦄 Cloud task fallback failed: {fallback_error}')
 
             # If fallback fails, raise original error
             raise e
@@ -380,28 +381,28 @@ class CreativeForgeImageProvider(ImageProviderBase):
             # Add input images if provided
             if input_images:
                 data["input_images"] = input_images
-                print(f"Using {len(input_images)} input images for generation")
+                logger.debug(f"Using {len(input_images)} input images for generation")
 
             res = await self._make_request(url, headers, data)
             return await self._process_response(res, "Creative Forge OpenAI", metadata)
 
         except Exception as e:
-            print(f'Error generating image with Creative Forge OpenAI: {e}')
-            traceback.print_exc()
+            logger.error(f'Error generating image with Creative Forge OpenAI: {e}')
+            logger.exception("Full exception details:")
 
             # Always attempt cloud task fallback on any error
-            print('🦄 Attempting cloud task fallback...')
+            logger.info('🦄 Attempting cloud task fallback...')
             try:
                 # For OpenAI models, use the original prompt
                 enhanced_prompt = f"{prompt} Aspect ratio: {aspect_ratio}"
                 task = await self._wait_for_task_completion(enhanced_prompt)
                 if task:
-                    print('🦄 Successfully recovered using cloud task')
+                    logger.success('🦄 Successfully recovered using cloud task')
                     return await self._process_cloud_task_result(task, metadata)
                 else:
-                    print('🦄 No cloud task available for recovery')
+                    logger.warning('🦄 No cloud task available for recovery')
             except Exception as fallback_error:
-                print(f'🦄 Cloud task fallback failed: {fallback_error}')
+                logger.error(f'🦄 Cloud task fallback failed: {fallback_error}')
 
             # If fallback fails, raise original error
             raise e

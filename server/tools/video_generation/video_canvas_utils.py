@@ -20,6 +20,7 @@ from pymediainfo import MediaInfo
 from nanoid import generate
 import random
 from utils.canvas import find_next_best_element_position
+from utils.logger_config import logger
 
 
 class CanvasLockManager:
@@ -63,13 +64,13 @@ async def save_video_to_canvas(
         video_id = generate_video_file_id()
 
         # Download and save video
-        print(f"🎥 Downloading video from: {video_url}")
+        logger.info(f"🎥 Downloading video from: {video_url}")
         mime_type, width, height, extension = await get_video_info_and_save(
             video_url, os.path.join(FILES_DIR, f"{video_id}")
         )
         filename = f"{video_id}.{extension}"
 
-        print(f"🎥 Video saved as: {filename}, dimensions: {width}x{height}")
+        logger.info(f"🎥 Video saved as: {filename}, dimensions: {width}x{height}")
 
         # Create file data
         file_id = generate_video_file_id()
@@ -143,7 +144,7 @@ async def send_video_completion_notification(
 
 async def send_video_error_notification(session_id: str, error_message: str) -> None:
     """Send WebSocket notification about video generation error"""
-    print(f"🎥 Video generation error: {error_message}")
+    logger.error(f"🎥 Video generation error: {error_message}")
     await send_to_websocket(session_id, {
         "type": "error",
         "error": error_message
@@ -191,7 +192,7 @@ async def process_video_result(
         )
 
         provider_info = f" using {provider_name}" if provider_name else ""
-        print(f"🎥 Video generation completed{provider_info}: {filename}")
+        logger.success(f"🎥 Video generation completed{provider_info}: {filename}")
         return format_video_success_message(filename)
 
     except Exception as e:
@@ -216,7 +217,7 @@ async def get_video_info_and_save(
     temp_path = f"{file_path_without_extension}.mp4"
     async with aiofiles.open(temp_path, "wb") as out_file:
         await out_file.write(video_content)
-    print("🎥 Video saved to", temp_path)
+    logger.debug(f"🎥 Video saved to {temp_path}")
 
     try:
         media_info = MediaInfo.parse(temp_path)  # type: ignore
@@ -227,7 +228,7 @@ async def get_video_info_and_save(
             if track.track_type == "Video":  # type: ignore
                 width = int(track.width or 0)  # type: ignore
                 height = int(track.height or 0)  # type: ignore
-                print(f"Width: {width}, Height: {height}")
+                logger.debug(f"Width: {width}, Height: {height}")
                 break
 
         extension = "mp4"  # Default to mp4, can be flexible based on codec_name
@@ -235,13 +236,13 @@ async def get_video_info_and_save(
         # Get mime type
         mime_type = mimetypes.types_map.get(".mp4", "video/mp4")
 
-        print(
+        logger.debug(
             f"🎥 Video info - width: {width}, height: {height}, mime_type: {mime_type}, extension: {extension}"
         )
 
         return mime_type, width, height, extension
     except Exception as e:
-        print(f"Error probing video file {temp_path}: {str(e)}")
+        logger.error(f"Error probing video file {temp_path}: {str(e)}")
         raise e
 
 
