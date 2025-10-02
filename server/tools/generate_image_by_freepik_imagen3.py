@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from langchain_core.tools import tool, InjectedToolCallId
 from langchain_core.runnables import RunnableConfig
 from tools.utils.image_generation_core import generate_image_with_provider
+from utils.logger_config import logger
 
 
 class GenerateImageByFreepikImagen3InputSchema(BaseModel):
@@ -24,11 +25,11 @@ async def generate_image_by_freepik_imagen3(
     Generate an image using Freepik API with Imagen3 model
     Based on: https://docs.freepik.com/api-reference/text-to-image/imagen3/post-imagen3
     """
-    print(f'🛠️ Freepik Imagen3 Image Generation tool_call_id: {tool_call_id}')
+    logger.debug(f'🛠️ Freepik Imagen3 Image Generation tool_call_id: {tool_call_id}')
     ctx = config.get('configurable', {})
     canvas_id = ctx.get('canvas_id', '')
     session_id = ctx.get('session_id', '')
-    print(f'🛠️ canvas_id {canvas_id} session_id {session_id}')
+    logger.debug(f'🛠️ canvas_id: {canvas_id}, session_id: {session_id}')
 
     ctx['tool_call_id'] = tool_call_id
 

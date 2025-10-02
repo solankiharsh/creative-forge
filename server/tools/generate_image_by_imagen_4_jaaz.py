@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from langchain_core.tools import tool, InjectedToolCallId  # type: ignore
 from langchain_core.runnables import RunnableConfig
 from tools.utils.image_generation_core import generate_image_with_provider
+from utils.logger_config import logger
 
 
 class GenerateImageByImagen4InputSchema(BaseModel):
@@ -29,7 +30,7 @@ async def generate_image_by_imagen_4_jaaz(
     ctx = config.get('configurable', {})
     canvas_id = ctx.get('canvas_id', '')
     session_id = ctx.get('session_id', '')
-    print(f'🛠️ canvas_id {canvas_id} session_id {session_id}')
+    logger.debug(f'🛠️ canvas_id: {canvas_id}, session_id: {session_id}')
     return await generate_image_with_provider(
         canvas_id=canvas_id,
         session_id=session_id,
