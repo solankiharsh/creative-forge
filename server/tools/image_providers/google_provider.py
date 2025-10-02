@@ -7,6 +7,7 @@ from .image_base_provider import ImageProviderBase
 from ..utils.image_utils import get_image_info_and_save, generate_image_id
 from services.config_service import FILES_DIR
 from services.config_service import config_service
+from utils.logger_config import logger
 
 
 class GoogleImageProvider(ImageProviderBase):
@@ -67,8 +68,8 @@ class GoogleImageProvider(ImageProviderBase):
             # Add API key to URL
             url = f"{self.base_url}?key={self.api_key}"
 
-            print(f"🦄 Google Imagen 4 API request: {url}")
-            print(f"🦄 Model: {model}, Prompt: {prompt[:100]}...")
+            logger.debug(f"🦄 Google Imagen 4 API request: {url}")
+            logger.debug(f"🦄 Model: {model}, Prompt: {prompt[:100]}...")
 
             async with httpx.AsyncClient(timeout=300.0) as client:
                 response = await client.post(
@@ -78,16 +79,16 @@ class GoogleImageProvider(ImageProviderBase):
                 if response.status_code != 200:
                     error_text = response.text
                     error_msg = f"HTTP {response.status_code}: {error_text}"
-                    print(f'🦄 Google API error: {error_msg}')
+                    logger.error(f'🦄 Google API error: {error_msg}')
                     raise Exception(f'Image generation failed: {error_msg}')
 
                 # Parse the response
                 json_data = response.json()
-                print('🦄 Google API response received')
+                logger.info('🦄 Google API response received')
                 
                 # Debug: Log response structure
-                print(f"🦄 Response keys: {json_data.keys() if json_data else 'None'}")
-                print(f"🦄 Predictions count: {len(json_data.get('predictions', [])) if json_data else 0}")
+                logger.debug(f"🦄 Response keys: {json_data.keys() if json_data else 'None'}")
+                logger.debug(f"🦄 Predictions count: {len(json_data.get('predictions', [])) if json_data else 0}")
 
                 # Extract image data from Google's response format
                 if 'predictions' in json_data and len(json_data['predictions']) > 0:
@@ -108,14 +109,14 @@ class GoogleImageProvider(ImageProviderBase):
                         raise Exception("No image data found in Google API response")
                 else:
                     # Log full response for debugging
-                    print(f"🦄 ERROR: Full Google API response: {json_data}")
-                    print(f"🦄 ERROR: Prompt used: {prompt[:200]}...")
+                    logger.error(f"🦄 ERROR: Full Google API response: {json_data}")
+                    logger.error(f"🦄 ERROR: Prompt used: {prompt[:200]}...")
                     raise Exception("No predictions found in Google API response")
 
                 filename = f'{image_id}.{extension}'
                 return mime_type, width, height, filename
 
         except Exception as e:
-            print('Error generating image with Google Imagen 4:', e)
-            traceback.print_exc()
+            logger.error(f'Error generating image with Google Imagen 4: {e}')
+            logger.exception("Full exception details:")
             raise e

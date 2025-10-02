@@ -8,6 +8,7 @@ from typing import Any, Optional, Tuple
 from nanoid import generate
 from utils.http_client import HttpClient
 from services.config_service import FILES_DIR
+from utils.logger_config import logger
 
 
 def generate_image_id() -> str:
@@ -49,7 +50,7 @@ async def get_image_info_and_save(
 
         # Store original format for debugging
         original_format = image.format or 'Unknown'
-        print(f"Converting {original_format} image to PNG: {width}x{height}")
+        logger.debug(f"Converting {original_format} image to PNG: {width}x{height}")
 
         # Handle different color modes properly for PNG conversion
         if image.mode == 'P':
@@ -73,7 +74,7 @@ async def get_image_info_and_save(
             pass
         else:
             # For any other modes, convert to RGB as a safe fallback
-            print(f"Warning: Unusual color mode {image.mode}, converting to RGB")
+            logger.warning(f"Warning: Unusual color mode {image.mode}, converting to RGB")
             image = image.convert('RGB')
 
         # Unified format: always PNG
@@ -101,8 +102,8 @@ async def get_image_info_and_save(
 
                     pnginfo.add_text(str(key), text_value)
                 except Exception as e:
-                    print(f"Warning: Failed to add metadata key '{key}': {e}")
-                    traceback.print_stack()
+                    logger.warning(f"Warning: Failed to add metadata key '{key}': {e}")
+                    logger.exception("Full exception details:")
 
         # Save as PNG with metadata
         file_path = f"{file_path_without_extension}.{extension}"
@@ -113,11 +114,11 @@ async def get_image_info_and_save(
         else:
             image.save(file_path, format='PNG', optimize=True)
 
-        print(f"Successfully saved as PNG: {file_path}")
+        logger.debug(f"Successfully saved as PNG: {file_path}")
         return mime_type, width, height, extension
 
     except Exception as e:
-        print(f"Error processing image: {e}")
+        logger.error(f"Error processing image: {e}")
         raise e
 
 
@@ -164,7 +165,7 @@ async def process_input_image(input_image: str | None) -> str | None:
                     break
         
         if not os.path.exists(full_path):
-            print(f"Warning: Image file not found: {full_path}")
+            logger.warning(f"Warning: Image file not found: {full_path}")
             return None
 
         image = Image.open(full_path)
@@ -186,5 +187,5 @@ async def process_input_image(input_image: str | None) -> str | None:
         return data_url
 
     except Exception as e:
-        print(f"Error processing image {input_image}: {e}")
+        logger.error(f"Error processing image {input_image}: {e}")
         return None
