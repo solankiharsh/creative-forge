@@ -1060,7 +1060,7 @@ class VisualAdGenerationService:
             # Fallback when generation fails
             logger.warning(f"Image generation failed for headline {index+1}: {img_err}, using fallback.")
             import os
-            fallback_img_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "images", "Black_colour.jpg.webp")
+            fallback_img_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "images", "fallback_deriv.png")
             # Open the file in binary mode and read its content
                 # Guess the image's MIME type based on its extension
             mime_type, _ = mimetypes.guess_type(fallback_img_path)
