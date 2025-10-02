@@ -46,7 +46,7 @@ async def handle_chat(data: Dict[str, Any]) -> None:
     tool_list: List[ToolInfoJson] = data.get('tool_list', [])
     user_id: str = data.get('user_id', 'anonymous')
 
-    print('👇 chat_service got tool_list', tool_list)
+    logger.debug(f'👇 chat_service got tool_list: {tool_list}')
 
     # TODO: save and fetch system prompt from db or settings config
     system_prompt: Optional[str] = data.get('system_prompt')
@@ -123,7 +123,7 @@ async def handle_chat(data: Dict[str, Any]) -> None:
             asyncio.create_task(supabase_logging_service.log_interaction(log_data, user_id))
             
     except asyncio.exceptions.CancelledError:
-        print(f"🛑Session {session_id} cancelled during stream")
+        logger.warning(f"🛑Session {session_id} cancelled during stream")
         
         # Log cancelled interaction
         if supabase_logging_service.enabled:
@@ -253,7 +253,7 @@ async def handle_ad_generation(data: Dict[str, Any]) -> None:
         # Await completion of the ad generation task
         await task
     except asyncio.exceptions.CancelledError:
-        print(f"🛑 Ad generation session {session_id} cancelled during stream")
+        logger.warning(f"🛑 Ad generation session {session_id} cancelled during stream")
     finally:
         # Always remove the task from stream_tasks after completion/cancellation
         remove_stream_task(session_id)
@@ -321,7 +321,7 @@ async def process_ad_generation(campaign_id: str, campaign_description: str,
         })
 
     except Exception as e:
-        print(f"❌ Error in ad generation: {e}")
+        logger.error(f"❌ Error in ad generation: {e}")
         await send_to_websocket(session_id, {
             'type': 'error',
             'message': f'Ad generation failed: {str(e)}'

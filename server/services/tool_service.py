@@ -260,7 +260,7 @@ class ToolService:
                 "tool_function": write_plan_tool,
             }
         except ImportError as e:
-            print(f"❌ Failed to register required tools write_plan: {e}")
+            logger.error(f"❌ Failed to register required tools write_plan: {e}")
 
         try:
             self.tools["enhanced_intelligent_headline_tool"] = {
@@ -268,7 +268,7 @@ class ToolService:
                 "tool_function": enhanced_intelligent_headline_tool,
             }
         except ImportError as e:
-            print(f"❌ Failed to register required tools enhanced_intelligent_headline_tool: {e}")
+            logger.error(f"❌ Failed to register required tools enhanced_intelligent_headline_tool: {e}")
 
         # Temporarily disable enhanced_image_generation_tool to debug "Thinking..." issue
         # try:
@@ -282,7 +282,7 @@ class ToolService:
     def register_tool(self, tool_id: str, tool_info: ToolInfo):
         """Register a single tool"""
         if tool_id in self.tools:
-            print(f"🔄 TOOL ALREADY REGISTERED: {tool_id}")
+            logger.debug(f"🔄 TOOL ALREADY REGISTERED: {tool_id}")
             return
 
         self.tools[tool_id] = tool_info
@@ -362,8 +362,8 @@ async def register_comfy_tools() -> Dict[str, BaseTool]:
     try:
         workflows = await db_service.list_comfy_workflows()
     except Exception as exc:  # pragma: no cover
-        print("[comfy_dynamic] Failed to list comfy workflows:", exc)
-        traceback.print_stack()
+        logger.error(f"[comfy_dynamic] Failed to list comfy workflows: {exc}")
+        logger.exception("Full exception details:")
         return {}
 
     for wf in workflows:
@@ -383,9 +383,9 @@ async def register_comfy_tools() -> Dict[str, BaseTool]:
                 },
             )
         except Exception as exc:  # pragma: no cover
-            print(
+            logger.error(
                 f"[comfy_dynamic] Failed to create tool for workflow {wf.get('id')}: {exc}"
             )
-            print(traceback.print_stack())
+            logger.exception("Full exception details:")
 
     return dynamic_comfy_tools
