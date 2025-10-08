@@ -411,6 +411,138 @@ function Home() {
             </div>
           </section>
 
+          {/* Canvas Section - Always visible */}
+          <section className='px-6 py-20 bg-gradient-to-br from-slate-50 to-blue-50/30'>
+            <div className='max-w-7xl mx-auto'>
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8 }}
+                viewport={{ once: true }}
+                className='text-center mb-16'
+              >
+                <div className='inline-flex items-center gap-2 px-4 py-2 bg-green-100/50 rounded-full text-green-700 text-sm font-medium mb-6'>
+                  <Pen className='w-4 h-4' />
+                  Creative Canvas
+                </div>
+                <h2 className='text-4xl md:text-5xl font-bold text-slate-900 mb-6'>
+                  Your Creative Workspace
+                  <span className='bg-gradient-to-r from-green-600 to-teal-600 bg-clip-text text-transparent'> is ready</span>
+                </h2>
+                <p className='text-xl text-slate-600 max-w-3xl mx-auto'>
+                  Access your existing projects or start a new creative canvas with AI-powered collaboration.
+                </p>
+              </motion.div>
+
+              <div className='grid grid-cols-1 lg:grid-cols-3 gap-8'>
+                {/* Canvas List */}
+                <div className='lg:col-span-2'>
+                  <div className='bg-white/80 backdrop-blur-sm rounded-2xl p-8 shadow-xl border border-slate-200/50'>
+                    <div className='flex items-center justify-between mb-6'>
+                      <h3 className='text-2xl font-bold text-slate-900'>Recent Projects</h3>
+                      <div className='flex gap-2'>
+                        <Button
+                          onClick={() => navigate({ to: '/library' })}
+                          variant="outline"
+                          size="sm"
+                          className='border-slate-300 text-slate-700 hover:bg-slate-50'
+                        >
+                          View All
+                        </Button>
+                        <Button
+                          onClick={handleNewProject}
+                          className='bg-gradient-to-r from-green-600 to-teal-600 hover:from-green-700 hover:to-teal-700 text-white'
+                        >
+                          <Plus className='w-4 h-4 mr-2' />
+                          New Canvas
+                        </Button>
+                      </div>
+                    </div>
+                    <div className='max-h-96 overflow-y-auto'>
+                      <CanvasList />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Actions */}
+                <div className='space-y-6'>
+                  <div className='bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-xl border border-slate-200/50'>
+                    <h4 className='text-lg font-semibold text-slate-900 mb-4'>Quick Start</h4>
+                    <div className='space-y-3'>
+                      <Button
+                        onClick={handleNewProject}
+                        variant="outline"
+                        className='w-full justify-start text-left p-4 h-auto border-slate-200 hover:border-green-300 hover:bg-green-50/50'
+                      >
+                        <div className='w-10 h-10 rounded-lg bg-gradient-to-br from-green-500 to-teal-600 flex items-center justify-center mr-3'>
+                          <Pen className='w-5 h-5 text-white' />
+                        </div>
+                        <div>
+                          <div className='font-semibold text-slate-900'>Blank Canvas</div>
+                          <div className='text-sm text-slate-600'>Start with a clean slate</div>
+                        </div>
+                      </Button>
+
+                      <Button
+                        onClick={() => setShowChatInput(true)}
+                        variant="outline"
+                        className='w-full justify-start text-left p-4 h-auto border-slate-200 hover:border-blue-300 hover:bg-blue-50/50'
+                      >
+                        <div className='w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center mr-3'>
+                          <Bot className='w-5 h-5 text-white' />
+                        </div>
+                        <div>
+                          <div className='font-semibold text-slate-900'>AI Assistant</div>
+                          <div className='text-sm text-slate-600'>Describe your vision</div>
+                        </div>
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className='bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-xl border border-slate-200/50'>
+                    <h4 className='text-lg font-semibold text-slate-900 mb-4'>Canvas Features</h4>
+                    <div className='space-y-3 text-sm text-slate-600'>
+                      <div className='flex items-center gap-2'>
+                        <div className='w-2 h-2 bg-green-500 rounded-full'></div>
+                        Real-time AI collaboration
+                      </div>
+                      <div className='flex items-center gap-2'>
+                        <div className='w-2 h-2 bg-green-500 rounded-full'></div>
+                        Interactive design tools
+                      </div>
+                      <div className='flex items-center gap-2'>
+                        <div className='w-2 h-2 bg-green-500 rounded-full'></div>
+                        Image generation
+                      </div>
+                      <div className='flex items-center gap-2'>
+                        <div className='w-2 h-2 bg-green-500 rounded-full'></div>
+                        Export to multiple formats
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className='bg-gradient-to-br from-green-50 to-teal-50 rounded-2xl p-6 border border-green-200/50'>
+                    <div className='text-center'>
+                      <div className='w-12 h-12 mx-auto mb-3 rounded-full bg-gradient-to-br from-green-500 to-teal-600 flex items-center justify-center'>
+                        <Pen className='w-6 h-6 text-white' />
+                      </div>
+                      <h4 className='font-semibold text-slate-900 mb-1'>Ready to Create?</h4>
+                      <p className='text-sm text-slate-600 mb-4'>Start your next creative project with AI assistance</p>
+                      <Button
+                        onClick={handleNewProject}
+                        size="sm"
+                        className='w-full bg-gradient-to-r from-green-600 to-teal-600 hover:from-green-700 hover:to-teal-700 text-white'
+                      >
+                        <Plus className='w-4 h-4 mr-2' />
+                        Start Creating
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* Features Section - Only show when not in expanded states */}
           {!showChatInput && !showProjects && (
             <section className='px-6 py-20 bg-white'>
