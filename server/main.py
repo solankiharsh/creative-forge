@@ -3,7 +3,7 @@ import sys
 import io
 from pathlib import Path
 from dotenv import load_dotenv
-from loguru import logger
+from utils.logger_config import logger
 
 logger.info("🚀 Starting Creative Forge server...")
 logger.info(f"📍 Current working directory: {os.getcwd()}")
@@ -19,7 +19,7 @@ try:
     for item in current_path.iterdir():
         logger.info(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
 except Exception as e:
-    logger.info(f"   ❌ Error reading server directory: {e}")
+    logger.error(f"   ❌ Error reading server directory: {e}")
 
 project_root = Path(__file__).parent.parent
 logger.info(f"📂 Project root ({project_root}):")
@@ -27,7 +27,7 @@ try:
     for item in project_root.iterdir():
         logger.info(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
 except Exception as e:
-    logger.info(f"   ❌ Error reading project root: {e}")
+    logger.error(f"   ❌ Error reading project root: {e}")
 
 # Check if we're in a container
 logger.info(f"\n🐳 Container detection:")
@@ -59,7 +59,7 @@ for var in api_key_vars:
     if value:
         logger.info(f"     ✅ {var}: {value[:10]}...")
     else:
-        logger.info(f"     ❌ {var}: Not found")
+        logger.warning(f"     ❌ {var}: Not found")
 
 # Load environment variables from .env file - try multiple locations
 logger.info(f"\n📄 .env file loading:")
@@ -79,18 +79,18 @@ for i, env_path in enumerate(env_paths, 1):
             size = env_path.stat().st_size
             logger.info(f"        📊 Size: {size} bytes")
         except Exception as e:
-            logger.info(f"        ❌ Error reading file stats: {e}")
+            logger.error(f"        ❌ Error reading file stats: {e}")
 
 env_loaded = False
 for env_path in env_paths:
     if env_path.exists():
         try:
             load_dotenv(env_path)
-            logger.info(f"✅ Loaded environment variables from {env_path}")
+            logger.success(f"✅ Loaded environment variables from {env_path}")
             env_loaded = True
             break
         except Exception as e:
-            logger.info(f"❌ Error loading {env_path}: {e}")
+            logger.error(f"❌ Error loading {env_path}: {e}")
             continue
 
 if not env_loaded:
@@ -104,19 +104,19 @@ if not env_loaded:
             found_vars.append(var)
     
     if found_vars:
-        logger.info(f"✅ Found {len(found_vars)} API keys in environment: {found_vars}")
+        logger.success(f"✅ Found {len(found_vars)} API keys in environment: {found_vars}")
     else:
-        logger.info("⚠️ No API keys found in environment variables")
+        logger.warning("⚠️ No API keys found in environment variables")
 
 logger.info("🎯 Environment loading complete, starting application...\n")
 
 # Ensure stdout and stderr use utf-8 encoding to prevent emoji logs from crashing python server
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8")
-logger.info('Importing websocket_router')
+logger.debug('Importing websocket_router')
 from routers.websocket_router import *  # DO NOT DELETE THIS LINE, OTHERWISE, WEBSOCKET WILL NOT WORK
 
-logger.info('Importing routers')
+logger.debug('Importing routers')
 from routers import (
     internal_tools_router,
     config_router,
@@ -124,7 +124,7 @@ from routers import (
     root_router,
     workspace,
     canvas,
-    # ssl_test,
+    ssl_test,
     chat_router,
     settings,
     tool_confirmation,
@@ -145,25 +145,25 @@ from starlette.responses import Response
 import socketio.asgi  # type: ignore
 from starlette.requests import Request
 
-logger.info('Importing websocket_state')
+logger.debug('Importing websocket_state')
 from services.websocket_state import sio
 
-logger.info('Importing websocket_service')
+logger.debug('Importing websocket_service')
 from services.websocket_service import broadcast_init_done
 
-logger.info('Importing config_service')
+logger.debug('Importing config_service')
 from services.config_service import config_service
 
-logger.info('Importing tool_service')
+logger.debug('Importing tool_service')
 from services.tool_service import tool_service
 
-logger.info('Importing ad generation services')
+logger.debug('Importing ad generation services')
 from services.claude_service import claude_service
 from services.compliance_service import compliance_service
 from services.document_service import document_service
 from services.ad_generation_config import ad_generation_config
 
-logger.info('Importing logging service')
+logger.debug('Importing logging service')
 from services.supabase_logging_service import supabase_logging_service
 
 
@@ -218,7 +218,7 @@ app.include_router(root_router.router)
 app.include_router(canvas.router)
 app.include_router(workspace.router)
 app.include_router(image_router.router)
-# app.include_router(ssl_test.router)
+app.include_router(ssl_test.router)
 app.include_router(chat_router.router)
 app.include_router(tool_confirmation.router)
 app.include_router(template_router.router)
@@ -233,7 +233,6 @@ app.include_router(internal_tools_router.router)
 @app.get("/api/serve_file")
 async def serve_file_compatibility(file_path: str, request: Request):
     """Compatibility endpoint for /api/serve_file requests"""
-    from loguru import logger
     from services.file_service import file_service
     
     logger.info(f"🌐 /api/serve_file endpoint called")
@@ -289,7 +288,7 @@ class NoCacheStaticFiles(StaticFiles):
 static_site = os.path.join(react_build_dir, "assets")
 if os.path.exists(static_site):
     app.mount("/assets", NoCacheStaticFiles(directory=static_site), name="assets")
-    print("Mounted React assets")
+    logger.info("Mounted React assets")
 
 
 @app.get("/")
@@ -311,7 +310,7 @@ async def serve_react_app():
         )
 
 
-print('Creating socketio app')
+logger.info('Creating socketio app')
 socket_app = socketio.asgi.ASGIApp(sio, other_asgi_app=app, socketio_path='/socket.io')  # type: ignore
 
 if __name__ == "__main__":
@@ -334,7 +333,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     import uvicorn
 
-    print("🌟Starting server, UI_DIST_DIR:", os.environ.get('UI_DIST_DIR'))
+    logger.info("🌟Starting server, UI_DIST_DIR:", os.environ.get('UI_DIST_DIR'))
 
     host = os.environ.get('HOST', '0.0.0.0')  # Changed default host
     # Run in production mode with proper configuration

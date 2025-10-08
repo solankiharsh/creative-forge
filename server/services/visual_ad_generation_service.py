@@ -24,6 +24,9 @@ from services.compliance_service import compliance_service
 from tools.utils.image_generation_core import generate_image_with_provider
 from services.config_service import config_service
 import base64
+from dotenv import load_dotenv
+import random
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 
@@ -535,48 +538,50 @@ class VisualAdGenerationService:
             )
 
     def _validate_required_api_keys(self):
-        """Validate that required API keys are configured for ad generation"""
-        import os
+        """
+        Validate that required API keys are configured for ad generation.
+        
+        OpenAI and Google keys can be provided via:
+        1. Environment variables (OPENAI_API_KEY, GOOGLE_API_KEY) - Preferred for production
+        2. Config file (config.toml) - Set via Settings UI
+        
+        Config file values override environment variables if both are present.
+        """
         from loguru import logger
         
         missing_keys = []
         
         # Check OpenAI API key (needed for text generation)
-        # First try environment variables (deployment), then config service (local)
-        openai_api_key = os.getenv('OPENAI_API_KEY')
-        if not openai_api_key:
-            openai_config = config_service.app_config.get('openai', {})
-            openai_api_key = openai_config.get('api_key')
+        openai_config = config_service.app_config.get('openai', {})
+        openai_api_key = openai_config.get('api_key')
         
         if not openai_api_key:
-            missing_keys.append("OpenAI API key")
+            missing_keys.append("OpenAI")
         
         # Check Google API key (needed for image generation)
-        # First try environment variables (deployment), then config service (local)
-        google_api_key = os.getenv('GOOGLE_API_KEY')
-        if not google_api_key:
-            google_config = config_service.app_config.get('google', {})
-            google_api_key = google_config.get('api_key')
+        google_config = config_service.app_config.get('google', {})
+        google_api_key = google_config.get('api_key')
         
         if not google_api_key:
-            missing_keys.append("Google API key")
+            missing_keys.append("Google")
         
-        # Log what we found for debugging
-        logger.info(f"🔑 Visual Ad Service API Key validation:")
-        logger.info(f"   • OpenAI API key: {'✅ Found' if openai_api_key else '❌ Missing'}")
-        logger.info(f"   • Google API key: {'✅ Found' if google_api_key else '❌ Missing'}")
-        
-        # Check Anthropic API key (needed for Claude service)
-        # anthropic_config = config_service.app_config.get('anthropic', {})
-        # if not anthropic_config.get('api_key'):
-        #     missing_keys.append("Anthropic API key")
+        # Log validation results (without emojis)
+        logger.info("Visual Ad Service API Key validation:")
+        logger.info(f"  OpenAI API key: {'Found' if openai_api_key else 'Missing'}")
+        logger.info(f"  Google API key: {'Found' if google_api_key else 'Missing'}")
         
         if missing_keys:
-            missing_keys_str = ", ".join(missing_keys)
-            logger.error(f"❌ Missing API keys in Visual Ad Service: {missing_keys_str}")
-            raise ValueError(
-                f"Missing API keys: {missing_keys_str}. Go to Settings (top right corner) → Configure API keys and save."
+            missing_keys_str = " and ".join(missing_keys)
+            logger.error(f"Missing API keys in Visual Ad Service: {missing_keys_str}")
+            
+            error_message = (
+                f"Missing required API keys: {missing_keys_str}. "
+                f"Please add these keys to your environment variables "
+                f"(OPENAI_API_KEY, GOOGLE_API_KEY) or go to Settings (top right) "
+                f"and configure them manually, then save."
             )
+            
+            raise ValueError(error_message)
 
     def _create_image_prompt(self, concept: AdConcept, content: AdContent, extracted_info: Dict[str, Any]) -> str:
         """Create a detailed prompt for image generation"""
@@ -876,7 +881,7 @@ class VisualAdGenerationService:
             
             # Step 3: Generate multiple headlines directly (no concept layer)
             step3_start = time.time()
-            from tools.advanced_headline_generator import advanced_headline_generator_impl
+            from tools.chat_ads_headline_generator import advanced_headline_generator_impl
             
             # Pass extracted parameters directly to headline generation
             headlines_result = advanced_headline_generator_impl(
@@ -898,11 +903,6 @@ class VisualAdGenerationService:
             
             # Step 4: Generate copy and images for each headline IN PARALLEL
             step4_start = time.time()
-            from tools.copy_text_generator import copy_text_generator_func
-            from tools.visual_description_generator import visual_description_generator_func
-            from tools.simple_image_generator import generate_simple_image
-            from tools.simple_copy_refiner import generate_final_copy, finalize_copy
-            from tools.overlay_text_on_image import create_branded_ad
             import base64
 
             # Add product_name to extracted_params for copy generation
@@ -997,15 +997,15 @@ class VisualAdGenerationService:
         ad_start_time = time.time()
         logger.info(f"Starting processing for ad {index+1}: {headline_text}")
         
-        from tools.copy_text_generator import copy_text_generator_func
+        from tools.copy_text_generator import generate_copy
         from tools.visual_description_generator import visual_description_generator_func
         from tools.simple_image_generator import generate_simple_image
         from tools.simple_copy_refiner import finalize_copy
-        from tools.overlay_text_on_image import create_branded_ad
+        from tools.overlay_text_on_image import create_branded_ad_with_compliance_retry
         
         # Generate subheadline and copy text using specific extracted parameters and platform context
         copy_start = time.time()
-        copy_result = copy_text_generator_func(
+        copy_result = generate_copy(
             product_name=product_name,
             headline=headline_text,
             extracted_params=extracted_params,
@@ -1032,7 +1032,9 @@ class VisualAdGenerationService:
             target_audience=extracted_params['target_audience_segments'],
             brand_voice=extracted_params['brand_voice'],
             headline=headline_text,
-            concept_message=extracted_params['core_concept']
+            sub_headline=sub_headline,
+            concept_message=extracted_params['core_concept'],
+            simple_image=random.choices([True, False], weights=[40, 60])[0]
         )
         
         if not visual_result.get("success", False):
@@ -1058,7 +1060,7 @@ class VisualAdGenerationService:
             # Fallback when generation fails
             logger.warning(f"Image generation failed for headline {index+1}: {img_err}, using fallback.")
             import os
-            fallback_img_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "images", "Black_colour.jpg.webp")
+            fallback_img_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "images", "fallback_deriv.png")
             # Open the file in binary mode and read its content
                 # Guess the image's MIME type based on its extension
             mime_type, _ = mimetypes.guess_type(fallback_img_path)
@@ -1099,31 +1101,39 @@ class VisualAdGenerationService:
         # final_copy = generate_final_copy("confidence", campaign, enhanced_copy)
         final_copy = finalize_copy(copy_text, referral_link, "confidence", campaign, enhanced_copy)
         
-        disclaimer = "Risk warning: Trading involves substantial risk and may result in loss of funds."
+        disclaimer = "Your capital is at risk. Not investment advice."
         
-        # Create branded ad with compliance checking
+        # Create branded ad with compliance checking and retry logic
         processing_start = time.time()
-        branded_ad_result = create_branded_ad(
-            image_url, 
-            enhanced_copy.headline, 
-            enhanced_copy.subHeadline, 
-            disclaimer, 
-            image_aspect_ratio,
+        branded_ad_result = asyncio.run(create_branded_ad_with_compliance_retry(
+            ad_image_base64=image_url, 
+            headline=enhanced_copy.headline, 
+            subheadline=enhanced_copy.subHeadline, 
+            disclaimer=disclaimer, 
+            aspect_ratio=image_aspect_ratio,
             check_compliance=True,
-            compliance_guidelines="affiliates"
-        )
+            compliance_guidelines="affiliates",
+            # Pass original content for potential regeneration
+            original_headline=headline_text,
+            original_subheadline=sub_headline,
+            original_visual_description=visual_description,
+            product_name=product_name,
+            extracted_params=extracted_params,
+            platform_context=platform_context,
+            referral_link=referral_link
+        ))
         final_image_url = f"data:image/png;base64,{branded_ad_result['image_base64']}"
         processing_time = time.time() - processing_start
         
         # Create final ad with compliance information
         ad = WhatsAppTelegramAd(
-            headline=enhanced_copy.headline,
-            subHeadline=enhanced_copy.subHeadline,
+            headline=branded_ad_result.get("final_headline", enhanced_copy.headline),
+            subHeadline=branded_ad_result.get("final_subheadline", enhanced_copy.subHeadline),
             copy=final_copy,
             copy_text_psychological_elements_used=copy_result["psychological_elements_used"], #copy metadata
             display_img_url=final_image_url,
             original_img_url=image_url,
-            visual_description=visual_description,
+            visual_description=branded_ad_result.get("final_visual_description", visual_description),
             visual_benefit_integration=visual_result["benefit_integration"], #visual metadata
             visual_method=visual_result["method"], #visual metadata
             visual_instant_understanding=visual_result["instant_understanding"], #visual metadata

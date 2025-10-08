@@ -11,6 +11,7 @@ from ..image_providers.image_base_provider import ImageProviderBase
 from ..image_providers.jaaz_provider import CreativeForgeImageProvider
 from ..image_providers.openai_provider import OpenAIImageProvider
 from ..image_providers.google_provider import GoogleImageProvider
+from ..image_providers.recraft_provider import RecraftImageProvider
 from ..image_providers.replicate_provider import ReplicateImageProvider
 from ..image_providers.volces_provider import VolcesProvider
 from ..image_providers.wavespeed_provider import WavespeedProvider
@@ -26,6 +27,7 @@ IMAGE_PROVIDERS: dict[str, ImageProviderBase] = {
     "creativeforge": CreativeForgeImageProvider(),
     "openai": OpenAIImageProvider(),
     "google": GoogleImageProvider(),
+    "recraft": RecraftImageProvider(),
     "replicate": ReplicateImageProvider(),
     "volces": VolcesProvider(),
     "wavespeed": WavespeedProvider(),

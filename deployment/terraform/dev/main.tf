@@ -143,7 +143,11 @@ module "dev_service" {
           "COMFYUI_URL",
           "COMFYUI_API_KEY",
           "OLLAMA_URL", 
-          "OLLAMA_API_KEY"
+          "OLLAMA_API_KEY",
+          "LANGFUSE_PUBLIC_KEY",
+          "LANGFUSE_SECRET_KEY", 
+          "LANGFUSE_HOST",
+          "PROMPT_MODE"
         ] : {
           name      = secret_name
           valueFrom = "${local.secret_arn}:${secret_name}::"
@@ -177,3 +181,9 @@ module "dev_service" {
 # Ollama Keys:
 # OLLAMA_URL
 # OLLAMA_API_KEY
+#
+# Langfuse Keys:
+# LANGFUSE_PUBLIC_KEY
+# LANGFUSE_SECRET_KEY
+# LANGFUSE_HOST
+# PROMPT_MODE

@@ -3,6 +3,7 @@ import aiohttp
 from typing import Dict, Any, Optional, List
 from utils.http_client import HttpClient
 from services.config_service import config_service
+from utils.logger_config import logger
 
 
 class FreepikService:
@@ -15,9 +16,9 @@ class FreepikService:
         self.api_token = str(config.get("api_key", ""))
 
         if self.api_token:
-            print(f"✅ Freepik service initialized with API URL: {self.api_url}")
+            logger.success(f"✅ Freepik service initialized with API URL: {self.api_url}")
         else:
-            print(f"⚠️ Freepik service initialized but API key not configured")
+            logger.warning(f"⚠️ Freepik service initialized but API key not configured")
 
     def _is_configured(self) -> bool:
         """Check if Freepik API is configured"""
@@ -64,7 +65,7 @@ class FreepikService:
                     data = await response.json()
                     task_id = data.get('data', {}).get('task_id', '')
                     if task_id:
-                        print(f"✅ Freepik image task created for video: {task_id}")
+                        logger.success(f"✅ Freepik image task created for video: {task_id}")
                         
                         # Poll for completion
                         result = await self._poll_image_task(task_id)
@@ -99,7 +100,7 @@ class FreepikService:
                             status = task_data.get('status')
 
                             if status == 'COMPLETED':
-                                print(f"✅ Image task {task_id} completed successfully")
+                                logger.success(f"✅ Image task {task_id} completed successfully")
                                 generated = task_data.get('generated', [])
                                 if generated and len(generated) > 0:
                                     return {"result_urls": generated, "status": "succeeded"}
@@ -112,16 +113,16 @@ class FreepikService:
                                 await asyncio.sleep(interval)
                                 continue
                             else:
-                                print(f"⚠️ Unknown image status {status}")
+                                logger.warning(f"⚠️ Unknown image status {status}")
                                 await asyncio.sleep(interval)
                                 continue
                         else:
                             error_text = await response.text()
-                            print(f"⚠️ Error {response.status} from image status endpoint: {error_text}")
+                            logger.warning(f"⚠️ Error {response.status} from image status endpoint: {error_text}")
                             await asyncio.sleep(interval)
                             continue
                 except Exception as e:
-                    print(f"⚠️ Exception during image polling: {e}")
+                    logger.warning(f"⚠️ Exception during image polling: {e}")
                     await asyncio.sleep(interval)
                     continue
 
@@ -170,7 +171,7 @@ class FreepikService:
                     data = await response.json()
                     task_id = data.get('data', {}).get('task_id', '')
                     if task_id:
-                        print(f"✅ Freepik video task created: {task_id}")
+                        logger.success(f"✅ Freepik video task created: {task_id}")
                         return task_id
                     else:
                         raise Exception("No task_id in response from Freepik")
@@ -210,7 +211,7 @@ class FreepikService:
                             status = task_data.get('status')
 
                             if status == 'COMPLETED':
-                                print(f"✅ Task {task_id} completed successfully")
+                                logger.success(f"✅ Task {task_id} completed successfully")
                                 # Extract video URL from the response
                                 video_url = task_data.get('video_url') or task_data.get('result_url')
                                 if video_url:
@@ -230,16 +231,16 @@ class FreepikService:
                                 await asyncio.sleep(interval)
                                 continue
                             else:
-                                print(f"⚠️ Unknown status {status}")
+                                logger.warning(f"⚠️ Unknown status {status}")
                                 await asyncio.sleep(interval)
                                 continue
                         else:
                             error_text = await response.text()
-                            print(f"⚠️ Error {response.status} from status endpoint: {error_text}")
+                            logger.warning(f"⚠️ Error {response.status} from status endpoint: {error_text}")
                             await asyncio.sleep(interval)
                             continue
                 except Exception as e:
-                    print(f"⚠️ Exception during polling: {e}")
+                    logger.warning(f"⚠️ Exception during polling: {e}")
                     await asyncio.sleep(interval)
                     continue
 
@@ -259,7 +260,7 @@ class FreepikService:
         if not self._is_configured():
             raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
 
-        print("🎨 Step 1: Generating image from text using Freepik Imagen3...")
+        logger.info("🎨 Step 1: Generating image from text using Freepik Imagen3...")
         
         # 1. Generate image from text
         image_url = await self.generate_image_for_video(
@@ -267,8 +268,8 @@ class FreepikService:
             aspect_ratio=aspect_ratio,
         )
 
-        print(f"✅ Image generated: {image_url}")
-        print("🎬 Step 2: Creating video from generated image...")
+        logger.success(f"✅ Image generated: {image_url}")
+        logger.info("🎬 Step 2: Creating video from generated image...")
 
         # 2. Create video from the generated image
         task_id = await self.create_video_task(
@@ -293,7 +294,7 @@ class FreepikService:
         if not result.get('result_url'):
             raise Exception("No result URL found in Freepik video generation response")
 
-        print(f"✅ Freepik video generated successfully: {result.get('result_url')}")
+        logger.success(f"✅ Freepik video generated successfully: {result.get('result_url')}")
         return result
 
     async def generate_video(
@@ -335,7 +336,7 @@ class FreepikService:
         if not result.get('result_url'):
             raise Exception("No result URL found in Freepik video generation response")
 
-        print(f"✅ Freepik video generated successfully: {result.get('result_url')}")
+        logger.success(f"✅ Freepik video generated successfully: {result.get('result_url')}")
         return result
 
     def is_configured(self) -> bool:
