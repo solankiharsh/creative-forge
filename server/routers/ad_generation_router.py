@@ -23,49 +23,55 @@ from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 from services.supabase_logging_service import supabase_logging_service, BotLogData
 from services.config_service import config_service
 from datetime import datetime, timezone
+from utils.url_validator import validate_referral_url
 
 logger = logging.getLogger(__name__)
 
 def _validate_api_keys_for_ad_generation():
-    """Validate that required API keys are configured for ad generation"""
+    """
+    Validate that required API keys are configured for ad generation.
+    
+    OpenAI and Google keys can be provided via:
+    1. Environment variables (OPENAI_API_KEY, GOOGLE_API_KEY) - Preferred for production
+    2. Config file (config.toml) - Set via Settings UI
+    
+    Config file values override environment variables if both are present.
+    """
     missing_keys = []
     
     # Check OpenAI API key (needed for text generation)
-    # First try environment variables (deployment), then config service (local)
-    openai_api_key = os.getenv('OPENAI_API_KEY')
-    if not openai_api_key:
-        openai_config = config_service.app_config.get('openai', {})
-        openai_api_key = openai_config.get('api_key')
+    openai_config = config_service.app_config.get('openai', {})
+    openai_api_key = openai_config.get('api_key')
     
     if not openai_api_key:
-        missing_keys.append("OpenAI API key")
+        missing_keys.append("OpenAI")
     
     # Check Google API key (needed for image generation)
-    # First try environment variables (deployment), then config service (local)
-    google_api_key = os.getenv('GOOGLE_API_KEY')
-    if not google_api_key:
-        google_config = config_service.app_config.get('google', {})
-        google_api_key = google_config.get('api_key')
+    google_config = config_service.app_config.get('google', {})
+    google_api_key = google_config.get('api_key')
     
     if not google_api_key:
-        missing_keys.append("Google API key")
+        missing_keys.append("Google")
     
-    # Log what we found for debugging
-    logger.info(f"🔑 API Key validation:")
-    logger.info(f"   • OpenAI API key: {'✅ Found' if openai_api_key else '❌ Missing'}")
-    logger.info(f"   • Google API key: {'✅ Found' if google_api_key else '❌ Missing'}")
-    
-    # Check Anthropic API key (needed for Claude service)
-    # anthropic_config = config_service.app_config.get('anthropic', {})
-    # if not anthropic_config.get('api_key'):
-    #     missing_keys.append("Anthropic API key")
+    # Log validation results (without emojis)
+    logger.info("API Key validation for ad generation:")
+    logger.info(f"  OpenAI API key: {'Found' if openai_api_key else 'Missing'}")
+    logger.info(f"  Google API key: {'Found' if google_api_key else 'Missing'}")
     
     if missing_keys:
-        missing_keys_str = ", ".join(missing_keys)
-        logger.error(f"❌ Missing API keys: {missing_keys_str}")
+        missing_keys_str = " and ".join(missing_keys)
+        logger.error(f"Missing API keys: {missing_keys_str}")
+        
+        error_message = (
+            f"Missing required API keys: {missing_keys_str}. "
+            f"Please add these keys to your environment variables "
+            f"(OPENAI_API_KEY, GOOGLE_API_KEY) or go to Settings (top right) "
+            f"and configure them manually, then save."
+        )
+        
         raise HTTPException(
             status_code=400,
-            detail=f"Missing API keys: {missing_keys_str}. Go to Settings (top right corner) → Configure API keys and save."
+            detail=error_message
         )
 
 router = APIRouter(prefix="/api/ad-generation", tags=["ad-generation"])
@@ -738,6 +744,8 @@ async def generate_visual_ads_endpoint(request: CampaignAnalysisRequest):
         logger.error(f"Error generating visual ads: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate visual ads: {str(e)}")
 
+
+
 @router.post("/generate-ads-enhanced", response_model=List[WhatsAppTelegramAdResponse])
 async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
     """
@@ -779,6 +787,22 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
             logger.error(f"❌ Validation failed: product_name is required")
             raise HTTPException(status_code=400, detail="product_name is required")
         
+        # Validate referral URL for security
+        is_valid_url, url_error = validate_referral_url(referral_link)
+        if not is_valid_url:
+            logger.error(f"❌ Validation failed: Invalid referral URL - {url_error}")
+            
+            # Create user-friendly error message
+            user_message = "Please enter a valid Deriv referral link.\n\n"
+            user_message += f"Error: {url_error}\n\n"
+            user_message += "Valid format:\n"
+            user_message += "https://partners.deriv.com/rx?sidc=YOUR_ID"
+            
+            raise HTTPException(
+                status_code=400, 
+                detail=user_message
+            )
+        
         # Validate parameters
         valid_aspect_ratios = ["1:1", "4:3", "3:4", "16:9", "9:16"]
             
@@ -788,7 +812,7 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
             
         if not isinstance(num_ads, int) or num_ads < 1 or num_ads > 9:
             logger.error(f"❌ Validation failed: Invalid num_ads '{num_ads}' (type: {type(num_ads)}). Must be integer between 1 and 9")
-            raise HTTPException(status_code=400, detail="num_ads must be an integer between 1 and 5")
+            raise HTTPException(status_code=400, detail="num_ads must be an integer between 1 and 9")
         
         logger.info(f"✅ All validations passed, proceeding with ad generation")
         
@@ -914,6 +938,7 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
         raise HTTPException(status_code=500, detail=f"Failed to generate enhanced ads: {str(e)}")
 
 # Ad Session Persistence Endpoints (similar to canvas)
+
 @router.get("/sessions")
 async def list_ad_sessions(limit: int = 50):
     """List recent ad generation sessions"""
@@ -1080,6 +1105,7 @@ async def get_visual_ad_concepts_endpoint():
         raise HTTPException(status_code=500, detail="Failed to get ad concepts")
 
 # Advanced Generation Endpoints
+
 @router.get("/advanced/options")
 async def get_advanced_generation_options():
     """Get available options for advanced generation"""

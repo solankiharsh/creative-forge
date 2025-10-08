@@ -15,6 +15,7 @@ import typer
 from rich import print as pprint
 from rich.progress import BarColumn, Column, Progress, Table, TimeElapsedColumn
 from utils.http_client import HttpClient
+from utils.logger_config import logger
 
 from services.websocket_service import send_to_websocket
 
@@ -49,7 +50,7 @@ async def execute(
         # Remove or comment out the line below to avoid starting the live display
         # progress.start()
     else:
-        print("Queuing comfyui workflow")
+        logger.info("Queuing comfyui workflow")
 
     execution = WorkflowExecution(
         workflow, base_url, verbose, progress, local_paths, timeout, ctx=ctx

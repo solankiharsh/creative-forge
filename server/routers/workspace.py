@@ -5,6 +5,7 @@ import subprocess
 import mimetypes
 from fastapi import APIRouter, Request, HTTPException
 from services.config_service import USER_DATA_DIR
+from utils.logger_config import logger
 
 router = APIRouter(prefix="/api")
 
@@ -41,7 +42,7 @@ async def create_file(request: Request):
         new_base = f"{name} {counter}{ext}"
         candidate_path = os.path.join(dir_name, new_base)
         counter += 1
-    print('candidate_path', candidate_path)
+    logger.debug(f'candidate_path: {candidate_path}')
     os.makedirs(os.path.dirname(candidate_path), exist_ok=True)
     with open(candidate_path, "w") as f:
         f.write("")

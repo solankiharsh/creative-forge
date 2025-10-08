@@ -17,6 +17,7 @@ from tools.utils.image_utils import (
 )
 from services.config_service import FILES_DIR
 import asyncio
+from utils.logger_config import logger
 
 
 class GenerateImageByMidjourneyEnhancedInputSchema(BaseModel):
@@ -54,11 +55,11 @@ async def generate_image_by_midjourney_enhanced(
     """
     Generate images using Midjourney model via Discord bot with enhanced features
     """
-    print(f'🎨 Enhanced Midjourney Image Generation tool_call_id: {tool_call_id}')
+    logger.debug(f'🎨 Enhanced Midjourney Image Generation tool_call_id: {tool_call_id}')
     ctx = config.get('configurable', {})
     canvas_id = ctx.get('canvas_id', '')
     session_id = ctx.get('session_id', '')
-    print(f'🎨 canvas_id {canvas_id} session_id {session_id}')
+    logger.debug(f'🎨 canvas_id: {canvas_id}, session_id: {session_id}')
 
     # Inject the tool call id into the context
     ctx['tool_call_id'] = tool_call_id
@@ -81,7 +82,7 @@ async def generate_image_by_midjourney_enhanced(
             processed_image = await process_input_image(first_image)
             if processed_image:
                 processed_input_images = [processed_image]
-                print(f"Using input image for Midjourney generation: {first_image}")
+                logger.info(f"Using input image for Midjourney generation: {first_image}")
             else:
                 raise ValueError(
                     f"Failed to process input image: {first_image}. Please check if the image exists and is valid."
@@ -108,7 +109,7 @@ async def generate_image_by_midjourney_enhanced(
         if style:
             enhanced_prompt += f" {style}"
 
-        print(f"🎨 Enhanced prompt: {enhanced_prompt}")
+        logger.info(f"🎨 Enhanced prompt: {enhanced_prompt}")
 
         # Generate image using Discord Midjourney service
         result = await discord_midjourney_service.generate_image(
@@ -127,7 +128,7 @@ async def generate_image_by_midjourney_enhanced(
         if not images or len(images) == 0:
             raise Exception("No images found in Discord Midjourney result")
 
-        print(f"🎨 Midjourney generated {len(images)} images")
+        logger.info(f"🎨 Midjourney generated {len(images)} images")
 
         # Save all images to canvas and collect results
         saved_images: List[Dict[str, Any]] = []
@@ -135,7 +136,7 @@ async def generate_image_by_midjourney_enhanced(
             try:
                 image_url = image_data.get('url')
                 if not image_url:
-                    print(f"Warning: No URL found for image {i}")
+                    logger.warning(f"Warning: No URL found for image {i}")
                     continue
 
                 # Download and save the image
@@ -174,10 +175,10 @@ async def generate_image_by_midjourney_enhanced(
                     }
                 )
 
-                print(f"🎨 Saved image {i+1}/{len(images)}: {filename}")
+                logger.info(f"🎨 Saved image {i+1}/{len(images)}: {filename}")
 
             except Exception as e:
-                print(f"Error saving image {i}: {e}")
+                logger.error(f"Error saving image {i}: {e}")
                 # Continue with other images even if one fails
                 continue
 
@@ -200,12 +201,12 @@ async def generate_image_by_midjourney_enhanced(
             f"**Command Message ID:** {result.get('command_message_id', 'N/A')}"
         )
 
-        print(f"🎨 Enhanced Midjourney generation completed: {len(saved_images)} images saved")
+        logger.success(f"🎨 Enhanced Midjourney generation completed: {len(saved_images)} images saved")
         return result_message
 
     except Exception as e:
         error_message = f"Error in enhanced Midjourney image generation: {str(e)}"
-        print(f"🎨 {error_message}")
+        logger.error(f"🎨 {error_message}")
 
         # Send error notification
         await send_image_error_notification(session_id, error_message)
@@ -235,7 +236,7 @@ async def generate_midjourney_variations(
     """
     Generate variations of an existing Midjourney image
     """
-    print(f'🎨 Midjourney Variations tool_call_id: {tool_call_id}')
+    logger.debug(f'🎨 Midjourney Variations tool_call_id: {tool_call_id}')
     
     try:
         result = await discord_midjourney_service.generate_variations(message_id, image_index)
@@ -247,7 +248,7 @@ async def generate_midjourney_variations(
         
     except Exception as e:
         error_message = f"Error generating Midjourney variations: {str(e)}"
-        print(f"🎨 {error_message}")
+        logger.error(f"🎨 {error_message}")
         raise e
 
 
@@ -271,7 +272,7 @@ async def upscale_midjourney_image(
     """
     Upscale an existing Midjourney image
     """
-    print(f'🎨 Midjourney Upscale tool_call_id: {tool_call_id}')
+    logger.debug(f'🎨 Midjourney Upscale tool_call_id: {tool_call_id}')
     
     try:
         result = await discord_midjourney_service.upscale_image(message_id, image_index)
@@ -283,7 +284,7 @@ async def upscale_midjourney_image(
         
     except Exception as e:
         error_message = f"Error upscaling Midjourney image: {str(e)}"
-        print(f"🎨 {error_message}")
+        logger.error(f"🎨 {error_message}")
         raise e
 
 
