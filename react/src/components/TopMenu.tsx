@@ -1,7 +1,7 @@
 import { useConfigs } from '@/contexts/configs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ChevronLeft, ImageIcon, FileText, ChevronDown, Settings, Sparkles, Wand2, Target, MessageSquare } from 'lucide-react'
+import { ChevronLeft, ImageIcon, ChevronDown, Settings, Sparkles } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from '@tanstack/react-router'
@@ -58,45 +58,6 @@ export default function TopMenu({
             <ImageIcon className="size-4" />
             {t('canvas:assets', 'Library')}
             <ChevronDown className="size-3" />
-          </Button>
-          <Button
-            variant={window.location.pathname === '/template' ? 'default' : 'ghost'}
-            size="sm"
-            className={cn(
-              'flex items-center gap-2 font-medium rounded-none text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2',
-              window.location.pathname === '/template' && 'bg-blue-600 text-white hover:bg-blue-700'
-            )}
-            onClick={() => navigate({ to: '/template' })}
-            style={{ display: 'none' }}
-          >
-            <FileText className="size-4" />
-            Template
-            <ChevronDown className="size-3" />
-          </Button>
-          <Button
-            variant={window.location.pathname === '/custom-gpt' ? 'default' : 'ghost'}
-            size="sm"
-            className={cn(
-              'flex items-center gap-2 font-medium rounded-none text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2',
-              window.location.pathname === '/custom-gpt' && 'bg-blue-600 text-white hover:bg-blue-700'
-            )}
-            onClick={() => navigate({ to: '/custom-gpt' })}
-            style={{ display: 'none' }}
-          >
-            <Wand2 className="size-4" />
-            Custom GPT
-          </Button>
-          <Button
-            variant={window.location.pathname === '/' ? 'default' : 'ghost'}
-            size="sm"
-            className={cn(
-              'flex items-center gap-2 font-medium rounded-none text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2',
-              window.location.pathname === '/' && 'bg-blue-600 text-white hover:bg-blue-700'
-            )}
-            onClick={() => navigate({ to: '/' })}
-          >
-            <MessageSquare className="size-4" />
-            ChatAds
           </Button>
         </div>
       </div>

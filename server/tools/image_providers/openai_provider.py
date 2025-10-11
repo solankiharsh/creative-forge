@@ -119,7 +119,6 @@ class OpenAIImageProvider(ImageProviderBase):
                     )
                 elif image_data.b64_json:
                     # Save base64 data directly
-                    import base64
                     image_bytes = base64.b64decode(image_data.b64_json)
                     mime_type, width, height, extension = await get_image_info_and_save(
                         image_bytes,

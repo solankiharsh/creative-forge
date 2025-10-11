@@ -1,8 +1,19 @@
 from typing import Annotated
+from pydantic import BaseModel, Field
 from langchain_core.tools import tool, InjectedToolCallId  # type: ignore
 from langchain_core.runnables import RunnableConfig
 from tools.utils.image_generation_core import generate_image_with_provider
-from tools.generate_image_by_recraft_v3_jaaz import GenerateImageByRecraftV3InputSchema
+
+
+class GenerateImageByRecraftV3InputSchema(BaseModel):
+    prompt: str = Field(
+        description="Required. The prompt for image generation. Describe what you want to see in the image."
+    )
+    aspect_ratio: str = Field(
+        default="1:1",
+        description="Optional. The aspect ratio of the generated image. Options: 1:1, 16:9, 9:16, 4:3, 3:4. Default: 1:1"
+    )
+    tool_call_id: Annotated[str, InjectedToolCallId]
 
 
 @tool("generate_image_by_recraft_v3_replicate",

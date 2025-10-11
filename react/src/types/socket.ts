@@ -8,6 +8,7 @@ export enum SessionEventType {
   Info = 'info',
   ImageGenerated = 'image_generated',
   VideoGenerated = 'video_generated',
+  VideoGenerationStarted = 'video_generation_started',
   Delta = 'delta',
   ToolCall = 'tool_call',
   ToolCallArguments = 'tool_call_arguments',
@@ -47,6 +48,10 @@ export interface SessionVideoGeneratedEvent extends SessionBaseEvent {
   file: BinaryFileData & { duration?: number }
   canvas_id: string
   video_url: string
+}
+export interface SessionVideoGenerationStartedEvent extends SessionBaseEvent {
+  type: SessionEventType.VideoGenerationStarted
+  message: string
 }
 
 export interface SessionDeltaEvent extends SessionBaseEvent {
@@ -103,6 +108,7 @@ export type SessionUpdateEvent =
   | SessionToolCallProgressEvent
   | SessionImageGeneratedEvent
   | SessionVideoGeneratedEvent
+  | SessionVideoGenerationStartedEvent
   | SessionAllMessagesEvent
   | SessionDoneEvent
   | SessionErrorEvent

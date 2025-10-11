@@ -208,16 +208,35 @@ def generate_video_file_id() -> str:
 async def get_video_info_and_save(
     url: str, file_path_without_extension: str
 ) -> Tuple[str, int, int, str]:
-    # Fetch the video asynchronously
-    async with HttpClient.create_aiohttp() as session:
-        async with session.get(url) as response:
-            video_content = await response.read()
+    # Check if this is a local file path or a URL
+    if os.path.exists(url):
+        # It's a local file path - just copy it
+        logger.info(f"🎥 Video is already a local file: {url}")
+        temp_path = f"{file_path_without_extension}.mp4"
+        
+        # Copy the file
+        import shutil
+        shutil.copy2(url, temp_path)
+        logger.debug(f"🎥 Video copied to {temp_path}")
+        
+        # Clean up the original temp file if it's in a temp directory
+        if "/tmp/" in url or "/var/folders/" in url:
+            try:
+                os.remove(url)
+                logger.debug(f"🎥 Cleaned up temp file: {url}")
+            except Exception as e:
+                logger.warning(f"Failed to delete temp file {url}: {e}")
+    else:
+        # Fetch the video asynchronously from URL
+        async with HttpClient.create_aiohttp() as session:
+            async with session.get(url) as response:
+                video_content = await response.read()
 
-    # Save to temporary mp4 file first
-    temp_path = f"{file_path_without_extension}.mp4"
-    async with aiofiles.open(temp_path, "wb") as out_file:
-        await out_file.write(video_content)
-    logger.debug(f"🎥 Video saved to {temp_path}")
+        # Save to temporary mp4 file first
+        temp_path = f"{file_path_without_extension}.mp4"
+        async with aiofiles.open(temp_path, "wb") as out_file:
+            await out_file.write(video_content)
+        logger.debug(f"🎥 Video saved to {temp_path}")
 
     try:
         media_info = MediaInfo.parse(temp_path)  # type: ignore

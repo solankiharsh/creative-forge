@@ -16,7 +16,7 @@ AI design agent web application for creating stunning visuals, videos, and desig
 - **Frontend**: React 19, TypeScript, Tailwind CSS
 - **AI Providers**: OpenAI, Google Gemini, LiteLLM, Anthropic Claude
 - **Image Generation**: DALL-E, Imagen, Recraft
-- **Video Generation**: Google Veo, Runway
+- **Video Generation**: OpenAI Sora 2, Google Veo, Runway
 - **Development**: Poetry, Makefile automation
 
 ## 📋 Prerequisites
