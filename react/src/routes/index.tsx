@@ -27,7 +27,6 @@ import {
   Target,
   TrendingUp,
   Users,
-  MessageSquare,
   ChevronRight,
   ChevronLeft,
   Folder,
@@ -75,34 +74,29 @@ function Home() {
     },
   })
 
-  // Modern feature cards for ChatAds
+  // Modern feature cards
   const features = [
-    {
-      icon: MessageSquare,
-      title: 'ChatAds Studio',
-      description: 'Generate high-converting WhatsApp and Telegram ads with AI-powered compliance checking and psychological triggers.',
-      gradient: 'from-blue-500 to-purple-600',
-      action: () => navigate({ to: '/template' }),
-      badge: 'Most Popular'
-    },
     {
       icon: Pen,
       title: 'Creative Canvas',
       description: 'Interactive design workspace with real-time AI collaboration for visual content creation and ideation.',
       gradient: 'from-green-500 to-teal-600',
-      action: () => setShowChatInput(true)
+      action: () => setShowChatInput(true),
+      badge: 'Most Popular'
     },
     {
       icon: Image,
       title: 'Visual Generator',
       description: 'Create stunning, mobile-optimized visuals with advanced AI image generation and brand consistency.',
-      gradient: 'from-purple-500 to-pink-600'
+      gradient: 'from-purple-500 to-pink-600',
+      action: () => setShowChatInput(true)
     },
     {
       icon: Wand2,
       title: 'Smart Automation',
       description: 'Automate creative workflows with intelligent A/B testing, compliance monitoring, and performance optimization.',
-      gradient: 'from-orange-500 to-red-600'
+      gradient: 'from-orange-500 to-red-600',
+      action: () => setShowChatInput(true)
     }
   ]
 
@@ -168,7 +162,7 @@ function Home() {
   }, [existingAds.length])
 
   const handleStartCreating = () => {
-    navigate({ to: '/template' })
+    setShowChatInput(true)
   }
 
   const handleGetStarted = () => {
@@ -238,8 +232,8 @@ function Home() {
                       size='lg'
                       className='bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-8 py-4 text-lg font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105'
                     >
-                      <MessageSquare className='w-5 h-5 mr-2' />
-                      Start Creating Ads
+                      <Pen className='w-5 h-5 mr-2' />
+                      Start Creating
                       <ArrowRight className='w-5 h-5 ml-2' />
                     </Button>
 
@@ -314,19 +308,6 @@ function Home() {
                               </div>
                             </Button>
 
-                            <Button
-                              onClick={() => navigate({ to: '/template' })}
-                              variant="outline"
-                              className='w-full justify-start text-left p-4 h-auto border-slate-200 hover:border-green-300 hover:bg-green-50/50'
-                            >
-                              <div className='w-10 h-10 rounded-lg bg-gradient-to-br from-green-500 to-teal-600 flex items-center justify-center mr-3'>
-                                <MessageSquare className='w-5 h-5 text-white' />
-                              </div>
-                              <div>
-                                <div className='font-semibold text-slate-900'>ChatAds</div>
-                                <div className='text-sm text-slate-600'>Create messaging campaigns</div>
-                              </div>
-                            </Button>
 
                             <Button
                               onClick={handleNewProject}
@@ -628,7 +609,7 @@ function Home() {
                     See what our teams are creating
                   </h2>
                   <p className='text-xl text-slate-600 max-w-3xl mx-auto'>
-                    Browse through high-performing ads created by our internal teams using ChatAds Studio.
+                    Browse through high-performing content created by our internal teams.
                   </p>
                 </motion.div>
 
@@ -648,7 +629,7 @@ function Home() {
                         <div>
                           <div className='flex items-center gap-3 mb-4'>
                             <div className={`w-12 h-12 rounded-lg bg-gradient-to-br ${existingAds[currentAdIndex].gradient} flex items-center justify-center`}>
-                              <MessageSquare className='w-6 h-6 text-white' />
+                              <Sparkles className='w-6 h-6 text-white' />
                             </div>
                             <div>
                               <div className='font-semibold text-slate-900'>{existingAds[currentAdIndex].platform}</div>
@@ -666,10 +647,10 @@ function Home() {
 
                           <div className='flex items-center gap-4'>
                             <Button
-                              onClick={() => navigate({ to: '/template' })}
+                              onClick={() => setShowChatInput(true)}
                               className='bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white'
                             >
-                              Create Similar Ad
+                              Create Similar
                             </Button>
                             <div className='flex items-center text-sm text-slate-500'>
                               <Clock className='w-4 h-4 mr-1' />
@@ -771,7 +752,7 @@ function Home() {
                       size='lg'
                       className='bg-white text-blue-600 hover:bg-blue-50 px-8 py-4 text-lg font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105'
                     >
-                      <MessageSquare className='w-5 h-5 mr-2' />
+                      <Pen className='w-5 h-5 mr-2' />
                       Start Creating Now
                       <ArrowRight className='w-5 h-5 ml-2' />
                     </Button>

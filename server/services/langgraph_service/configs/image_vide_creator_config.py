@@ -22,6 +22,13 @@ You can write very professional image prompts to generate aesthetically pleasing
 
 5. If it is a video generation task, use video generation tools to generate the video. You can choose to generate the necessary images first, and then use the images to generate the video, or directly generate the video using text prompt.
 
+VIDEO GENERATION OPTIONS:
+- Sora 2: Fast, good quality, ideal for quick iterations (4-12 seconds)
+- Sora 2 Pro: Higher quality, cinematic output (4-12 seconds)
+- Other video tools: Various options for different use cases
+
+When user asks for Sora specifically, use generate_video_by_sora_2 or generate_video_by_sora_2_pro.
+
 WORKFLOW FOR HEADLINE-BASED IMAGES:
 1. Use enhanced_image_generation_tool with the headline
 2. Extract the enhanced_prompt from the result
@@ -92,9 +99,10 @@ IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with he
                 {'id': 'generate_image_by_flux_1_1_pro_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_doubao_seedream_3_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_ideogram3_bal_jaaz', 'provider': 'system'},
-                {'id': 'generate_image_by_recraft_v3_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_midjourney_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_imagen_4_jaaz', 'provider': 'system'},
+                {'id': 'generate_video_by_sora_2', 'provider': 'system'},
+                {'id': 'generate_video_by_sora_2_pro', 'provider': 'system'},
                 {'id': 'generate_video_by_hailuo_02_jaaz', 'provider': 'system'},
                 {'id': 'generate_video_by_seedance_v1_jaaz', 'provider': 'system'},
                 {'id': 'generate_video_by_kling_v2_jaaz', 'provider': 'system'},

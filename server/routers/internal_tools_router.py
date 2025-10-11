@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field
 
 # Import the tools directly (only the working ones)
 from tools.generate_image_by_flux_1_1_pro_jaaz import generate_image_by_flux_1_1_pro
-from tools.generate_image_by_recraft_v3_jaaz import generate_image_by_recraft_v3_jaaz
 from tools.generate_image_by_recraft_v3_replicate import generate_image_by_recraft_v3_replicate
 from tools.generate_image_by_flux_kontext_pro_replicate import generate_image_by_flux_kontext_pro_replicate
 from tools.generate_image_by_flux_kontext_max_replicate import generate_image_by_flux_kontext_max_replicate
@@ -109,7 +108,7 @@ async def generate_image_recraft_v3(request: ImageGenerationRequest):
             }
         }
         
-        result = await generate_image_by_recraft_v3_jaaz(
+        result = await generate_image_by_recraft_v3_replicate(
             prompt=request.prompt,
             aspect_ratio=request.aspect_ratio,
             config=config,

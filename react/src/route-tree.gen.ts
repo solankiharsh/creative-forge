@@ -9,7 +9,6 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TemplateRouteImport } from './routes/template'
 import { Route as KnowledgeRouteImport } from './routes/knowledge'
 import { Route as CustomGptRouteImport } from './routes/custom-gpt'
 import { Route as AssetsRouteImport } from './routes/assets'
@@ -18,11 +17,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CanvasIdRouteImport } from './routes/canvas.$id'
 import { Route as CanvasSharedShareIdRouteImport } from './routes/canvas.shared.$shareId'
 
-const TemplateRoute = TemplateRouteImport.update({
-  id: '/template',
-  path: '/template',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const KnowledgeRoute = KnowledgeRouteImport.update({
   id: '/knowledge',
   path: '/knowledge',
@@ -65,7 +59,6 @@ export interface FileRoutesByFullPath {
   '/assets': typeof AssetsRoute
   '/custom-gpt': typeof CustomGptRoute
   '/knowledge': typeof KnowledgeRoute
-  '/template': typeof TemplateRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/canvas/shared/$shareId': typeof CanvasSharedShareIdRoute
 }
@@ -75,7 +68,6 @@ export interface FileRoutesByTo {
   '/assets': typeof AssetsRoute
   '/custom-gpt': typeof CustomGptRoute
   '/knowledge': typeof KnowledgeRoute
-  '/template': typeof TemplateRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/canvas/shared/$shareId': typeof CanvasSharedShareIdRoute
 }
@@ -86,7 +78,6 @@ export interface FileRoutesById {
   '/assets': typeof AssetsRoute
   '/custom-gpt': typeof CustomGptRoute
   '/knowledge': typeof KnowledgeRoute
-  '/template': typeof TemplateRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/canvas/shared/$shareId': typeof CanvasSharedShareIdRoute
 }
@@ -98,7 +89,6 @@ export interface FileRouteTypes {
     | '/assets'
     | '/custom-gpt'
     | '/knowledge'
-    | '/template'
     | '/canvas/$id'
     | '/canvas/shared/$shareId'
   fileRoutesByTo: FileRoutesByTo
@@ -108,7 +98,6 @@ export interface FileRouteTypes {
     | '/assets'
     | '/custom-gpt'
     | '/knowledge'
-    | '/template'
     | '/canvas/$id'
     | '/canvas/shared/$shareId'
   id:
@@ -118,7 +107,6 @@ export interface FileRouteTypes {
     | '/assets'
     | '/custom-gpt'
     | '/knowledge'
-    | '/template'
     | '/canvas/$id'
     | '/canvas/shared/$shareId'
   fileRoutesById: FileRoutesById
@@ -129,20 +117,12 @@ export interface RootRouteChildren {
   AssetsRoute: typeof AssetsRoute
   CustomGptRoute: typeof CustomGptRoute
   KnowledgeRoute: typeof KnowledgeRoute
-  TemplateRoute: typeof TemplateRoute
   CanvasIdRoute: typeof CanvasIdRoute
   CanvasSharedShareIdRoute: typeof CanvasSharedShareIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/template': {
-      id: '/template'
-      path: '/template'
-      fullPath: '/template'
-      preLoaderRoute: typeof TemplateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/knowledge': {
       id: '/knowledge'
       path: '/knowledge'
@@ -201,7 +181,6 @@ const rootRouteChildren: RootRouteChildren = {
   AssetsRoute: AssetsRoute,
   CustomGptRoute: CustomGptRoute,
   KnowledgeRoute: KnowledgeRoute,
-  TemplateRoute: TemplateRoute,
   CanvasIdRoute: CanvasIdRoute,
   CanvasSharedShareIdRoute: CanvasSharedShareIdRoute,
 }

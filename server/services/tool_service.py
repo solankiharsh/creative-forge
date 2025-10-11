@@ -48,12 +48,13 @@ from tools.generate_video_by_seedance_v1_lite_volces import (
     generate_video_by_seedance_v1_lite_i2v,
 )
 from tools.generate_video_by_kling_v2_jaaz import generate_video_by_kling_v2_jaaz
-from tools.generate_image_by_recraft_v3_jaaz import generate_image_by_recraft_v3_jaaz
 from tools.generate_image_by_recraft_v3_replicate import (
     generate_image_by_recraft_v3_replicate,
 )
 from tools.generate_video_by_hailuo_02_jaaz import generate_video_by_hailuo_02_jaaz
 from tools.generate_video_by_veo3_google import generate_video_by_veo3_google
+from tools.generate_video_by_sora_2 import generate_video_by_sora_2
+from tools.generate_video_by_sora_2_pro import generate_video_by_sora_2_pro
 from tools.generate_video_by_freepik import generate_video_by_freepik
 from tools.generate_video_by_freepik_enhanced import generate_video_by_freepik_enhanced
 from tools.generate_image_by_freepik_imagen3 import generate_image_by_freepik_imagen3
@@ -84,12 +85,6 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "design",
         "provider": "creativeforge",
         "tool_function": generate_fintech_3d_icon,
-    },
-    "generate_image_by_recraft_v3_jaaz": {
-        "display_name": "Recraft v3",
-        "type": "image",
-        "provider": "recraft",
-        "tool_function": generate_image_by_recraft_v3_jaaz,
     },
     "generate_image_by_ideogram3_bal_jaaz": {
         "display_name": "Ideogram 3 Balanced",
@@ -198,6 +193,18 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "video",
         "provider": "google",
         "tool_function": generate_video_by_veo3_google,
+    },
+    "generate_video_by_sora_2": {
+        "display_name": "Sora 2",
+        "type": "video",
+        "provider": "openai",
+        "tool_function": generate_video_by_sora_2,
+    },
+    "generate_video_by_sora_2_pro": {
+        "display_name": "Sora 2 Pro",
+        "type": "video",
+        "provider": "openai",
+        "tool_function": generate_video_by_sora_2_pro,
     },
     "generate_video_by_freepik": {
         "display_name": "Freepik Video Animate",

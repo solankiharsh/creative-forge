@@ -7,7 +7,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-
+server/logs/
 node_modules/
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -34,3 +34,4 @@ server/user_data/settings.json
 local_data/
 # Test files with secrets
 test_site_sense*.py
+docs/

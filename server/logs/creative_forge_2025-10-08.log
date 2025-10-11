@@ -5596,3 +5596,35 @@ fastapi.exceptions.HTTPException: 404: File not found
 2025-10-08 14:57:30.031 | INFO     | services.file_service:serve_file:201 - 📄 Content type: image/png
 2025-10-08 14:57:30.031 | INFO     | services.file_service:serve_file:222 - ✅ Successfully served file: ZroblUkwST.png
 2025-10-08 14:57:30.031 | INFO     | main:serve_file_compatibility:245 - ✅ Successfully handled serve_file request for: ./server/user_data/files/ZroblUkwST.png
+2025-10-08 14:59:36.090 | INFO     | routers.websocket_router:disconnect:16 - Client xpSLYntq3PmZMymdAAAC disconnected
+2025-10-08 14:59:36.457 | INFO     | routers.websocket_router:connect:7 - Client lwaTZ4iEW9ClZ6c0AAAF connected
+2025-10-08 14:59:36.532 | DEBUG    | routers.image_router:get_file:183 - 🦄get_file file_path: ./server/user_data/files/r9U1NTqdTf.png
+2025-10-08 15:09:09.127 | INFO     | routers.websocket_router:disconnect:16 - Client lwaTZ4iEW9ClZ6c0AAAF disconnected
+2025-10-08 15:09:10.937 | INFO     | routers.websocket_router:connect:7 - Client chTBvJtoyQDmtksFAAAH connected
+2025-10-08 15:09:33.878 | INFO     | routers.websocket_router:disconnect:16 - Client chTBvJtoyQDmtksFAAAH disconnected
+2025-10-08 15:09:34.150 | INFO     | routers.websocket_router:connect:7 - Client BquzGdquDFbqH7BjAAAK connected
+2025-10-08 15:09:34.177 | DEBUG    | routers.image_router:get_file:183 - 🦄get_file file_path: ./server/user_data/files/r9U1NTqdTf.png
+2025-10-08 15:12:04.130 | INFO     | routers.websocket_router:disconnect:16 - Client BquzGdquDFbqH7BjAAAK disconnected
+2025-10-08 15:12:05.251 | INFO     | routers.websocket_router:connect:7 - Client bb3La4H-BJ7pwpttAAAM connected
+2025-10-08 15:13:58.945 | INFO     | routers.websocket_router:disconnect:16 - Client bb3La4H-BJ7pwpttAAAM disconnected
+2025-10-08 15:14:00.339 | INFO     | routers.websocket_router:connect:7 - Client aWgw5hbtW7BcpI7sAAAO connected
+2025-10-08 15:29:29.688 | INFO     | routers.websocket_router:disconnect:16 - Client aWgw5hbtW7BcpI7sAAAO disconnected
+2025-10-08 15:29:31.116 | INFO     | routers.websocket_router:connect:7 - Client xLdGH3oWlPE4KwilAAAQ connected
+2025-10-08 15:35:28.733 | INFO     | routers.websocket_router:disconnect:16 - Client xLdGH3oWlPE4KwilAAAQ disconnected
+2025-10-08 15:35:29.822 | INFO     | routers.websocket_router:connect:7 - Client my9-yfsR12bCdcKaAAAS connected
+2025-10-08 15:35:31.940 | INFO     | routers.websocket_router:disconnect:16 - Client my9-yfsR12bCdcKaAAAS disconnected
+2025-10-08 15:35:32.824 | INFO     | routers.websocket_router:connect:7 - Client vYBWuKYPvYvw53KYAAAU connected
+2025-10-08 15:35:35.949 | INFO     | routers.websocket_router:disconnect:16 - Client vYBWuKYPvYvw53KYAAAU disconnected
+2025-10-08 15:35:36.057 | INFO     | routers.websocket_router:connect:7 - Client 6YeXtS20t4DwQ-s3AAAX connected
+2025-10-08 15:35:36.085 | DEBUG    | routers.image_router:get_file:183 - 🦄get_file file_path: ./server/user_data/files/r9U1NTqdTf.png
+2025-10-08 15:42:29.948 | INFO     | routers.websocket_router:disconnect:16 - Client 6YeXtS20t4DwQ-s3AAAX disconnected
+2025-10-08 15:42:30.463 | INFO     | routers.websocket_router:connect:7 - Client ibK-FgtVxriWFfGvAAAa connected
+2025-10-08 15:42:30.507 | DEBUG    | routers.image_router:get_file:183 - 🦄get_file file_path: ./server/user_data/files/r9U1NTqdTf.png
+2025-10-08 15:44:29.352 | INFO     | routers.websocket_router:disconnect:16 - Client ibK-FgtVxriWFfGvAAAa disconnected
+2025-10-08 15:44:31.039 | INFO     | routers.websocket_router:connect:7 - Client hBzLHpONOamIl5DZAAAc connected
+2025-10-08 15:51:05.858 | INFO     | routers.websocket_router:disconnect:16 - Client hBzLHpONOamIl5DZAAAc disconnected
+2025-10-08 15:51:06.427 | INFO     | routers.websocket_router:connect:7 - Client 0Zn2cTG67rzzHf-hAAAf connected
+2025-10-08 15:51:06.480 | DEBUG    | routers.image_router:get_file:183 - 🦄get_file file_path: ./server/user_data/files/r9U1NTqdTf.png
+2025-10-08 15:52:46.434 | INFO     | routers.websocket_router:disconnect:16 - Client 0Zn2cTG67rzzHf-hAAAf disconnected
+2025-10-08 15:52:46.902 | INFO     | routers.websocket_router:connect:7 - Client tL0ZIBwbEflPtpmWAAAi connected
+2025-10-08 15:53:36.920 | INFO     | routers.websocket_router:disconnect:16 - Client tL0ZIBwbEflPtpmWAAAi disconnected

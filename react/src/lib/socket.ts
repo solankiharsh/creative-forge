@@ -122,6 +122,13 @@ export class SocketIOManager {
       case ISocket.SessionEventType.VideoGenerated:
         eventBus.emit('Socket::Session::VideoGenerated', data)
         break
+      case ISocket.SessionEventType.VideoGenerationStarted:
+        eventBus.emit('Socket::Session::Info', {
+          session_id: data.session_id,
+          type: ISocket.SessionEventType.Info,
+          info: data.message
+        })
+        break
       case ISocket.SessionEventType.AllMessages:
         eventBus.emit('Socket::Session::AllMessages', data)
         break
