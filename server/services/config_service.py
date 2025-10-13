@@ -79,14 +79,6 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'api_key': '',
         'is_custom': True,
     },
-    'recraft': {
-        'models': {
-            'recraft-v3': {'type': 'image'},
-        },
-        'url': 'https://api.recraft.ai/api/v1',
-        'api_key': '',
-        'is_custom': True,
-    },
     'anthropic': {
         'models': {
             'claude-3-5-sonnet-20241022': {'type': 'text'},
@@ -157,7 +149,7 @@ class ConfigService:
         Load OpenAI and Google API keys from environment variables.
         This ensures WhatsApp ad generation works immediately on startup.
         
-        Other providers (Anthropic, Recraft, Freepik) still require manual configuration
+        Other providers (Anthropic, Freepik) still require manual configuration
         through the settings UI.
         
         Environment variables checked:
