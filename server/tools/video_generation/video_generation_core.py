@@ -75,10 +75,20 @@ async def generate_video_with_provider(
                 List[ModelInfo], ctx.get('tool_list', {})
             )
 
-        # Use get_default_provider which already handles Creative Forge prioritization
-        provider_name = get_default_provider(model_info_list)
+        # Smart provider detection based on model name
+        # This ensures Freepik models use Freepik provider, Sora uses OpenAI, etc.
+        if 'freepik' in model.lower() or 'kling' in model.lower() or 'minimax' in model.lower() or 'hailuo' in model.lower():
+            provider_name = 'freepik'
+            print(f"🎥 Detected Freepik model from model name: {model}")
+        elif 'sora' in model.lower():
+            provider_name = 'openai'
+            print(f"🎥 Detected Sora model from model name: {model}")
+        else:
+            # Use get_default_provider for other models
+            provider_name = get_default_provider(model_info_list)
+            print(f"🎥 Using default provider selection: {provider_name} for {model_name}")
 
-        print(f"🎥 Using provider: {provider_name} for {model_name}")
+        print(f"🎥 Final provider: {provider_name} for {model_name}")
 
         # Create provider instance
         provider_instance = VideoProviderBase.create_provider(provider_name)

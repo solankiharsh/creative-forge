@@ -78,6 +78,10 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
         print(f"   Duration: {duration}s")
         print(f"   Input images: {len(input_images) if input_images else 0}")
 
+        # Extract session_id and tool_call_id for progress updates
+        session_id = kwargs.get('session_id')
+        tool_call_id = kwargs.get('tool_call_id')
+
         # Route to appropriate model
         if "kling" in model.lower():
             return await self._generate_with_kling(
@@ -85,6 +89,8 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
                 input_images=input_images,
                 duration=duration,
                 camera_fixed=camera_fixed,
+                session_id=session_id,
+                tool_call_id=tool_call_id,
                 **kwargs
             )
         elif "minimax" in model.lower() or "hailuo" in model.lower():
@@ -102,6 +108,8 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
                 resolution=target_resolution,
                 input_images=input_images,
                 duration=duration,
+                session_id=session_id,
+                tool_call_id=tool_call_id,
                 **kwargs
             )
         else:
@@ -141,6 +149,8 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
         input_images: Optional[list[str]],
         duration: int,
         camera_fixed: bool,
+        session_id: Optional[str] = None,
+        tool_call_id: Optional[str] = None,
         **kwargs: Any,
     ) -> str:
         """
@@ -182,6 +192,8 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
                 duration=duration,
                 cfg_scale=cfg_scale,
                 timeout=600,
+                session_id=session_id,
+                tool_call_id=tool_call_id,
             )
 
             # Extract video URL from result
@@ -210,6 +222,8 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
         resolution: str,
         input_images: Optional[list[str]],
         duration: int,
+        session_id: Optional[str] = None,
+        tool_call_id: Optional[str] = None,
         **kwargs: Any,
     ) -> str:
         """
@@ -251,6 +265,8 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
                 duration=duration,
                 prompt_optimizer=prompt_optimizer,
                 timeout=600,
+                session_id=session_id,
+                tool_call_id=tool_call_id,
             )
 
             # Extract video URL from result
