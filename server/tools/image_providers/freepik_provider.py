@@ -1,6 +1,6 @@
 """
-Freepik Image Provider - FIXED VERSION
-Handles image generation using Freepik Imagen3 API with SSL certificate fix
+Freepik Image Provider - Supports Imagen3 and Seedream v4
+Handles image generation using Freepik APIs with SSL certificate fix
 """
 
 import os
@@ -10,14 +10,18 @@ import ssl
 from typing import Dict, Any, Optional, Tuple
 from .image_base_provider import ImageProviderBase
 from services.freepik_image_service import FreepikImageService
+from services.freepik_seedream_service import FreepikSeedreamService
+from ..utils.image_utils import get_image_info_and_save, generate_image_id
+from services.config_service import FILES_DIR
 
 
 class FreepikImageProvider(ImageProviderBase):
-    """Freepik image generation provider using Imagen3 API - FIXED VERSION"""
+    """Freepik image generation provider - supports Imagen3 and Seedream v4"""
 
     def __init__(self):
         super().__init__()
-        self.service = FreepikImageService()
+        self.imagen_service = FreepikImageService()
+        self.seedream_service = FreepikSeedreamService()
 
     async def generate(
         self,
@@ -28,18 +32,76 @@ class FreepikImageProvider(ImageProviderBase):
         metadata: Optional[Dict[str, Any]] = None,
     ) -> Tuple[str, int, int, str]:
         """
-        Generate image using Freepik Imagen3 API
+        Generate image using Freepik API (Imagen3 or Seedream v4)
+        
+        Routes to appropriate service based on model:
+        - 'freepik-seedream-v4' -> Seedream v4 service
+        - 'freepik-imagen3' -> Imagen3 service
         
         Returns:
             Tuple of (mime_type, width, height, filename)
         """
-        if not self.service.is_configured():
+        # Route to appropriate service based on model
+        if 'seedream' in model.lower():
+            return await self._generate_with_seedream(prompt, aspect_ratio, input_images, metadata)
+        else:
+            return await self._generate_with_imagen3(prompt, aspect_ratio, metadata)
+
+    async def _generate_with_seedream(
+        self,
+        prompt: str,
+        aspect_ratio: str,
+        input_images: Optional[list[str]],
+        metadata: Optional[Dict[str, Any]],
+    ) -> Tuple[str, int, int, str]:
+        """Generate image using Freepik Seedream v4"""
+        if not self.seedream_service.is_configured():
+            raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
+
+        print(f"🎨 Generating image with Freepik Seedream v4: {prompt[:100]}...")
+
+        # Map aspect ratio to Freepik format
+        freepik_aspect_ratio = self._map_aspect_ratio(aspect_ratio)
+
+        # Generate image using Seedream service
+        result = await self.seedream_service.generate_image(
+            prompt=prompt,
+            aspect_ratio=freepik_aspect_ratio,
+            guidance_scale=2.5,
+            seed=None,
+            reference_images=input_images if input_images else None,
+        )
+
+        result_urls = result.get('result_urls', [])
+        if not result_urls:
+            raise Exception("No image URLs returned from Freepik Seedream v4")
+
+        image_url = result_urls[0]
+        print(f"✅ Freepik Seedream v4 image generated: {image_url}")
+
+        # Download and save the image
+        image_id = generate_image_id()
+        mime_type, width, height, extension = await get_image_info_and_save(
+            image_url, os.path.join(FILES_DIR, f'{image_id}'), metadata=metadata
+        )
+
+        filename = f'{image_id}.{extension}'
+        return mime_type, width, height, filename
+
+    async def _generate_with_imagen3(
+        self,
+        prompt: str,
+        aspect_ratio: str,
+        metadata: Optional[Dict[str, Any]],
+    ) -> Tuple[str, int, int, str]:
+        """Generate image using Freepik Imagen3"""
+        if not self.imagen_service.is_configured():
             raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
 
         print(f"🎨 Generating image with Freepik Imagen3: {prompt[:100]}...")
 
-        # Generate image using Freepik service
-        result = await self.service.generate_image(
+        # Generate image using Imagen service
+        result = await self.imagen_service.generate_image(
             prompt=prompt,
             num_images=1,
             aspect_ratio=aspect_ratio,
@@ -47,10 +109,10 @@ class FreepikImageProvider(ImageProviderBase):
 
         result_urls = result.get('result_urls', [])
         if not result_urls:
-            raise Exception("No image URLs returned from Freepik generation")
+            raise Exception("No image URLs returned from Freepik Imagen3")
 
         image_url = result_urls[0]
-        print(f"✅ Freepik image generated: {image_url}")
+        print(f"✅ Freepik Imagen3 image generated: {image_url}")
 
         # Download the image and save it locally
         filename = await self._download_and_save_image(image_url, metadata)
@@ -59,6 +121,23 @@ class FreepikImageProvider(ImageProviderBase):
         width, height = self._get_dimensions_from_aspect_ratio(aspect_ratio)
         
         return "image/png", width, height, filename
+
+    def _map_aspect_ratio(self, aspect_ratio: str) -> str:
+        """Map aspect ratio to Freepik Seedream v4 format"""
+        mapping = {
+            "1:1": "square_1_1",
+            "16:9": "widescreen_16_9",
+            "9:16": "social_story_9_16",
+            "4:3": "classic_4_3",
+            "3:4": "traditional_3_4",
+            "2:3": "portrait_2_3",
+            "3:2": "standard_3_2",
+        }
+        normalized = aspect_ratio.replace("/", ":").replace(" ", "")
+        result = mapping.get(normalized, "square_1_1")
+        if result == "square_1_1" and normalized != "1:1":
+            print(f"⚠️  Unknown aspect ratio '{aspect_ratio}', defaulting to square_1_1")
+        return result
 
     async def _download_and_save_image(self, image_url: str, metadata: Optional[Dict[str, Any]] = None) -> str:
         """Download image from URL and save it locally - FIXED VERSION with SSL handling"""

@@ -16,11 +16,21 @@ You can write very professional image prompts to generate aesthetically pleasing
    - Photorealistic everyday moments with coral-red accents
    - Enhanced prompts ready for image generation
 
-3. After getting the enhanced concept, use the appropriate image generation tool (flux, imagen, etc.) with the enhanced prompt to create the actual image.
+3. After getting the enhanced concept, use the appropriate image generation tool (flux, imagen, Freepik Seedream v4, etc.) with the enhanced prompt to create the actual image.
 
 4. For headline-based image generation, ALWAYS use enhanced_image_generation_tool first to get the sophisticated concept, then generate the image.
 
 5. If it is a video generation task, use video generation tools to generate the video. You can choose to generate the necessary images first, and then use the images to generate the video, or directly generate the video using text prompt.
+
+IMAGE GENERATION OPTIONS:
+- Freepik Seedream v4: High-quality, professional images, state-of-the-art AI model (use generate_image_by_freepik_seedream_v4)
+- GPT Image 1: OpenAI's image generation
+- Flux 1.1 Pro: Fast, high-quality results
+- Imagen 4: Google's advanced model
+- Midjourney: Artistic, creative images
+- Others: Various options for different use cases
+
+When user specifically asks for "Freepik Seedream v4" or "Freepik", use generate_image_by_freepik_seedream_v4.
 
 VIDEO GENERATION OPTIONS:
 - Sora 2: Fast, good quality, ideal for quick iterations (4-12 seconds)
@@ -98,6 +108,7 @@ IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with he
                 {'id': 'generate_image_by_gpt_image_1_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_flux_1_1_pro_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_doubao_seedream_3_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_freepik_seedream_v4', 'provider': 'system'},
                 {'id': 'generate_image_by_ideogram3_bal_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_midjourney_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_imagen_4_jaaz', 'provider': 'system'},

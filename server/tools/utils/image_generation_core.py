@@ -8,7 +8,7 @@ from common import DEFAULT_PORT
 from tools.utils.image_utils import process_input_image
 from ..image_providers.image_base_provider import ImageProviderBase
 
-from ..image_providers.jaaz_provider import CreativeForgeImageProvider
+from ..image_providers.creative_forge_provider import CreativeForgeImageProvider
 from ..image_providers.openai_provider import OpenAIImageProvider
 from ..image_providers.google_provider import GoogleImageProvider
 from ..image_providers.recraft_provider import RecraftImageProvider

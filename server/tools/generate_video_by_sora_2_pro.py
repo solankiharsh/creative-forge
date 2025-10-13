@@ -19,7 +19,9 @@ class GenerateVideoBySora2ProInputSchema(BaseModel):
     )
     resolution: str = Field(
         default="1080p",
-        description="Video resolution. Options: 480p, 720p, 1080p. Default: 1080p for Pro"
+        description="Video resolution. Options: 480p, 720p, 1080p. "
+        "Note: Sora 2 models ONLY support 720x1280 (portrait) and 1280x720 (landscape). "
+        "All resolutions are mapped to these sizes based on aspect ratio. Default: 1080p for Pro"
     )
     duration: int = Field(
         default=8,
@@ -29,7 +31,8 @@ class GenerateVideoBySora2ProInputSchema(BaseModel):
     )
     aspect_ratio: str = Field(
         default="16:9",
-        description="Video aspect ratio. Options: 16:9 (landscape), 9:16 (portrait), 1:1 (square), 4:3, 3:4. Default: 16:9"
+        description="Video aspect ratio. Options: 16:9 (landscape), 9:16 (portrait), 1:1 (square - mapped to portrait), "
+        "4:3 (landscape), 3:4 (portrait). Sora natively supports 16:9 and 9:16; others are intelligently mapped. Default: 16:9"
     )
     input_images: Optional[list[str]] = Field(
         default=None,

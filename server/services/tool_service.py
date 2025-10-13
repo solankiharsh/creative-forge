@@ -33,6 +33,9 @@ from tools.generate_image_by_flux_kontext_max_replicate import (
 from tools.generate_image_by_doubao_seedream_3_jaaz import (
     generate_image_by_doubao_seedream_3_jaaz,
 )
+from tools.generate_image_by_freepik_seedream_v4 import (
+    generate_image_by_freepik_seedream_v4,
+)
 from tools.generate_image_by_doubao_seedream_3_volces import (
     generate_image_by_doubao_seedream_3_volces,
 )
@@ -135,10 +138,16 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "tool_function": upscale_midjourney_image,
     },
     "generate_image_by_doubao_seedream_3_jaaz": {
-        "display_name": "Doubao Seedream 3",
+        "display_name": "Doubao Seedream 3 (Freepik)",
         "type": "image",
         "provider": "creativeforge",
         "tool_function": generate_image_by_doubao_seedream_3_jaaz,
+    },
+    "generate_image_by_freepik_seedream_v4": {
+        "display_name": "Freepik Seedream v4",
+        "type": "image",
+        "provider": "freepik",
+        "tool_function": generate_image_by_freepik_seedream_v4,
     },
     "generate_image_by_doubao_seedream_3_volces": {
         "display_name": "Doubao Seedream 3 by volces",
