@@ -91,7 +91,12 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     },
     'freepik': {
         'models': {
+            # Video models
             'freepik-video-animate': {'type': 'video'},
+            'freepik-kling-v2-5-pro': {'type': 'video'},
+            'freepik-minimax-hailuo-02-768p': {'type': 'video'},
+            'freepik-minimax-hailuo-02-1080p': {'type': 'video'},
+            # Image models
             'freepik-seedream-v4': {'type': 'image'},
             'freepik-imagen3': {'type': 'image'},
         },

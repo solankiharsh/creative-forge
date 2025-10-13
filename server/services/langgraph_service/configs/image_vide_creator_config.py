@@ -34,9 +34,13 @@ When user specifically asks for "Freepik Seedream v4" or "Freepik", use generate
 VIDEO GENERATION OPTIONS:
 - Sora 2: Fast, good quality, ideal for quick iterations (4-12 seconds)
 - Sora 2 Pro: Higher quality, cinematic output (4-12 seconds)
+- Freepik Kling v2.5 Pro: Image-to-video with motion control (5s, use generate_video_by_freepik_kling_v2_5_pro)
+- Freepik Minimax Hailuo 768p: Text/image-to-video with keyframes (6s, use generate_video_by_freepik_minimax_hailuo_768p)
+- Freepik Minimax Hailuo 1080p: High-quality text/image-to-video (6s, use generate_video_by_freepik_minimax_hailuo_1080p)
 - Other video tools: Various options for different use cases
 
 When user asks for Sora specifically, use generate_video_by_sora_2 or generate_video_by_sora_2_pro.
+When user asks for Freepik video or Kling/Minimax specifically, use the corresponding Freepik video tool.
 
 WORKFLOW FOR HEADLINE-BASED IMAGES:
 1. Use enhanced_image_generation_tool with the headline
@@ -112,6 +116,9 @@ IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with he
                 {'id': 'generate_image_by_imagen_4_jaaz', 'provider': 'system'},
                 {'id': 'generate_video_by_sora_2', 'provider': 'system'},
                 {'id': 'generate_video_by_sora_2_pro', 'provider': 'system'},
+                {'id': 'generate_video_by_freepik_kling_v2_5_pro', 'provider': 'system'},
+                {'id': 'generate_video_by_freepik_minimax_hailuo_768p', 'provider': 'system'},
+                {'id': 'generate_video_by_freepik_minimax_hailuo_1080p', 'provider': 'system'},
                 {'id': 'generate_video_by_hailuo_02_jaaz', 'provider': 'system'},
                 {'id': 'generate_video_by_seedance_v1_jaaz', 'provider': 'system'},
                 {'id': 'generate_video_by_kling_v2_jaaz', 'provider': 'system'},
