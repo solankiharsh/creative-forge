@@ -300,6 +300,8 @@ class FreepikVideoService:
         model_type: str,  # "kling", "minimax-768p", "minimax-1080p"
         timeout: int = 600,  # 10 minutes default
         poll_interval: int = 5,
+        session_id: Optional[str] = None,
+        tool_call_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Poll task status until completion or timeout
@@ -309,6 +311,8 @@ class FreepikVideoService:
             model_type: "kling", "minimax-768p", or "minimax-1080p"
             timeout: Maximum wait time in seconds
             poll_interval: Seconds between status checks
+            session_id: Optional session ID for websocket progress updates
+            tool_call_id: Optional tool call ID for websocket progress updates
             
         Returns:
             Dict with completed task data including video URLs
@@ -319,6 +323,17 @@ class FreepikVideoService:
         """
         start_time = asyncio.get_event_loop().time()
         attempt = 0
+        last_status = None
+
+        # Determine model name for progress messages
+        if model_type == "kling":
+            model_name = "Freepik Kling v2.5 Pro"
+        elif model_type == "minimax-768p":
+            model_name = "Freepik Minimax Hailuo 768p"
+        elif model_type == "minimax-1080p":
+            model_name = "Freepik Minimax Hailuo 1080p"
+        else:
+            model_name = "Freepik"
 
         while True:
             attempt += 1
@@ -341,11 +356,57 @@ class FreepikVideoService:
             data = result.get('data', {})
             status = data.get('status', 'UNKNOWN')
 
+            # Estimate progress percentage based on elapsed time and status
+            if status == 'CREATED':
+                progress = 10
+            elif status == 'IN_PROGRESS':
+                # Estimate progress from 10% to 90% based on elapsed time
+                # Assume average generation time is 6 minutes
+                progress = min(90, 10 + int((elapsed / 360) * 80))
+            elif status == 'COMPLETED':
+                progress = 100
+            else:
+                progress = 0
+
             logger.info(
-                f"🔄 Poll #{attempt} ({elapsed:.1f}s): Task {task_id} status = {status}"
+                f"🔄 Poll #{attempt} ({elapsed:.1f}s): Task {task_id} status = {status} ({progress}%)"
             )
 
+            # Send progress update to frontend if status changed
+            if status != last_status and session_id and tool_call_id:
+                try:
+                    from services.websocket_service import send_to_websocket
+                    await send_to_websocket(
+                        session_id,
+                        {
+                            "type": "tool_call_progress",
+                            "tool_call_id": tool_call_id,
+                            "session_id": session_id,
+                            "update": f"{model_name}: {progress}% - {status.lower()}",
+                        },
+                    )
+                except Exception as e:
+                    logger.warning(f"⚠️  Failed to send websocket update: {e}")
+                
+                last_status = status
+
             if status == 'COMPLETED':
+                # Clear progress indicator
+                if session_id and tool_call_id:
+                    try:
+                        from services.websocket_service import send_to_websocket
+                        await send_to_websocket(
+                            session_id,
+                            {
+                                "type": "tool_call_progress",
+                                "tool_call_id": tool_call_id,
+                                "session_id": session_id,
+                                "update": "",  # Clear progress
+                            },
+                        )
+                    except Exception as e:
+                        logger.warning(f"⚠️  Failed to clear websocket progress: {e}")
+                
                 generated = data.get('generated', [])
                 if generated:
                     logger.success(f"✅ Video generation complete! URLs: {len(generated)} videos")
@@ -377,6 +438,8 @@ class FreepikVideoService:
         duration: int = 5,
         cfg_scale: float = 0.5,
         timeout: int = 600,
+        session_id: Optional[str] = None,
+        tool_call_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Complete Kling v2.5 Pro video generation with polling
@@ -388,6 +451,8 @@ class FreepikVideoService:
             duration: Video duration (5s for Kling)
             cfg_scale: CFG scale (0.5 recommended)
             timeout: Max wait time
+            session_id: Session ID for progress updates
+            tool_call_id: Tool call ID for progress updates
             
         Returns:
             Dict with video URLs and metadata
@@ -408,6 +473,8 @@ class FreepikVideoService:
             task_id=task_id,
             model_type="kling",
             timeout=timeout,
+            session_id=session_id,
+            tool_call_id=tool_call_id,
         )
 
         return result
@@ -421,6 +488,8 @@ class FreepikVideoService:
         duration: int = 6,
         prompt_optimizer: bool = True,
         timeout: int = 600,
+        session_id: Optional[str] = None,
+        tool_call_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Complete Minimax Hailuo 02 video generation with polling
@@ -433,6 +502,8 @@ class FreepikVideoService:
             duration: Video duration (6s for Minimax)
             prompt_optimizer: Enable prompt enhancement
             timeout: Max wait time
+            session_id: Session ID for progress updates
+            tool_call_id: Tool call ID for progress updates
             
         Returns:
             Dict with video URLs and metadata
@@ -455,6 +526,8 @@ class FreepikVideoService:
             task_id=task_id,
             model_type=model_type,
             timeout=timeout,
+            session_id=session_id,
+            tool_call_id=tool_call_id,
         )
 
         return result
