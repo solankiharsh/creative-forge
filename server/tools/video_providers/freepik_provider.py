@@ -79,8 +79,9 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
         print(f"   Input images: {len(input_images) if input_images else 0}")
 
         # Extract session_id and tool_call_id for progress updates
-        session_id = kwargs.get('session_id')
-        tool_call_id = kwargs.get('tool_call_id')
+        # Remove them from kwargs to avoid duplicate arguments
+        session_id = kwargs.pop('session_id', None)
+        tool_call_id = kwargs.pop('tool_call_id', None)
 
         # Route to appropriate model
         if "kling" in model.lower():
