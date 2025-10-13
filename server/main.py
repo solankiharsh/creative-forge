@@ -52,7 +52,7 @@ else:
     logger.info(f"   - No AWS/ECS variables found")
 
 # Check for our expected API keys
-api_key_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY', 'RECRAFT_API_KEY', 'LITELLM_API_KEY', 'FREEPIK_API_KEY']
+api_key_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY', 'LITELLM_API_KEY', 'FREEPIK_API_KEY']
 logger.info(f"   - API Key availability:")
 for var in api_key_vars:
     value = os.getenv(var)

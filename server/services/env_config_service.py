@@ -48,7 +48,7 @@ class EnvironmentConfigService:
         logger.info(f"📊 Total environment variables: {len(all_env_vars)}")
         
         # Log environment variables that might be relevant
-        relevant_prefixes = ['OPENAI', 'GOOGLE', 'ANTHROPIC', 'RECRAFT', 'FREEPIK', 'DISCORD', 'COMFYUI', 'OLLAMA', 'LITELLM']
+        relevant_prefixes = ['OPENAI', 'GOOGLE', 'ANTHROPIC', 'FREEPIK', 'DISCORD', 'COMFYUI', 'OLLAMA', 'LITELLM']
         logger.info("🔍 Scanning for relevant environment variables:")
         
         for prefix in relevant_prefixes:
@@ -70,7 +70,7 @@ class EnvironmentConfigService:
             logger.info("🐳 No AWS/ECS environment variables found")
         
         # Log some common environment variables
-        sample_env_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY', 'RECRAFT_API_KEY']
+        sample_env_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY']
         logger.info("🔑 Checking specific API keys:")
         for var in sample_env_vars:
             value = os.getenv(var)
@@ -92,9 +92,6 @@ class EnvironmentConfigService:
             },
             'anthropic': {
                 'api_key': 'ANTHROPIC_API_KEY',
-            },
-            'recraft': {
-                'api_key': 'RECRAFT_API_KEY',
             },
             'freepik': {
                 'api_key': 'FREEPIK_API_KEY',
