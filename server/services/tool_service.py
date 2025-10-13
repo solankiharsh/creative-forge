@@ -36,6 +36,9 @@ from tools.generate_video_by_sora_2_pro import generate_video_by_sora_2_pro
 from tools.generate_video_by_freepik import generate_video_by_freepik
 from tools.generate_video_by_freepik_enhanced import generate_video_by_freepik_enhanced
 from tools.generate_image_by_freepik_imagen3 import generate_image_by_freepik_imagen3
+from tools.generate_video_by_freepik_kling_v2_5_pro import generate_video_by_freepik_kling_v2_5_pro
+from tools.generate_video_by_freepik_minimax_hailuo_768p import generate_video_by_freepik_minimax_hailuo_768p
+from tools.generate_video_by_freepik_minimax_hailuo_1080p import generate_video_by_freepik_minimax_hailuo_1080p
 from services.config_service import config_service
 from services.db_service import db_service
 
@@ -147,6 +150,24 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "video",
         "provider": "freepik",
         "tool_function": generate_video_by_freepik_enhanced,
+    },
+    "generate_video_by_freepik_kling_v2_5_pro": {
+        "display_name": "Freepik Kling v2.5 Pro",
+        "type": "video",
+        "provider": "freepik",
+        "tool_function": generate_video_by_freepik_kling_v2_5_pro,
+    },
+    "generate_video_by_freepik_minimax_hailuo_768p": {
+        "display_name": "Freepik Minimax Hailuo 768p",
+        "type": "video",
+        "provider": "freepik",
+        "tool_function": generate_video_by_freepik_minimax_hailuo_768p,
+    },
+    "generate_video_by_freepik_minimax_hailuo_1080p": {
+        "display_name": "Freepik Minimax Hailuo 1080p",
+        "type": "video",
+        "provider": "freepik",
+        "tool_function": generate_video_by_freepik_minimax_hailuo_1080p,
     },
 }
 
