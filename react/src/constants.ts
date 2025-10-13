@@ -31,6 +31,10 @@ export const PROVIDER_NAME_MAPPING: {
     name: 'Google',
     icon: 'https://www.google.com/favicon.ico',
   },
+  freepik: {
+    name: 'Freepik',
+    icon: 'https://www.freepik.com/favicon.ico',
+  },
   recraft: {
     name: 'Recraft',
     icon: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQgNkgxMlY4SDRWNloiIGZpbGw9IiNGRjAwRkYiLz4KPHBhdGggZD0iTTQgMTBIMTJWMTRINFYxMFoiIGZpbGw9IiMwMENGRkYiLz4KPHBhdGggZD0iTTQgMThIMTJWMjBINFYxOFoiIGZpbGw9IiNGRkZGMDAiLz4KPHBhdGggZD0iTTE0IDZIMjJWOEgxNFY2WiIgZmlsbD0iI0ZGMDA2NiIvPgo8cGF0aCBkPSJNMTQgMTBIMjJWMTRIMTRWMjBaIiBmaWxsPSIjMDBGRjAwIi8+Cjwvc3ZnPgo=',
