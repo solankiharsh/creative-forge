@@ -312,8 +312,14 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
         
         local_path = os.path.join(video_dir, filename)
 
-        # Download video
-        async with aiohttp.ClientSession() as session:
+        # Download video with SSL context
+        import ssl
+        ssl_context = ssl.create_default_context()
+        ssl_context.check_hostname = False
+        ssl_context.verify_mode = ssl.CERT_NONE
+        
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector) as session:
             async with session.get(video_url, timeout=aiohttp.ClientTimeout(total=300)) as response:
                 if response.status == 200:
                     with open(local_path, 'wb') as f:
