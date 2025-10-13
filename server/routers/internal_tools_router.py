@@ -18,7 +18,6 @@ from tools.generate_image_by_doubao_seedream_3_volces import generate_image_by_d
 from tools.generate_image_by_ideogram3_bal_jaaz import generate_image_by_ideogram3_bal_jaaz
 from tools.generate_image_by_imagen_4_jaaz import generate_image_by_imagen_4_jaaz
 from tools.generate_image_by_gpt_image_1_jaaz import generate_image_by_gpt_image_1_jaaz
-from tools.generate_image_by_midjourney_jaaz import generate_image_by_midjourney_jaaz
 from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 
 logger = logging.getLogger(__name__)
@@ -358,35 +357,6 @@ async def generate_image_gpt_image_1(request: ImageGenerationRequest):
             error=str(e)
         )
 
-@router.post("/generate-image/midjourney", response_model=ImageGenerationResponse)
-async def generate_image_midjourney(request: ImageGenerationRequest):
-    """Generate image using Midjourney via Jaaz"""
-    try:
-        config = {
-            'configurable': {
-                'canvas_id': 'internal-tools',
-                'session_id': 'internal-session'
-            }
-        }
-        
-        result = await generate_image_by_midjourney_jaaz(
-            prompt=request.prompt,
-            aspect_ratio=request.aspect_ratio,
-            config=config,
-            tool_call_id="internal-call"
-        )
-        
-        return ImageGenerationResponse(
-            success=True,
-            image_url=result
-        )
-    except Exception as e:
-        logger.error(f"Error generating image with Midjourney: {e}")
-        return ImageGenerationResponse(
-            success=False,
-            error=str(e)
-        )
-
 # Headline Generation Endpoints
 @router.post("/generate-headlines/intelligent", response_model=HeadlineGenerationResponse)
 async def generate_intelligent_headlines(request: HeadlineGenerationRequest):
@@ -439,8 +409,7 @@ async def list_available_tools():
             # "doubao-seedream",
             # "ideogram3",
             "imagen-4-jaaz",
-            "gpt-image-1",
-            # "midjourney"
+            "gpt-image-1"
         ],
         "headline_generation": [
             "intelligent",

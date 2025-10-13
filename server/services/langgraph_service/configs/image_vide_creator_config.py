@@ -27,7 +27,6 @@ IMAGE GENERATION OPTIONS:
 - GPT Image 1: OpenAI's image generation
 - Flux 1.1 Pro: Fast, high-quality results
 - Imagen 4: Google's advanced model
-- Midjourney: Artistic, creative images
 - Others: Various options for different use cases
 
 When user specifically asks for "Freepik Seedream v4" or "Freepik", use generate_image_by_freepik_seedream_v4.
@@ -110,7 +109,6 @@ IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with he
                 {'id': 'generate_image_by_doubao_seedream_3_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_freepik_seedream_v4', 'provider': 'system'},
                 {'id': 'generate_image_by_ideogram3_bal_jaaz', 'provider': 'system'},
-                {'id': 'generate_image_by_midjourney_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_imagen_4_jaaz', 'provider': 'system'},
                 {'id': 'generate_video_by_sora_2', 'provider': 'system'},
                 {'id': 'generate_video_by_sora_2_pro', 'provider': 'system'},
