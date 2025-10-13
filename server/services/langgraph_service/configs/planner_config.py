@@ -72,7 +72,7 @@ class PlannerAgentConfig(BaseAgentConfig):
                 'description': """
                         Transfer to Visual Creator for ALL image and video generation requests.
                         This agent can create any type of visual content: images, videos, illustrations, designs, marketing materials, art, and more.
-                        It supports multiple AI models including Freepik Seedream v4, GPT Image, Flux, Imagen, Midjourney, Sora, and others.
+                        It supports multiple AI models including Freepik Seedream v4, GPT Image, Flux, Imagen, Sora, and others.
                         Use this agent for ANY visual content request - it's not limited to ads.
                         """,
             }

@@ -99,12 +99,6 @@ class EnvironmentConfigService:
             'freepik': {
                 'api_key': 'FREEPIK_API_KEY',
             },
-            'discord_midjourney': {
-                'bot_token': 'DISCORD_MIDJOURNEY_BOT_TOKEN',
-                'application_id': 'DISCORD_MIDJOURNEY_APPLICATION_ID',
-                'channel_id': 'DISCORD_MIDJOURNEY_CHANNEL_ID',
-                'guild_id': 'DISCORD_MIDJOURNEY_GUILD_ID',
-            },
             'litellm': {
                 'api_key': 'LITELLM_API_KEY',
                 'url': 'LITELLM_BASE_URL',
