@@ -10,6 +10,7 @@ from services.config_service import FILES_DIR
 from utils.http_client import HttpClient
 from services.config_service import config_service
 from utils.logger_config import logger
+from services.freepik_seedream_service import FreepikSeedreamService
 
 
 class CreativeForgeJaazImagesResponse(BaseModel):
@@ -30,7 +31,51 @@ class TaskSearchResponse(BaseModel):
 
 
 class CreativeForgeImageProvider(ImageProviderBase):
-    """Creative Forge Cloud image generation provider implementation"""
+    """
+    Creative Forge image generation provider implementation
+    Now powered by Freepik Seedream v4 for high-quality image generation
+    """
+
+    # Aspect ratio mapping: Our format → Freepik format
+    ASPECT_RATIO_MAP = {
+        "1:1": "square_1_1",
+        "16:9": "widescreen_16_9",
+        "9:16": "social_story_9_16",
+        "4:3": "classic_4_3",
+        "3:4": "traditional_3_4",
+        "2:3": "portrait_2_3",
+        "3:2": "standard_3_2",
+    }
+
+    def __init__(self):
+        """Initialize Creative Forge provider with Freepik Seedream service"""
+        super().__init__()
+        self.freepik_service = FreepikSeedreamService()
+
+    def _map_aspect_ratio(self, aspect_ratio: str) -> str:
+        """
+        Map our aspect ratio format to Freepik Seedream v4 format
+        
+        Args:
+            aspect_ratio: Our aspect ratio format (e.g., "1:1", "16:9")
+            
+        Returns:
+            str: Freepik aspect ratio format (e.g., "square_1_1", "widescreen_16_9")
+        """
+        # Normalize input (handle variations like "16/9" or "16 : 9")
+        normalized = aspect_ratio.replace("/", ":").replace(" ", "")
+        
+        # Look up in mapping
+        mapped = self.ASPECT_RATIO_MAP.get(normalized)
+        
+        if not mapped:
+            logger.warning(
+                f"⚠️  Unknown aspect ratio '{aspect_ratio}', defaulting to square_1_1"
+            )
+            return "square_1_1"
+        
+        logger.debug(f"📐 Aspect ratio mapped: {aspect_ratio} → {mapped}")
+        return mapped
 
     def _build_url(self) -> str:
         """Build request URL"""
@@ -304,48 +349,95 @@ class CreativeForgeImageProvider(ImageProviderBase):
         metadata: Optional[Dict[str, Any]] = None,
         **kwargs: Any,
     ) -> tuple[str, int, int, str]:
-        """Generate Replicate format image"""
+        """
+        Generate image using Freepik Seedream v4 API
+        (Previously used Replicate format, now uses Freepik)
+        """
         try:
-            url = self._build_url()
-            headers = self._build_headers()
+            # Check if Freepik is configured
+            if not self.freepik_service.is_configured():
+                logger.warning("⚠️  Freepik not configured, attempting fallback to cloud task...")
+                return await self._fallback_to_cloud_task(prompt, metadata)
 
-            # Build request data, consistent with Replicate format
-            data = {
-                "prompt": prompt,
-                "model": model,
-                "aspect_ratio": aspect_ratio,
-            }
+            # Map aspect ratio to Freepik format
+            freepik_aspect_ratio = self._map_aspect_ratio(aspect_ratio)
+            
+            logger.info(f"🎨 Generating image with Freepik Seedream v4")
+            logger.debug(f"   Prompt: {prompt[:100]}...")
+            logger.debug(f"   Aspect ratio: {freepik_aspect_ratio}")
+            logger.debug(f"   Model: {model}")
 
-            # Add input images if provided
-            if input_images:
-                # For Replicate format, we take the first image as input_image
-                data['input_image'] = input_images[0]
-                if len(input_images) > 1:
-                    logger.warning(
-                        "Warning: Replicate format only supports single image input. Using first image."
-                    )
+            # Check if we have reference images for edit mode
+            reference_images = None
+            if input_images and len(input_images) > 0:
+                logger.info(f"🖼️  Using {len(input_images)} reference image(s) for generation")
+                reference_images = input_images
 
-            res = await self._make_request(url, headers, data)
-            return await self._process_response(res, "Creative Forge", metadata)
+            # Call Freepik Seedream service
+            result = await self.freepik_service.generate_image(
+                prompt=prompt,
+                aspect_ratio=freepik_aspect_ratio,
+                guidance_scale=2.5,  # Default guidance
+                seed=None,  # Random seed
+                reference_images=reference_images,
+            )
+
+            # result = {"result_urls": ["https://..."], "status": "succeeded"}
+            if not result or result.get('status') != 'succeeded':
+                raise Exception("Freepik Seedream generation failed")
+
+            result_urls = result.get('result_urls', [])
+            if not result_urls or len(result_urls) == 0:
+                raise Exception("No image URLs returned from Freepik Seedream")
+
+            # Download and save the generated image
+            image_url = result_urls[0]  # Take first image
+            logger.success(f"✅ Freepik Seedream v4 generation completed: {image_url}")
+
+            image_id = generate_image_id()
+            mime_type, width, height, extension = await get_image_info_and_save(
+                image_url, os.path.join(FILES_DIR, f'{image_id}'), metadata=metadata
+            )
+
+            filename = f'{image_id}.{extension}'
+            logger.info(f"💾 Image saved: {filename} ({width}x{height})")
+            return mime_type, width, height, filename
 
         except Exception as e:
-            logger.error(f'Error generating image with Creative Forge: {e}')
+            logger.error(f'❌ Error generating image with Freepik Seedream: {e}')
             logger.exception("Full exception details:")
 
-            # Always attempt cloud task fallback on any error
+            # Attempt cloud task fallback on any error
             logger.info('🦄 Attempting cloud task fallback...')
-            try:
-                task = await self._wait_for_task_completion(prompt)
-                if task:
-                    logger.success('🦄 Successfully recovered using cloud task')
-                    return await self._process_cloud_task_result(task, metadata)
-                else:
-                    logger.warning('🦄 No cloud task available for recovery')
-            except Exception as fallback_error:
-                logger.error(f'🦄 Cloud task fallback failed: {fallback_error}')
+            return await self._fallback_to_cloud_task(prompt, metadata)
 
-            # If fallback fails, raise original error
-            raise e
+    async def _fallback_to_cloud_task(
+        self, prompt: str, metadata: Optional[Dict[str, Any]] = None
+    ) -> tuple[str, int, int, str]:
+        """
+        Fallback to Creative Forge cloud task when Freepik fails
+        
+        Args:
+            prompt: Generation prompt
+            metadata: Optional metadata
+            
+        Returns:
+            tuple[str, int, int, str]: (mime_type, width, height, filename)
+            
+        Raises:
+            Exception: If fallback also fails
+        """
+        try:
+            task = await self._wait_for_task_completion(prompt)
+            if task:
+                logger.success('🦄 Successfully recovered using cloud task')
+                return await self._process_cloud_task_result(task, metadata)
+            else:
+                logger.error('🦄 No cloud task available for recovery')
+                raise Exception("Both Freepik Seedream and cloud task fallback failed")
+        except Exception as fallback_error:
+            logger.error(f'🦄 Cloud task fallback failed: {fallback_error}')
+            raise Exception(f"Image generation failed: {fallback_error}")
 
     async def _generate_openai_image(
         self,
@@ -357,52 +449,72 @@ class CreativeForgeImageProvider(ImageProviderBase):
         **kwargs: Any,
     ) -> tuple[str, int, int, str]:
         """
-        Generate image using Creative Forge API service calling OpenAI model
-        Compatible with OpenAI image generation API
+        Generate image using Freepik Seedream v4 API
+        (Previously used OpenAI format, now uses Freepik)
+        
+        Note: For OpenAI models requested through Creative Forge, we now use
+        Freepik Seedream v4 which provides high-quality results.
 
         Returns:
             tuple[str, int, int, str]: (mime_type, width, height, filename)
         """
         try:
-            url = self._build_url()
-            headers = self._build_headers()
+            # Check if Freepik is configured
+            if not self.freepik_service.is_configured():
+                logger.warning("⚠️  Freepik not configured, attempting fallback to cloud task...")
+                enhanced_prompt = f"{prompt} Aspect ratio: {aspect_ratio}"
+                return await self._fallback_to_cloud_task(enhanced_prompt, metadata)
 
-            # Build request data
+            # Map aspect ratio to Freepik format
+            freepik_aspect_ratio = self._map_aspect_ratio(aspect_ratio)
+            
+            # Enhance prompt with aspect ratio context
             enhanced_prompt = f"{prompt} Aspect ratio: {aspect_ratio}"
+            
+            logger.info(f"🎨 Generating OpenAI-style image with Freepik Seedream v4")
+            logger.debug(f"   Prompt: {enhanced_prompt[:100]}...")
+            logger.debug(f"   Aspect ratio: {freepik_aspect_ratio}")
 
-            data = {
-                "model": model,
-                "prompt": enhanced_prompt,
-                "n": kwargs.get("num_images", 1),
-                "size": 'auto',
-                "mask": None,  # Add mask here if needed
-            }
+            # Check if we have reference images
+            reference_images = None
+            if input_images and len(input_images) > 0:
+                logger.info(f"🖼️  Using {len(input_images)} reference image(s)")
+                reference_images = input_images
 
-            # Add input images if provided
-            if input_images:
-                data["input_images"] = input_images
-                logger.debug(f"Using {len(input_images)} input images for generation")
+            # Call Freepik Seedream service
+            result = await self.freepik_service.generate_image(
+                prompt=enhanced_prompt,
+                aspect_ratio=freepik_aspect_ratio,
+                guidance_scale=2.5,
+                seed=None,
+                reference_images=reference_images,
+            )
 
-            res = await self._make_request(url, headers, data)
-            return await self._process_response(res, "Creative Forge OpenAI", metadata)
+            if not result or result.get('status') != 'succeeded':
+                raise Exception("Freepik Seedream generation failed")
+
+            result_urls = result.get('result_urls', [])
+            if not result_urls or len(result_urls) == 0:
+                raise Exception("No image URLs returned from Freepik Seedream")
+
+            # Download and save the generated image
+            image_url = result_urls[0]
+            logger.success(f"✅ Freepik Seedream v4 generation completed: {image_url}")
+
+            image_id = generate_image_id()
+            mime_type, width, height, extension = await get_image_info_and_save(
+                image_url, os.path.join(FILES_DIR, f'{image_id}'), metadata=metadata
+            )
+
+            filename = f'{image_id}.{extension}'
+            logger.info(f"💾 Image saved: {filename} ({width}x{height})")
+            return mime_type, width, height, filename
 
         except Exception as e:
-            logger.error(f'Error generating image with Creative Forge OpenAI: {e}')
+            logger.error(f'❌ Error generating OpenAI-style image with Freepik: {e}')
             logger.exception("Full exception details:")
 
-            # Always attempt cloud task fallback on any error
+            # Attempt cloud task fallback
             logger.info('🦄 Attempting cloud task fallback...')
-            try:
-                # For OpenAI models, use the original prompt
-                enhanced_prompt = f"{prompt} Aspect ratio: {aspect_ratio}"
-                task = await self._wait_for_task_completion(enhanced_prompt)
-                if task:
-                    logger.success('🦄 Successfully recovered using cloud task')
-                    return await self._process_cloud_task_result(task, metadata)
-                else:
-                    logger.warning('🦄 No cloud task available for recovery')
-            except Exception as fallback_error:
-                logger.error(f'🦄 Cloud task fallback failed: {fallback_error}')
-
-            # If fallback fails, raise original error
-            raise e
+            enhanced_prompt = f"{prompt} Aspect ratio: {aspect_ratio}"
+            return await self._fallback_to_cloud_task(enhanced_prompt, metadata)

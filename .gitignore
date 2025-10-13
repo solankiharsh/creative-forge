@@ -35,3 +35,5 @@ local_data/
 # Test files with secrets
 test_site_sense*.py
 docs/
+test_scripts/
+tasks/

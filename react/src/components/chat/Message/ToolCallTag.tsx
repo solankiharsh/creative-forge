@@ -50,21 +50,46 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
   const needsConfirmation = requiresConfirmation
 
   let parsedArgs = null
+  let isStreaming = false
+
   try {
     parsedArgs = JSON.parse(inputs)
   } catch (error) {
-    console.error('Error parsing args:', error, 'Raw input:', inputs)
-    // Try to clean the input string, remove possible extra content
-    try {
-      const cleanedInput = inputs.trim()
-      const jsonEndIndex = cleanedInput.lastIndexOf('}')
-      if (jsonEndIndex > 0) {
-        const jsonPart = cleanedInput.substring(0, jsonEndIndex + 1)
-        parsedArgs = JSON.parse(jsonPart)
-        console.log('Successfully parsed cleaned JSON:', jsonPart)
+    // Check if this looks like incomplete JSON (streaming in progress)
+    const trimmedInput = inputs.trim()
+
+    // Detect various streaming states:
+    // 1. Empty or just "{" 
+    // 2. Starts with "{" but doesn't end with "}"
+    // 3. Has unclosed quotes or incomplete structure
+    const looksLikeStreamingJSON =
+      trimmedInput.length === 0 ||
+      trimmedInput === '{' ||
+      trimmedInput === '{}' ||
+      (trimmedInput.startsWith('{') && !trimmedInput.endsWith('}')) ||
+      (error instanceof SyntaxError && (
+        error.message.includes('Unexpected end of JSON input') ||
+        error.message.includes('Unterminated string')
+      ))
+
+    if (looksLikeStreamingJSON) {
+      // This is likely streaming in progress, don't log errors
+      isStreaming = true
+    } else {
+      // This might be a real error, try to clean and parse
+      try {
+        const cleanedInput = trimmedInput
+        const jsonEndIndex = cleanedInput.lastIndexOf('}')
+        if (jsonEndIndex > 0) {
+          const jsonPart = cleanedInput.substring(0, jsonEndIndex + 1)
+          parsedArgs = JSON.parse(jsonPart)
+        }
+      } catch (cleanError) {
+        // Only log actual errors for debugging (not streaming issues)
+        if (trimmedInput.length > 2 && !trimmedInput.startsWith('{')) {
+          console.error('❌ Tool argument parsing error:', cleanError)
+        }
       }
-    } catch (cleanError) {
-      console.error('Failed to parse even after cleaning:', cleanError)
     }
   }
 
@@ -110,7 +135,13 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
               {t('chat.toolCall.cancelled', 'Cancelled')}
             </div>
           )}
-          {parsedArgs && Object.keys(parsedArgs).length > 0 && (
+          {isStreaming && (
+            <div className="bg-blue-200 dark:bg-blue-800 text-blue-800 dark:text-blue-200 text-xs px-2 py-0.5 rounded-full flex items-center gap-1">
+              <div className="animate-pulse">●</div>
+              {t('chat.toolCall.streaming', 'Loading...')}
+            </div>
+          )}
+          {!isStreaming && parsedArgs && Object.keys(parsedArgs).length > 0 && (
             <div className="bg-green-200 dark:bg-green-800 text-green-800 dark:text-green-200 text-xs px-2 py-0.5 rounded-full">
               {Object.keys(parsedArgs).length}
             </div>
@@ -127,7 +158,17 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
       {isExpanded && (
         <div className="border-t border-green-200 dark:border-green-950">
           <div className="p-3">
-            {parsedArgs && Object.keys(parsedArgs).length > 0 ? (
+            {isStreaming ? (
+              <div className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-md p-3">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                  <div className="animate-pulse">●</div>
+                  <span className="text-sm">{t('chat.toolCall.streamingArgs', 'Receiving arguments...')}</span>
+                </div>
+                <div className="mt-2 text-xs text-gray-500 dark:text-gray-400 font-mono break-all">
+                  {inputs}
+                </div>
+              </div>
+            ) : parsedArgs && Object.keys(parsedArgs).length > 0 ? (
               <div className="space-y-2">
                 {Object.entries(parsedArgs).map(([key, value]) => (
                   <div

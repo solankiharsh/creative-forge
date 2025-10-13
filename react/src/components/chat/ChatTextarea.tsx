@@ -505,7 +505,7 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
 
           {/* Template Selector */}
           <DropdownMenu>
-            <DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild>
               <Button
                 variant={selectedTemplate ? "default" : "outline"}
                 className="flex items-center gap-1"

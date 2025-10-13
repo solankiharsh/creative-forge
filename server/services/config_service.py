@@ -36,6 +36,9 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
             'deepseek/deepseek-chat-v3-0324': {'type': 'text'},
             'anthropic/claude-sonnet-4': {'type': 'text'},
             'anthropic/claude-3.7-sonnet': {'type': 'text'},
+            # image models (powered by Freepik Seedream v4)
+            'doubao/doubao-seedream-3-0-t2i-250415': {'type': 'image'},
+            'freepik-seedream-v4': {'type': 'image'},
         },
         'url': os.getenv('BASE_API_URL', 'https://creativeforge.app').rstrip('/')
         + '/api/v1/',
@@ -97,9 +100,11 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     'freepik': {
         'models': {
             'freepik-video-animate': {'type': 'video'},
+            'freepik-seedream-v4': {'type': 'image'},
+            'freepik-imagen3': {'type': 'image'},
         },
         'url': 'https://api.freepik.com',
-        'api_key': '',
+        'api_key': os.getenv('FREEPIK_API_KEY', ''),
         'is_custom': True,
     },
     'discord_midjourney': {

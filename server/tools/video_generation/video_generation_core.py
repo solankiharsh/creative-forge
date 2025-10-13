@@ -105,6 +105,8 @@ async def generate_video_with_provider(
             aspect_ratio=aspect_ratio,
             input_images=processed_input_images,
             camera_fixed=camera_fixed,
+            session_id=session_id,
+            tool_call_id=tool_call_id,
             **kwargs,
         )
 

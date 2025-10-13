@@ -37,40 +37,69 @@ class SoraVideoProvider(VideoProviderBase, provider_name="openai"):
         
         print("✅ Sora 2 video provider initialized")
 
-    def _map_resolution_to_size(self, resolution: str, aspect_ratio: str) -> str:
+    def _map_resolution_to_size(self, resolution: str, aspect_ratio: str, model: str = "sora-2") -> str:
         """
-        Map resolution and aspect ratio to Sora size format
+        Map resolution and aspect ratio to Sora-compatible size format
         
-        Sora supports: 480p, 720p, 1080p in various aspect ratios
-        Size format: WIDTHxHEIGHT (e.g., "1280x720")
+        IMPORTANT: Sora 2 models have STRICT size requirements:
+        
+        sora-2 (standard model) ONLY supports:
+        - '720x1280' (9:16 portrait)
+        - '1280x720' (16:9 landscape)
+        
+        sora-2-pro MAY support additional sizes:
+        - '1024x1792' (9:16 portrait, higher quality)
+        - '1792x1024' (16:9 landscape, higher quality)
+        
+        This method intelligently maps user-friendly resolution/aspect_ratio inputs
+        to supported sizes based on the model being used.
         """
-        # Define common resolutions
-        resolution_map = {
-            "480p": {
-                "16:9": "854x480",
-                "9:16": "480x854",
-                "1:1": "480x480",
-                "4:3": "640x480",
-                "3:4": "480x640",
-            },
-            "720p": {
-                "16:9": "1280x720",
-                "9:16": "720x1280",
-                "1:1": "720x720",
-                "4:3": "960x720",
-                "3:4": "720x960",
-            },
-            "1080p": {
-                "16:9": "1920x1080",
-                "9:16": "1080x1920",
-                "1:1": "1080x1080",
-                "4:3": "1440x1080",
-                "3:4": "1080x1440",
-            },
+        # Normalize aspect ratio variants
+        aspect_map = {
+            "16:9": "landscape",
+            "16/9": "landscape",
+            "9:16": "portrait",
+            "9/16": "portrait",
+            "1:1": "square",
+            "1/1": "square",
+            "4:3": "landscape",
+            "4/3": "landscape", 
+            "3:4": "portrait",
+            "3/4": "portrait",
         }
-
-        # Get size or default to 720p 16:9
-        size = resolution_map.get(resolution, {}).get(aspect_ratio, "1280x720")
+        
+        orientation = aspect_map.get(aspect_ratio, "landscape")
+        
+        # Check if using sora-2-pro (which may support higher resolutions)
+        is_pro = "pro" in model.lower()
+        
+        # Determine if user wants high quality
+        wants_high_quality = resolution in ["1080p", "1440p", "4k", "2160p"]
+        
+        # Map to Sora's supported sizes based on model
+        if orientation == "portrait":
+            # For sora-2: ONLY 720x1280 is supported
+            # For sora-2-pro: May support 1024x1792, but fallback to 720x1280 for safety
+            if is_pro and wants_high_quality:
+                size = "720x1280"  # Conservative: Use standard size even for pro
+                print(f"   ℹ️  Using standard portrait size (720x1280) for {model}")
+            else:
+                size = "720x1280"
+        elif orientation == "square":
+            # Square not directly supported, default to portrait standard
+            size = "720x1280"
+            print(f"   ⚠️  Square aspect ratio not supported by Sora. Using 720x1280 (9:16 portrait)")
+        else:  # landscape (includes 16:9 and 4:3)
+            # For sora-2: ONLY 1280x720 is supported
+            # For sora-2-pro: May support 1792x1024, but fallback to 1280x720 for safety
+            if is_pro and wants_high_quality:
+                size = "1280x720"  # Conservative: Use standard size even for pro
+                print(f"   ℹ️  Using standard landscape size (1280x720) for {model}")
+            else:
+                size = "1280x720"
+        
+        print(f"   📐 Resolution mapping: {resolution} + {aspect_ratio} + {model} → {size}")
+        print(f"   ✅ Using API-validated size: {size}")
         return size
 
     async def generate(
@@ -82,6 +111,8 @@ class SoraVideoProvider(VideoProviderBase, provider_name="openai"):
         aspect_ratio: str = "16:9",
         input_images: Optional[list[str]] = None,
         camera_fixed: bool = True,
+        session_id: Optional[str] = None,
+        tool_call_id: Optional[str] = None,
         **kwargs: Any,
     ) -> str:
         """
@@ -111,7 +142,8 @@ class SoraVideoProvider(VideoProviderBase, provider_name="openai"):
             print(f"   Duration: {duration}s")
 
             # Convert resolution and aspect ratio to Sora size format
-            size = self._map_resolution_to_size(resolution, aspect_ratio)
+            # Pass the model to ensure correct size mapping
+            size = self._map_resolution_to_size(resolution, aspect_ratio, sora_model)
             
             # Sora only supports 4, 8, or 12 second durations
             # Snap to the nearest valid duration
@@ -168,7 +200,11 @@ class SoraVideoProvider(VideoProviderBase, provider_name="openai"):
 
                 # Poll for completion
                 print("⏳ Polling for video completion...")
-                completed_video = await self._poll_video_completion(video_id)
+                completed_video = await self._poll_video_completion(
+                    video_id,
+                    session_id=session_id,
+                    tool_call_id=tool_call_id
+                )
 
                 if completed_video["status"] != "completed":
                     raise Exception(f"Video generation failed with status: {completed_video['status']}")
@@ -206,6 +242,8 @@ class SoraVideoProvider(VideoProviderBase, provider_name="openai"):
         video_id: str,
         poll_interval: int = 10,
         max_wait_time: int = 600,
+        session_id: Optional[str] = None,
+        tool_call_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Poll for video completion with progress updates
@@ -214,6 +252,8 @@ class SoraVideoProvider(VideoProviderBase, provider_name="openai"):
             video_id: ID of the video generation job
             poll_interval: Seconds between polls
             max_wait_time: Maximum time to wait in seconds
+            session_id: Optional session ID for websocket updates
+            tool_call_id: Optional tool call ID for websocket updates
             
         Returns:
             Completed video data dict
@@ -245,14 +285,33 @@ class SoraVideoProvider(VideoProviderBase, provider_name="openai"):
                     bar_length = 30
                     filled_length = int((progress / 100) * bar_length)
                     bar = '█' * filled_length + '░' * (bar_length - filled_length)
-                    print(f"   Progress: [{bar}] {progress}% ({status})")
+                    progress_msg = f"[{bar}] {progress}% ({status})"
+                    print(f"   Progress: {progress_msg}")
+                    
+                    # Send progress update to frontend via websocket
+                    if session_id and tool_call_id:
+                        try:
+                            from services.websocket_service import send_to_websocket
+                            await send_to_websocket(
+                                session_id,
+                                {
+                                    "type": "tool_call_progress",
+                                    "tool_call_id": tool_call_id,
+                                    "session_id": session_id,
+                                    "update": f"Sora 2: {progress}% - {status}",
+                                },
+                            )
+                        except Exception as e:
+                            print(f"⚠️  Failed to send websocket update: {e}")
+                    
                     last_progress = progress
                 
                 # Check if completed
                 if status == "completed":
                     return video_data
                 elif status == "failed":
-                    raise Exception(f"Video generation failed")
+                    error_detail = video_data.get("error", "Unknown error")
+                    raise Exception(f"Video generation failed: {error_detail}")
                 elif status in ["queued", "in_progress"]:
                     # Continue polling
                     await asyncio.sleep(poll_interval)

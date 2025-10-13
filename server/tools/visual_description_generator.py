@@ -12,6 +12,7 @@ from langchain_openai import ChatOpenAI
 import logging
 from services.config_service import config_service
 from prompts.whatsapp_telegram_ads.visual_description_prompts import get_image_generation_prompt, get_system_prompt, get_user_prompt, get_simple_system_prompt, get_simple_user_prompt, get_simple_image_generation_prompt
+from prompts.whatsapp_telegram_ads.enhanced_visual_prompts import get_enhanced_image_generation_prompt, get_enhanced_system_prompt, get_enhanced_user_prompt
 from langfuse import Langfuse
 import os
 from utils.prompt_utils import get_prompt_with_fallback
@@ -41,7 +42,8 @@ def visual_description_generator_impl(
     headline: str = "",
     sub_headline: str = "",
     concept_message: str = "",
-    simple_image: bool = False
+    simple_image: bool = False,
+    use_enhanced_prompts: bool = True  # NEW: Use enhanced prompts by default
 ) -> Dict[str, Any]:
     """
     Generate product-specific visual descriptions that clearly represent the product.
@@ -123,7 +125,7 @@ def visual_description_generator_impl(
         if concept_message:
             context_info += f"\nCONCEPT MESSAGE: {concept_message}"
         
-        # Get IMAGE_GENERATION_PROMPT
+        # Get IMAGE_GENERATION_PROMPT (with enhanced option)
         if simple_image:
             IMAGE_GENERATION_PROMPT = get_prompt_with_fallback(
                 langfuse,
@@ -132,14 +134,23 @@ def visual_description_generator_impl(
                 prompt_type="IMAGE_GENERATION_PROMPT"
             )
         else:
-            IMAGE_GENERATION_PROMPT = get_prompt_with_fallback(
-                langfuse,
-                "image_description_generator/IMAGE_GENERATION_PROMPT",
-                get_image_generation_prompt,
-                prompt_type="IMAGE_GENERATION_PROMPT"
-            )
+            # Use enhanced prompts if enabled (default)
+            if use_enhanced_prompts:
+                IMAGE_GENERATION_PROMPT = get_prompt_with_fallback(
+                    langfuse,
+                    "image_description_generator/enhanced_IMAGE_GENERATION_PROMPT",
+                    get_enhanced_image_generation_prompt,
+                    prompt_type="IMAGE_GENERATION_PROMPT"
+                )
+            else:
+                IMAGE_GENERATION_PROMPT = get_prompt_with_fallback(
+                    langfuse,
+                    "image_description_generator/IMAGE_GENERATION_PROMPT",
+                    get_image_generation_prompt,
+                    prompt_type="IMAGE_GENERATION_PROMPT"
+                )
         
-        # Get System Prompt
+        # Get System Prompt (with enhanced option)
         if simple_image:
             system_prompt = get_prompt_with_fallback(
                 langfuse,
@@ -149,15 +160,25 @@ def visual_description_generator_impl(
                 prompt_type="system"
             )
         else:
-            system_prompt = get_prompt_with_fallback(
-                langfuse,
-                "image_description_generator/system_prompt",
-                lambda: get_system_prompt(product_name, IMAGE_GENERATION_PROMPT),
-                compile_params={"product_name": product_name, "IMAGE_GENERATION_PROMPT": IMAGE_GENERATION_PROMPT},
-                prompt_type="system"
-            )
+            # Use enhanced system prompt if enabled
+            if use_enhanced_prompts:
+                system_prompt = get_prompt_with_fallback(
+                    langfuse,
+                    "image_description_generator/enhanced_system_prompt",
+                    lambda: get_enhanced_system_prompt(product_name, IMAGE_GENERATION_PROMPT),
+                    compile_params={"product_name": product_name, "IMAGE_GENERATION_PROMPT": IMAGE_GENERATION_PROMPT},
+                    prompt_type="system"
+                )
+            else:
+                system_prompt = get_prompt_with_fallback(
+                    langfuse,
+                    "image_description_generator/system_prompt",
+                    lambda: get_system_prompt(product_name, IMAGE_GENERATION_PROMPT),
+                    compile_params={"product_name": product_name, "IMAGE_GENERATION_PROMPT": IMAGE_GENERATION_PROMPT},
+                    prompt_type="system"
+                )
         
-        # Get User Prompt
+        # Get User Prompt (with enhanced option)
         if simple_image:
             user_prompt = get_prompt_with_fallback(
                 langfuse,
@@ -175,19 +196,35 @@ def visual_description_generator_impl(
                 prompt_type="user"
             )
         else:
-            user_prompt = get_prompt_with_fallback(
-                langfuse,
-                "image_description_generator/user_prompt",
-                lambda: get_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info),
-                compile_params={
-                    "product_name": product_name,
-                    "selected_method": selected_method,
-                    "selected_metaphors": selected_metaphors,
-                    "context_info": context_info,
-                    "headline": headline
-                },
-                prompt_type="user"
-            )
+            # Use enhanced user prompt if enabled
+            if use_enhanced_prompts:
+                user_prompt = get_prompt_with_fallback(
+                    langfuse,
+                    "image_description_generator/enhanced_user_prompt",
+                    lambda: get_enhanced_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info),
+                    compile_params={
+                        "product_name": product_name,
+                        "selected_method": selected_method,
+                        "selected_metaphors": selected_metaphors,
+                        "context_info": context_info,
+                        "headline": headline
+                    },
+                    prompt_type="user"
+                )
+            else:
+                user_prompt = get_prompt_with_fallback(
+                    langfuse,
+                    "image_description_generator/user_prompt",
+                    lambda: get_user_prompt(product_name, headline, selected_method, selected_metaphors, context_info),
+                    compile_params={
+                        "product_name": product_name,
+                        "selected_method": selected_method,
+                        "selected_metaphors": selected_metaphors,
+                        "context_info": context_info,
+                        "headline": headline
+                    },
+                    prompt_type="user"
+                )
         
         response = llm.invoke([
             {"role": "system", "content": system_prompt},

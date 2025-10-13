@@ -17,7 +17,7 @@ class GenerateImageByDoubaoSeedream3InputSchema(BaseModel):
 
 @tool(
     "generate_image_by_doubao_seedream_3_jaaz",
-    description="Generate an image by Doubao Seedream 3 model using text prompt. This model does NOT support input images for reference or editing. Use this model for high-quality image generation with Doubao's advanced AI. Supports multiple providers with automatic fallback.",
+    description="Generate high-quality images using Creative Forge's image generation powered by Freepik Seedream v4. This tool creates stunning, professional images from text prompts. Supports various aspect ratios (1:1, 16:9, 4:3, 3:4, 9:16) with automatic quality optimization. Use this for any image generation request - it's fast, reliable, and produces excellent results. Does NOT support input images for reference or editing (use this for text-to-image only).",
     args_schema=GenerateImageByDoubaoSeedream3InputSchema,
 )
 async def generate_image_by_doubao_seedream_3_jaaz(
@@ -27,7 +27,11 @@ async def generate_image_by_doubao_seedream_3_jaaz(
     tool_call_id: Annotated[str, InjectedToolCallId],
 ) -> str:
     """
-    Generate an image using Doubao Seedream 3 model via the provider framework
+    Generate an image using Creative Forge provider (powered by Freepik Seedream v4)
+    
+    This tool uses the Creative Forge image generation system which now runs on
+    Freepik's Seedream v4 engine for superior image quality. The provider handles
+    aspect ratio mapping and includes automatic fallback mechanisms.
     """
     ctx = config.get('configurable', {})
     canvas_id = ctx.get('canvas_id', '')
