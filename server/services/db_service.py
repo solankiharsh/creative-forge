@@ -765,6 +765,68 @@ class DatabaseService:
             """, (audit_id, content_id, content_type, compliance_score, violations, suggestions))
             await conn.commit()
 
+    async def save_template_asset(
+        self,
+        asset_id: str,
+        template_id: str,
+        template_name: str,
+        file_path: str,
+        original_prompt: str,
+        final_prompt: str,
+        model: str,
+        provider: str,
+        canvas_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        file_type: str = 'image',
+        thumbnail_path: Optional[str] = None,
+        width: Optional[int] = None,
+        height: Optional[int] = None
+    ):
+        """Save a template-generated asset"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO template_assets 
+                (id, template_id, template_name, canvas_id, session_id, file_path, 
+                 file_type, thumbnail_path, original_prompt, final_prompt, model, 
+                 provider, width, height)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                asset_id, template_id, template_name, canvas_id, session_id, file_path,
+                file_type, thumbnail_path, original_prompt, final_prompt, model,
+                provider, width, height
+            ))
+            await conn.commit()
+
+    async def get_template_assets(
+        self,
+        template_id: str,
+        limit: int = 50,
+        offset: int = 0
+    ) -> List[Dict[str, Any]]:
+        """Get assets generated from a specific template"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = await conn.execute("""
+                SELECT id, template_id, template_name, file_path, file_type, 
+                       thumbnail_path, original_prompt, final_prompt, model, provider,
+                       width, height, created_at
+                FROM template_assets
+                WHERE template_id = ?
+                ORDER BY created_at DESC
+                LIMIT ? OFFSET ?
+            """, (template_id, limit, offset))
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
+
+    async def get_template_asset_count(self, template_id: str) -> int:
+        """Get total count of assets generated from a template"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            cursor = await conn.execute("""
+                SELECT COUNT(*) FROM template_assets WHERE template_id = ?
+            """, (template_id,))
+            row = await cursor.fetchone()
+            return row[0] if row else 0
+
 # Create a singleton instance
 db_service = DatabaseService()
 

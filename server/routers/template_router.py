@@ -2,11 +2,28 @@ from fastapi import APIRouter
 from typing import List, Dict, Any
 from fastapi import HTTPException
 from fastapi import Request
+from services.db_service import db_service
 
 router = APIRouter(prefix="/api")
 
 # Demo templates data - these would typically come from ComfyUI or a database
 DEMO_TEMPLATES = [
+    {
+        "id": "axis_3d_generator",
+        "name": "Axis 3D Generator",
+        "description": "Your friendly-neighborhood 3D asset generator. Creates minimal, orthographic 3D icons in a sleek modern style",
+        "category": "3D Generation",
+        "thumbnail": "/api/serve_file?file_path=path/to/axis-3d.jpg",
+        "model": "imagen-4",
+        "provider": "google",
+        "workflow": {
+            "model": "imagen-4",
+            "provider": "google",
+            "prompt_template": "A minimal, orthographic 3D icon of {prompt}, in a sleek, modern style. Use a palette of vibrant red and polished metallic silver. The object should be isolated on a clean, white background with soft shadows, viewed from an angled perspective.",
+            "negative_prompt": "",
+            "prompt_placeholder": "Simply enter the object name (e.g., banana, laptop, chair)",
+        },
+    },
     {
         "id": "realistic_figure",
         "name": "Realistic Figure",
@@ -129,26 +146,60 @@ async def get_template(template_id: str) -> Dict[str, Any]:
 async def apply_template(template_id: str, request: Request):
     """
     Apply a template to generate content
+    Returns the formatted prompt and configuration for the frontend to execute
     """
     data = await request.json()
     user_prompt = data.get("prompt", "")
-
+    
     template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
     if not template:
         raise HTTPException(status_code=404, detail="Template not found")
 
     # Apply the template's prompt template
     workflow = template["workflow"]
-    final_prompt = workflow["prompt_template"].format(subject=user_prompt)
-
-    # Here you would typically:
-    # 1. Send the prompt to ComfyUI or your image generation service
-    # 2. Return the generated image
+    
+    # Handle different template formats
+    if "prompt" in workflow["prompt_template"]:
+        # Use {prompt} placeholder
+        final_prompt = workflow["prompt_template"].format(prompt=user_prompt)
+    elif "subject" in workflow["prompt_template"]:
+        # Use {subject} placeholder
+        final_prompt = workflow["prompt_template"].format(subject=user_prompt)
+    else:
+        # Just append if no placeholder
+        final_prompt = f"{workflow['prompt_template']} {user_prompt}"
 
     return {
         "template_id": template_id,
+        "template_name": template["name"],
         "original_prompt": user_prompt,
         "final_prompt": final_prompt,
+        "model": workflow.get("model", template.get("model")),
+        "provider": workflow.get("provider", template.get("provider")),
+        "negative_prompt": workflow.get("negative_prompt", ""),
         "workflow": workflow,
-        "status": "applied",
+        "status": "ready",
+    }
+
+
+@router.get("/templates/{template_id}/gallery")
+async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 0):
+    """
+    Get gallery of images generated using this template
+    """
+    template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    
+    # Fetch assets from database
+    assets = await db_service.get_template_assets(template_id, limit, offset)
+    total_count = await db_service.get_template_asset_count(template_id)
+    
+    return {
+        "template_id": template_id,
+        "template_name": template["name"],
+        "total_count": total_count,
+        "assets": assets,
+        "limit": limit,
+        "offset": offset,
     }
