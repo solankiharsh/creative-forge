@@ -6,9 +6,10 @@ from services.migrations.v3_add_comfy_workflow import V3AddComfyWorkflow
 from services.migrations.v4_add_canvas_sharing import V4AddCanvasSharing
 from services.migrations.v5_add_custom_gpts import V5AddCustomGPTs
 from services.migrations.v6_add_ad_generation import V6AddAdGeneration
+from services.migrations.v7_add_template_assets import V7AddTemplateAssets
 
 # Database version
-CURRENT_VERSION = 6
+CURRENT_VERSION = 7
 
 ALL_MIGRATIONS: List[Dict[str, Any]] = [
     {
@@ -34,6 +35,10 @@ ALL_MIGRATIONS: List[Dict[str, Any]] = [
     {
         'version': 6,
         'migration': V6AddAdGeneration,
+    },
+    {
+        'version': 7,
+        'migration': V7AddTemplateAssets,
     },
 ]
 
