@@ -137,11 +137,19 @@ async def generate_template_asset(template_id: str, request: Request):
         canvas_id = f"template_{template_id}_{asset_id}"
         session_id = f"session_{asset_id}"
         
-        # Create canvas
+        # Create canvas with template metadata for filtering
+        template_metadata = {
+            "template_id": template_id,
+            "template_name": template["name"],
+            "original_prompt": user_prompt,
+            "final_prompt": final_prompt,
+            "provider": provider,
+            "model": model,
+        }
         await db_service.create_canvas(
             canvas_id,
             f"{template['name']}: {user_prompt[:50]}",
-            {}
+            template_metadata
         )
         
         # Trigger image generation
