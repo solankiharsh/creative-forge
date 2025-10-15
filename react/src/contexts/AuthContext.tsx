@@ -35,31 +35,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const handleSignOut = async () => {
-        console.log('Attempting to sign out...')
-        console.log('Supabase configured:', isSupabaseConfigured)
-
+        console.log('🔴 [1] Attempting to sign out...')
+        console.log('🔴 [2] Supabase configured:', isSupabaseConfigured)
+        
         if (!isSupabaseConfigured) {
-            console.warn('Supabase not configured - cannot sign out')
+            console.warn('⚠️ Supabase not configured - cannot sign out')
             // Just clear local state
             setUser(null)
             setSession(null)
             return
         }
-
+        
         try {
-            const { error } = await supabase.auth.signOut()
-            if (error) {
-                console.error('Supabase signOut error:', error)
-                throw error
+            console.log('🔴 [3] Calling supabase.auth.signOut()...')
+            const result = await supabase.auth.signOut()
+            console.log('🔴 [4] SignOut result:', result)
+            
+            if (result.error) {
+                console.error('🔴 [5] Supabase signOut error:', result.error)
+                throw result.error
             }
-            console.log('Sign out successful')
+            
+            console.log('✅ [6] Sign out API call successful')
+            console.log('🔴 [7] Clearing user and session state...')
             setUser(null)
             setSession(null)
+            console.log('✅ [8] State cleared successfully')
         } catch (error) {
-            console.error('Error signing out:', error)
+            console.error('❌ [ERROR] Error signing out:', error)
             // Force clear state even if API call fails
+            console.log('🔴 [9] Force clearing state after error...')
             setUser(null)
             setSession(null)
+            console.log('✅ [10] State force-cleared')
             throw error
         }
     }
