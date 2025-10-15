@@ -339,306 +339,307 @@ function TemplatePage() {
                     </div>
                 </div>
 
-            {/* Input Toolbar Section */}
-            <div className="container mx-auto px-6 py-8">
-                <Card className="mb-6">
-                    <CardContent className="p-6">
-                        {/* Toolbar Row */}
-                        <div className="flex items-center gap-3 mb-4">
-                            {/* Icon Buttons */}
-                            <Button variant="outline" size="icon" className="h-10 w-10">
-                                <Plus className="h-5 w-5" />
-                            </Button>
-
-                            {/* Image Upload Button */}
-                            <label htmlFor="image-upload">
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    className="h-10 w-10 cursor-pointer"
-                                    asChild
-                                >
-                                    <div>
-                                        <Upload className="h-5 w-5" />
-                                        <input
-                                            id="image-upload"
-                                            type="file"
-                                            accept="image/*"
-                                            multiple
-                                            className="hidden"
-                                            onChange={handleFileUpload}
-                                            disabled={uploadedFiles.length >= 3}
-                                        />
-                                    </div>
+                {/* Input Toolbar Section */}
+                <div className="container mx-auto px-6 py-8">
+                    <Card className="mb-6">
+                        <CardContent className="p-6">
+                            {/* Toolbar Row */}
+                            <div className="flex items-center gap-3 mb-4">
+                                {/* Icon Buttons */}
+                                <Button variant="outline" size="icon" className="h-10 w-10">
+                                    <Plus className="h-5 w-5" />
                                 </Button>
-                            </label>
 
-                            <Button variant="outline" size="icon" className="h-10 w-10">
-                                <Video className="h-5 w-5" />
-                            </Button>
-                            <Button variant="outline" size="icon" className="h-10 w-10">
-                                <Bot className="h-5 w-5" />
-                            </Button>
-
-                            <div className="w-px h-8 bg-slate-200 mx-2" />
-
-                            {/* Model Selector */}
-                            <Select value={selectedModel} onValueChange={setSelectedModel}>
-                                <SelectTrigger className="w-[180px] h-10">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="google · imagen-4">google · imagen-4</SelectItem>
-                                    <SelectItem value="openai · dall-e-3">openai · dall-e-3</SelectItem>
-                                </SelectContent>
-                            </Select>
-
-                            {/* Template Selector as Dialog */}
-                            <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>
-                                <DialogTrigger asChild>
-                                    <Button variant="outline" className="h-10">
-                                        <Sparkles className="h-4 w-4 mr-2" />
-                                        Template
+                                {/* Image Upload Button */}
+                                <label htmlFor="image-upload">
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        className="h-10 w-10 cursor-pointer"
+                                        asChild
+                                    >
+                                        <div>
+                                            <Upload className="h-5 w-5" />
+                                            <input
+                                                id="image-upload"
+                                                type="file"
+                                                accept="image/*"
+                                                multiple
+                                                className="hidden"
+                                                onChange={handleFileUpload}
+                                                disabled={uploadedFiles.length >= 3}
+                                            />
+                                        </div>
                                     </Button>
-                                </DialogTrigger>
-                                <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-                                    <DialogHeader>
-                                        <DialogTitle>Select Template</DialogTitle>
-                                    </DialogHeader>
-                                    <div className="grid grid-cols-3 gap-4 mt-4">
-                                        {templates.map((t) => (
-                                            <Card
-                                                key={t.id}
-                                                className={`cursor-pointer transition-all hover:shadow-lg ${t.id === id ? 'ring-2 ring-blue-500' : ''
-                                                    }`}
-                                                onClick={() => handleTemplateChange(t.id)}
-                                            >
-                                                <div className="aspect-video bg-gradient-to-br from-orange-500 to-red-500 rounded-t-lg flex items-center justify-center overflow-hidden">
-                                                    {t.thumbnail ? (
-                                                        <img
-                                                            src={t.thumbnail}
-                                                            alt={t.name}
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <Sparkles className="w-12 h-12 text-white/90" />
-                                                    )}
-                                                </div>
-                                                <CardContent className="p-3">
-                                                    <h3 className="font-semibold text-sm mb-1">{t.name}</h3>
-                                                    <p className="text-xs text-muted-foreground line-clamp-2">
-                                                        {t.description}
-                                                    </p>
-                                                </CardContent>
-                                            </Card>
+                                </label>
+
+                                <Button variant="outline" size="icon" className="h-10 w-10">
+                                    <Video className="h-5 w-5" />
+                                </Button>
+                                <Button variant="outline" size="icon" className="h-10 w-10">
+                                    <Bot className="h-5 w-5" />
+                                </Button>
+
+                                <div className="w-px h-8 bg-slate-200 mx-2" />
+
+                                {/* Model Selector */}
+                                <Select value={selectedModel} onValueChange={setSelectedModel}>
+                                    <SelectTrigger className="w-[180px] h-10">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="google · imagen-4">google · imagen-4</SelectItem>
+                                        <SelectItem value="openai · dall-e-3">openai · dall-e-3</SelectItem>
+                                    </SelectContent>
+                                </Select>
+
+                                {/* Template Selector as Dialog */}
+                                <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>
+                                    <DialogTrigger asChild>
+                                        <Button variant="outline" className="h-10">
+                                            <Sparkles className="h-4 w-4 mr-2" />
+                                            Template
+                                        </Button>
+                                    </DialogTrigger>
+                                    <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+                                        <DialogHeader>
+                                            <DialogTitle>Select Template</DialogTitle>
+                                        </DialogHeader>
+                                        <div className="grid grid-cols-3 gap-4 mt-4">
+                                            {templates.map((t) => (
+                                                <Card
+                                                    key={t.id}
+                                                    className={`cursor-pointer transition-all hover:shadow-lg ${t.id === id ? 'ring-2 ring-blue-500' : ''
+                                                        }`}
+                                                    onClick={() => handleTemplateChange(t.id)}
+                                                >
+                                                    <div className="aspect-video bg-gradient-to-br from-orange-500 to-red-500 rounded-t-lg flex items-center justify-center overflow-hidden">
+                                                        {t.thumbnail ? (
+                                                            <img
+                                                                src={t.thumbnail}
+                                                                alt={t.name}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <Sparkles className="w-12 h-12 text-white/90" />
+                                                        )}
+                                                    </div>
+                                                    <CardContent className="p-3">
+                                                        <h3 className="font-semibold text-sm mb-1">{t.name}</h3>
+                                                        <p className="text-xs text-muted-foreground line-clamp-2">
+                                                            {t.description}
+                                                        </p>
+                                                    </CardContent>
+                                                </Card>
+                                            ))}
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+
+                                {/* Size Selector */}
+                                <Select value={selectedSize} onValueChange={setSelectedSize}>
+                                    <SelectTrigger className="w-[100px] h-10">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="1:1">1:1</SelectItem>
+                                        <SelectItem value="16:9">16:9</SelectItem>
+                                        <SelectItem value="9:16">9:16</SelectItem>
+                                        <SelectItem value="4:3">4:3</SelectItem>
+                                    </SelectContent>
+                                </Select>
+
+                                <Button
+                                    onClick={() => handleGenerate(false)}
+                                    disabled={isGenerating || !prompt.trim()}
+                                    size="default"
+                                    className="ml-auto"
+                                >
+                                    {isGenerating ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                            Creating...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Sparkles className="w-4 h-4 mr-2" />
+                                            Create
+                                        </>
+                                    )}
+                                </Button>
+                            </div>
+
+                            {/* Uploaded Images Preview */}
+                            {uploadedFiles.length > 0 && (
+                                <div className="mb-4">
+                                    <p className="text-sm text-slate-600 mb-2">
+                                        Reference Images ({uploadedFiles.length}/3)
+                                    </p>
+                                    <div className="flex gap-2">
+                                        {uploadedFiles.map((file, index) => (
+                                            <div key={index} className="relative group">
+                                                <img
+                                                    src={inputImages[index]}
+                                                    alt={file.name}
+                                                    className="w-20 h-20 object-cover rounded-lg border-2 border-slate-200"
+                                                />
+                                                <button
+                                                    onClick={() => removeInputImage(index)}
+                                                    className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                >
+                                                    <CloseIcon className="w-3 h-3" />
+                                                </button>
+                                                <p className="text-xs text-slate-500 mt-1 truncate w-20">
+                                                    {file.name}
+                                                </p>
+                                            </div>
                                         ))}
                                     </div>
-                                </DialogContent>
-                            </Dialog>
-
-                            {/* Size Selector */}
-                            <Select value={selectedSize} onValueChange={setSelectedSize}>
-                                <SelectTrigger className="w-[100px] h-10">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="1:1">1:1</SelectItem>
-                                    <SelectItem value="16:9">16:9</SelectItem>
-                                    <SelectItem value="9:16">9:16</SelectItem>
-                                    <SelectItem value="4:3">4:3</SelectItem>
-                                </SelectContent>
-                            </Select>
-
-                            <Button
-                                onClick={() => handleGenerate(false)}
-                                disabled={isGenerating || !prompt.trim()}
-                                size="default"
-                                className="ml-auto"
-                            >
-                                {isGenerating ? (
-                                    <>
-                                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                        Creating...
-                                    </>
-                                ) : (
-                                    <>
-                                        <Sparkles className="w-4 h-4 mr-2" />
-                                        Create
-                                    </>
-                                )}
-                            </Button>
-                        </div>
-
-                        {/* Uploaded Images Preview */}
-                        {uploadedFiles.length > 0 && (
-                            <div className="mb-4">
-                                <p className="text-sm text-slate-600 mb-2">
-                                    Reference Images ({uploadedFiles.length}/3)
-                                </p>
-                                <div className="flex gap-2">
-                                    {uploadedFiles.map((file, index) => (
-                                        <div key={index} className="relative group">
-                                            <img
-                                                src={inputImages[index]}
-                                                alt={file.name}
-                                                className="w-20 h-20 object-cover rounded-lg border-2 border-slate-200"
-                                            />
-                                            <button
-                                                onClick={() => removeInputImage(index)}
-                                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                                            >
-                                                <CloseIcon className="w-3 h-3" />
-                                            </button>
-                                            <p className="text-xs text-slate-500 mt-1 truncate w-20">
-                                                {file.name}
-                                            </p>
-                                        </div>
-                                    ))}
                                 </div>
-                            </div>
-                        )}
+                            )}
 
-                        {/* Prompt Input */}
-                        <Input
-                            placeholder={
-                                template.workflow.prompt_placeholder ||
-                                'Enter your prompt...'
-                            }
-                            value={prompt}
-                            onChange={(e) => setPrompt(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !isGenerating) {
-                                    handleGenerate(false)
+                            {/* Prompt Input */}
+                            <Input
+                                placeholder={
+                                    template.workflow.prompt_placeholder ||
+                                    'Enter your prompt...'
                                 }
-                            }}
-                            className="w-full"
-                            disabled={isGenerating}
-                        />
-                    </CardContent>
-                </Card>
-
-                {/* Template Prompt Display */}
-                <Card className="mb-6">
-                    <CardContent className="p-4">
-                        <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1">
-                                <div className="flex items-center gap-2 mb-2">
-                                    <Copy className="h-4 w-4 text-muted-foreground" />
-                                    <span className="text-sm font-semibold text-slate-700">Prompt</span>
-                                </div>
-                                <p className="text-sm text-slate-600 leading-relaxed">
-                                    {template.workflow.prompt_template}
-                                </p>
-                            </div>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                    navigator.clipboard.writeText(template.workflow.prompt_template)
-                                    toast.success('Prompt copied to clipboard!')
+                                value={prompt}
+                                onChange={(e) => setPrompt(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !isGenerating) {
+                                        handleGenerate(false)
+                                    }
                                 }}
-                            >
-                                <Copy className="h-4 w-4" />
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
+                                className="w-full"
+                                disabled={isGenerating}
+                            />
+                        </CardContent>
+                    </Card>
 
-                {/* Generated Image Preview */}
-                {generatedImage && (
-                    <Card className="mb-8">
-                        <CardContent className="pt-6">
-                            <div className="max-w-2xl mx-auto">
-                                <div className="aspect-square bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 rounded-lg overflow-hidden mb-4">
-                                    <img
-                                        src={generatedImage.url}
-                                        alt={generatedImage.original_prompt}
-                                        className="w-full h-full object-cover"
-                                    />
+                    {/* Template Prompt Display */}
+                    <Card className="mb-6">
+                        <CardContent className="p-4">
+                            <div className="flex items-start justify-between gap-4">
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <Copy className="h-4 w-4 text-muted-foreground" />
+                                        <span className="text-sm font-semibold text-slate-700">Prompt</span>
+                                    </div>
+                                    <p className="text-sm text-slate-600 leading-relaxed">
+                                        {template.workflow.prompt_template}
+                                    </p>
                                 </div>
-
-                                {/* Action Buttons */}
-                                <div className="grid grid-cols-2 gap-3">
-                                    <Button
-                                        onClick={handleRegenerate}
-                                        disabled={isGenerating}
-                                        variant="outline"
-                                        size="lg"
-                                    >
-                                        <RotateCw className="w-4 h-4 mr-2" />
-                                        Regenerate
-                                    </Button>
-                                    <Button
-                                        onClick={handleDownload}
-                                        disabled={isGenerating}
-                                        size="lg"
-                                    >
-                                        <Download className="w-4 h-4 mr-2" />
-                                        Download
-                                    </Button>
-                                </div>
-
-                                <p className="text-sm text-muted-foreground text-center mt-4">
-                                    {generatedImage.original_prompt}
-                                </p>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(template.workflow.prompt_template)
+                                        toast.success('Prompt copied to clipboard!')
+                                    }}
+                                >
+                                    <Copy className="h-4 w-4" />
+                                </Button>
                             </div>
                         </CardContent>
                     </Card>
-                )}
 
-                {/* Gallery Section */}
-                <div className="mb-4 flex items-center justify-between">
-                    <h2 className="text-2xl font-semibold flex items-center gap-2">
-                        <ImageIcon className="w-6 h-6" />
-                        Gallery
-                        {gallery && gallery.total_count > 0 && (
-                            <span className="text-muted-foreground text-lg">
-                                ({gallery.total_count} assets)
-                            </span>
-                        )}
-                    </h2>
-                </div>
+                    {/* Generated Image Preview */}
+                    {generatedImage && (
+                        <Card className="mb-8">
+                            <CardContent className="pt-6">
+                                <div className="max-w-2xl mx-auto">
+                                    <div className="aspect-square bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 rounded-lg overflow-hidden mb-4">
+                                        <img
+                                            src={generatedImage.url}
+                                            alt={generatedImage.original_prompt}
+                                            className="w-full h-full object-cover"
+                                        />
+                                    </div>
 
-                {gallery && gallery.assets.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                        {gallery.assets.map((asset) => (
-                            <Card
-                                key={asset.id}
-                                className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
-                                onClick={() => {
-                                    toast.info('Asset details', {
-                                        description: asset.original_prompt,
-                                    })
-                                }}
-                            >
-                                <div className="aspect-square bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 relative">
-                                    <img
-                                        src={`/api/serve_file?file_path=${asset.file_path}`}
-                                        alt={asset.original_prompt}
-                                        className="w-full h-full object-cover"
-                                        loading="lazy"
-                                    />
+                                    {/* Action Buttons */}
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <Button
+                                            onClick={handleRegenerate}
+                                            disabled={isGenerating}
+                                            variant="outline"
+                                            size="lg"
+                                        >
+                                            <RotateCw className="w-4 h-4 mr-2" />
+                                            Regenerate
+                                        </Button>
+                                        <Button
+                                            onClick={handleDownload}
+                                            disabled={isGenerating}
+                                            size="lg"
+                                        >
+                                            <Download className="w-4 h-4 mr-2" />
+                                            Download
+                                        </Button>
+                                    </div>
+
+                                    <p className="text-sm text-muted-foreground text-center mt-4">
+                                        {generatedImage.original_prompt}
+                                    </p>
                                 </div>
-                                <CardContent className="p-3">
-                                    <p className="text-sm text-muted-foreground line-clamp-2">
-                                        {asset.original_prompt}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground mt-1">
-                                        {new Date(asset.created_at).toLocaleDateString()}
-                                    </p>
-                                </CardContent>
-                            </Card>
-                        ))}
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    {/* Gallery Section */}
+                    <div className="mb-4 flex items-center justify-between">
+                        <h2 className="text-2xl font-semibold flex items-center gap-2">
+                            <ImageIcon className="w-6 h-6" />
+                            Gallery
+                            {gallery && gallery.total_count > 0 && (
+                                <span className="text-muted-foreground text-lg">
+                                    ({gallery.total_count} assets)
+                                </span>
+                            )}
+                        </h2>
                     </div>
-                ) : (
-                    <Card className="p-12 text-center">
-                        <ImageIcon className="w-16 h-16 mx-auto text-muted-foreground mb-4 opacity-50" />
-                        <h3 className="text-xl font-semibold mb-2">No assets yet</h3>
-                        <p className="text-muted-foreground mb-6">
-                            Start by generating your first 3D asset above!
-                        </p>
-                    </Card>
-                )}
+
+                    {gallery && gallery.assets.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                            {gallery.assets.map((asset) => (
+                                <Card
+                                    key={asset.id}
+                                    className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+                                    onClick={() => {
+                                        toast.info('Asset details', {
+                                            description: asset.original_prompt,
+                                        })
+                                    }}
+                                >
+                                    <div className="aspect-square bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 relative">
+                                        <img
+                                            src={`/api/serve_file?file_path=${asset.file_path}`}
+                                            alt={asset.original_prompt}
+                                            className="w-full h-full object-cover"
+                                            loading="lazy"
+                                        />
+                                    </div>
+                                    <CardContent className="p-3">
+                                        <p className="text-sm text-muted-foreground line-clamp-2">
+                                            {asset.original_prompt}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            {new Date(asset.created_at).toLocaleDateString()}
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            ))}
+                        </div>
+                    ) : (
+                        <Card className="p-12 text-center">
+                            <ImageIcon className="w-16 h-16 mx-auto text-muted-foreground mb-4 opacity-50" />
+                            <h3 className="text-xl font-semibold mb-2">No assets yet</h3>
+                            <p className="text-muted-foreground mb-6">
+                                Start by generating your first 3D asset above!
+                            </p>
+                        </Card>
+                    )}
+                </div>
             </div>
         </div>
     )
