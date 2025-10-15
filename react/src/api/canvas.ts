@@ -7,6 +7,15 @@ export type ListCanvasesResponse = {
   description?: string
   thumbnail?: string
   created_at: string
+  updated_at?: string
+  metadata?: {
+    template_id?: string
+    template_name?: string
+    original_prompt?: string
+    final_prompt?: string
+    provider?: string
+    model?: string
+  }
 }
 
 export async function listCanvases(): Promise<ListCanvasesResponse[]> {
