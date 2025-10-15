@@ -1,6 +1,22 @@
-# Environments
+# Environments - NEVER COMMIT THESE!
 .env
 .env.*
+.env.local
+.env.*.local
+*.env
+*.env.*
+*backup.env
+.env.*backup*
+react/.env
+react/.env.local
+server/.env
+server/.env.local
+
+# Sensitive files that might contain secrets
+**/secrets.*
+**/*secret*
+**/*password*
+**/*credentials*
 .venv
 env/
 venv/
@@ -34,8 +50,8 @@ server/user_data/settings.json
 local_data/
 # Test files with secrets
 test_site_sense*.py
-docs/
 test_scripts/
 tasks/
 *.log
 scripts/
+docs/scripts/
