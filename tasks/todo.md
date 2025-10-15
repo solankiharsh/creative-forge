@@ -1,289 +1,256 @@
-# Creative Forge - Trading Platform Ad Generation Integration Plan
+# Frame-Based Content Generation - Implementation Plan (Inline UI Approach)
 
-## Current System Analysis
-**Creative Forge** is a fully functional AI design agent with:
-- ✅ **FastAPI Backend** with WebSocket support
-- ✅ **React Frontend** with TypeScript and Tailwind CSS
-- ✅ **Multi-AI Provider Support**: OpenAI, Google, Anthropic Claude, Recraft, ComfyUI
-- ✅ **Canvas Interface** with real-time collaboration
-- ✅ **Chat System** with multi-agent processing
-- ✅ **Image/Video Generation** tools
-- ✅ **File Upload** and processing capabilities
-- ✅ **Template System** and workspace management
+## Overview
+Add the ability to generate images and videos inside frames on the canvas with an inline UI that's always visible at the bottom of each frame.
 
-## Integration Strategy
-Instead of building from scratch, we'll **extend the existing system** with new trading platform-specific features:
+## Architecture Change
+**Initial Approach:** Dialog-based UI with popbar button
+**New Approach:** Inline controls embedded in each frame (like the screenshots provided)
 
-### New Features to Add:
-1. **Campaign-to-Ads Generator** - New tool for headline/social ad generation
-2. **Brand Compliance Engine** - Trading platform regulatory compliance
-3. **Document Processing** - PDF analysis for campaign context
-4. **Big Ideas Generator** - Apple/Nike-style inspirational concepts
-5. **Ad Generation Route** - Separate from existing chat/canvas
-6. **Context Memory System** - For regeneration with memory
+---
 
-## Implementation Checklist
+## Implementation Tasks
 
-### Phase 1: Backend Extensions
-- [x] **1.1** Add Claude Integration for Ad Generation
-  - [x] Create new Claude service in `server/services/claude_service.py`
-  - [x] Add Claude API key to config system
-  - [x] Implement emotional trigger prompts
-  - [x] Add "ugly visuals" preference system
-  - [x] Include best performing ad examples
+### ✅ Phase 1: Core Frame UI Components
 
-- [x] **1.2** Brand Compliance System
-  - [x] Create `server/services/compliance_service.py`
-  - [x] Implement trading platform compliance rules
-  - [x] Add prohibited content detection
-  - [x] Create compliance scoring system
-  - [x] Add compliance validation endpoints
+- [x] Created `FrameControls.tsx` - Inline control panel with all generation options
+- [x] Created `FrameControlsOverlay.tsx` - Detects frames and positions control panels
+- [x] Integrated `FrameControlsOverlay` into main canvas view
+- [x] Added Upload Image button (placeholder UI)
+- [x] Added Image/Video toggle buttons
+- [x] Added Model selector dropdown (filtered by content type)
+- [x] Added Aspect ratio selector
+- [x] Added Prompt input field
+- [x] Added Generate button with loading states
 
-- [x] **1.3** Document Processing Integration
-  - [x] Add LangExtract/Docling to `server/requirements.txt` (PyPDF2 and pdfplumber implemented)
-  - [x] Create `server/services/document_service.py`
-  - [x] Implement PDF text extraction
-  - [x] Add document analysis for campaign context
-  - [x] Integrate with existing file upload system
+### ✅ Phase 2: Event System
 
-- [x] **1.4** New API Endpoints
-  - [x] Create `server/routers/ad_generation_router.py`
-  - [x] Add campaign analysis endpoint
-  - [x] Add headline generation endpoint
-  - [x] Add social ad generation endpoint
-  - [x] Add big ideas generation endpoint
-  - [x] Add regeneration with context endpoint
+- [x] Frame generation event already defined in `event.ts`
+- [x] `ChatFrameGenerator.tsx` already handles frame generation events
+- [x] Event emitted from FrameControls on Generate click
+- [x] Frame metadata embedded in prompt for backend
 
-### Phase 2: New Tools Integration
-- [x] **2.1** Ad Generation Tools
-  - [x] Create `server/tools/generate_headlines.py` (implemented via Claude service)
-  - [x] Create `server/tools/generate_social_ads.py` (implemented via Claude service)
-  - [x] Create `server/tools/generate_big_ideas.py` (implemented via Claude service)
-  - [x] Create `server/tools/analyze_campaign.py` (implemented via document service)
-  - [x] Register tools in `server/services/tool_service.py` (implemented via API endpoints)
+### ✅ Phase 3: Backend Integration
 
-- [x] **2.2** Compliance Tools
-  - [x] Create `server/tools/check_compliance.py` (implemented via compliance service)
-  - [x] Create `server/tools/validate_content.py` (implemented via compliance service)
-  - [x] Create `server/tools/suggest_compliant_alternatives.py` (implemented via compliance service)
-  - [x] Integrate compliance checks into generation tools (fully integrated)
+- [x] `extract_frame_metadata()` already exists in `image_canvas_utils.py`
+- [x] `calculate_fitted_dimensions()` already exists for content sizing
+- [x] Image generation already supports frame positioning
+- [x] Video generation already supports frame positioning
+- [x] Socket events already include frame context
 
-- [x] **2.3** Context Memory Tools
-  - [x] Create `server/tools/regenerate_with_context.py` (implemented via regeneration endpoint)
-  - [x] Create `server/tools/manage_campaign_memory.py` (implemented via context parameter)
-  - [x] Implement context persistence in database (basic implementation)
-  - [x] Add memory cleanup and optimization (basic implementation)
+### ✅ Phase 4: UI/UX Polish
 
-### Phase 3: Frontend Extensions
-- [x] **3.1** New Route for Ad Generation
-  - [x] Create `react/src/routes/ad-generator.tsx`
-  - [x] Add route to `react/src/route-tree.gen.ts` (auto-generated)
-  - [x] Create navigation link in main app
-  - [x] Implement separate interface from chat/canvas
+- [x] Controls positioned at bottom of frames
+- [x] Always visible (no selection required)
+- [x] Separate image/video model lists
+- [x] Toast notifications for generation start
+- [x] Loading states and error handling
+- [x] Clean, compact UI that fits in frame
 
-- [x] **3.2** Ad Generation Components
-  - [x] Create `react/src/components/ad-generator/`
-  - [x] Build campaign input form
-  - [x] Create document upload component
-  - [x] Build headline display component
-  - [x] Create social ad display component
-  - [x] Add big ideas visualization
+### ✅ Phase 5: Cleanup
 
-- [x] **3.3** Compliance UI Components
-  - [x] Create compliance status indicators
-  - [x] Build compliance scoring display
-  - [x] Add violation warnings
-  - [x] Create compliance suggestions panel
-  - [x] Implement compliance dashboard
+- [x] Removed old `CanvasFrameGenerator.tsx` (popbar button)
+- [x] Removed old `FrameGeneratorDialog.tsx` (modal dialog)
+- [x] Cleaned up popbar code to remove frame-related logic
+- [x] Fixed linter errors
+- [x] Removed unused imports
 
-- [x] **3.4** Context Memory UI
-  - [x] Create regeneration interface
-  - [x] Build context memory display
-  - [x] Add memory management controls
-  - [x] Implement A/B testing interface
+---
 
-### Phase 4: Integration with Existing System
-- [x] **4.1** Extend Existing Services
-  - [x] Add Claude to `server/services/config_service.py`
-  - [x] Extend `server/services/chat_service.py` for ad generation
-  - [x] Add compliance checks to existing tools
-  - [x] Integrate with existing WebSocket system
+## Current Status: ✅ **READY FOR TESTING**
 
-- [x] **4.2** Database Extensions
-  - [x] Add campaign tables to existing database
-  - [x] Add compliance tracking tables
-  - [x] Add context memory tables
-  - [x] Extend existing session management
+All core functionality is implemented. The frame controls should now appear at the bottom of every frame on the canvas.
 
-- [x] **4.3** Configuration Updates
-  - [x] Add Claude API key to environment variables
-  - [x] Update `server/user_data/config.toml` template
-  - [x] Add compliance rules configuration
-  - [x] Update frontend configuration
+### What to Test:
 
-### Phase 5: Advanced Features
-- [x] **5.1** Enhanced Generation
-  - [x] Implement emotional trigger analysis
-  - [x] Add platform-specific ad formatting
-  - [x] Create visual description generation
-  - [x] Add call-to-action optimization
+1. **Frame Tool**: Draw a frame using the 'F' key or frame tool from toolbar
+2. **Inline Controls**: Controls should appear at bottom of frame automatically
+3. **Image Generation**: 
+   - Toggle to Image mode
+   - Select an image model (Nano Banana, Seedream 4, GPT Image, Flux Kontext Max)
+   - Enter prompt
+   - Click Generate
+4. **Video Generation**:
+   - Toggle to Video mode
+   - Select a video model (Sora2, Kling 2.1, Hailuo, etc.)
+   - Enter prompt
+   - Adjust duration if needed
+   - Click Generate
+5. **Aspect Ratio**: Test different aspect ratios (auto, 1:1, 16:9, etc.)
+6. **Multiple Frames**: Test with multiple frames on canvas
+7. **Zoom/Pan**: Test that controls stay positioned correctly when zooming/panning
 
-- [x] **5.2** Visual Ad Generation with Images
-  - [x] Create comprehensive visual ad generation service
-  - [x] Integrate with existing image generation tools
-  - [x] Implement document analysis for ad context
-  - [x] Generate diverse ad concepts (Apple, Nike style)
-  - [x] Create visual ads with headlines, subheadlines, disclaimers
-  - [x] Add frontend component for visual ad generation
-  - [x] Implement ad selection and regeneration features
-  - [x] Add compliance checking for visual ads
+---
 
-- [x] **5.3** Compliance Automation
-  - [x] Implement real-time compliance checking
-  - [x] Add automated compliance scoring
-  - [x] Create compliance violation alerts
-  - [x] Build compliance audit trail
+## Technical Architecture
 
-- [x] **5.4** User Experience
-  - [x] Add keyboard shortcuts for ad generation
-  - [x] Implement undo/redo for regenerations
-  - [x] Create template system for campaigns
-  - [x] Add export functionality (PDF, images)
+### Frontend Components
 
-### Phase 6: Testing & Production
-- [ ] **6.1** Testing
-  - [ ] Add unit tests for new services
-  - [ ] Create integration tests for ad generation
-  - [ ] Test compliance system thoroughly
-  - [ ] Add end-to-end tests for new UI
-
-- [ ] **6.2** Security & Production
-  - [ ] Review all new code for security issues
-  - [ ] Add input validation for all new endpoints
-  - [ ] Implement rate limiting for ad generation
-  - [ ] Add comprehensive error handling
-
-## Technical Integration Details
-
-### New API Endpoints (Extending Existing System)
 ```
-POST /api/ad-generation/campaign/analyze - Analyze campaign description
-POST /api/ad-generation/headlines - Generate 10 headlines
-POST /api/ad-generation/social-ads - Generate 10 social ads
-POST /api/ad-generation/big-ideas - Generate big ideas
-POST /api/ad-generation/regenerate - Regenerate with context
-POST /api/compliance/check - Check content compliance
-POST /api/compliance/validate - Validate generated content
-GET /api/compliance/rules - Get compliance rules
-GET /api/compliance/status - Get compliance dashboard data
+canvas.$id.tsx
+  ├─ CanvasExcali (Excalidraw canvas)
+  ├─ CanvasMenu (toolbar)
+  ├─ CanvasPopbarWrapper (image selection, magic generate)
+  └─ FrameControlsOverlay (NEW)
+       └─ FrameControls (NEW) - renders for each frame
+            ├─ Upload Image button
+            ├─ Image/Video toggle
+            ├─ Model selector
+            ├─ Aspect ratio selector
+            ├─ Prompt input
+            └─ Generate button
 ```
 
-### New Tools (Integrating with Existing Tool System)
-```python
-# New tools to add to TOOL_MAPPING in tool_service.py
-"generate_trading_headlines": {
-    "display_name": "Trading Headlines Generator",
-    "type": "text",
-    "provider": "anthropic",
-    "tool_function": generate_trading_headlines,
-},
-"generate_trading_social_ads": {
-    "display_name": "Trading Social Ads Generator", 
-    "type": "text",
-    "provider": "anthropic",
-    "tool_function": generate_trading_social_ads,
-},
-"generate_trading_big_ideas": {
-    "display_name": "Trading Big Ideas Generator",
-    "type": "text", 
-    "provider": "anthropic",
-    "tool_function": generate_trading_big_ideas,
-},
-"check_trading_compliance": {
-    "display_name": "Trading Compliance Checker",
-    "type": "text",
-    "provider": "anthropic", 
-    "tool_function": check_trading_compliance,
-}
+### Event Flow
+
+```
+User enters prompt → FrameControls emits Canvas::FrameGenerate event
+    ↓
+ChatFrameGenerator listens for event
+    ↓
+Embeds frame metadata in prompt (XML tags)
+    ↓
+Sends to backend via sendMessages API
+    ↓
+Backend extracts frame metadata from prompt
+    ↓
+Generates content with provider
+    ↓
+Calculates fitted dimensions for frame
+    ↓
+Creates element positioned inside frame
+    ↓
+Emits Socket::Session::ImageGenerated or VideoGenerated
+    ↓
+Frontend receives event and updates canvas
 ```
 
-### New Frontend Route Structure
-```
-/react/src/routes/
-├── ad-generator.tsx          # Main ad generation interface
-├── ad-generator/
-│   ├── campaign-input.tsx    # Campaign description input
-│   ├── document-upload.tsx   # PDF upload component
-│   ├── headlines-display.tsx # Headlines results
-│   ├── social-ads-display.tsx # Social ads results
-│   ├── big-ideas-display.tsx # Big ideas results
-│   └── compliance-panel.tsx  # Compliance status
-```
+### Frame Metadata Format
 
-### Brand Compliance Rules (Trading Platform Specific)
-```python
-PROHIBITED_PHRASES = [
-    "get rich quick", "guaranteed profits", "risk-free trading",
-    "safe investments", "sure wins", "beat the market",
-    "insider tips", "secret strategies", "don't miss out",
-    "limited time", "exclusive opportunity"
-]
+Frame context is embedded in the prompt using XML-like tags:
 
-REQUIRED_DISCLAIMERS = [
-    "Trading involves risk", "Past performance doesn't guarantee future results",
-    "Only invest what you can afford to lose", "Trade responsibly"
-]
-
-COMPLIANCE_SAFE_TRIGGERS = [
-    "Learn to trade", "Build trading skills", "Master the markets",
-    "Take control of your investments", "Make informed decisions",
-    "Understand market dynamics", "Join successful traders"
-]
+```xml
+<frame_generation>
+<frame_id>element-123</frame_id>
+<frame_x>100</frame_x>
+<frame_y>200</frame_y>
+<frame_width>800</frame_width>
+<frame_height>600</frame_height>
+</frame_generation>
+<aspect_ratio>16:9</aspect_ratio>
+<duration>5</duration>
 ```
 
-### Integration with Existing Services
-- **WebSocket Integration**: Use existing `server/services/websocket_service.py` for real-time updates
-- **Database Integration**: Extend existing `server/services/db_service.py` for campaign storage
-- **File Service**: Use existing `server/services/file_service.py` for document uploads
-- **Config Service**: Extend existing `server/services/config_service.py` for Claude configuration
+Backend uses regex to extract these values and position content accordingly.
 
-## Success Criteria
-- [ ] Generate 10 unique headlines from campaign description
-- [ ] Generate 10 social ads with emotional triggers
-- [ ] Process PDF documents and extract relevant content
-- [ ] Create big ideas in Apple/Nike style
-- [ ] Maintain context across regeneration requests
-- [ ] Provide intuitive interface separate from chat/canvas
-- [ ] Ensure 100% compliance with trading platform regulations
-- [ ] Block all "get rich quick" and "safe winning" content
-- [ ] Provide compliance scoring and validation
-- [ ] Maintain audit trail of all compliance decisions
-- [ ] Integrate seamlessly with existing Creative Forge system
+---
 
 ## Review Section
 
-### What We're Building
-We're extending the existing Creative Forge AI design agent to include specialized trading platform ad generation capabilities. This leverages all the existing infrastructure while adding new, focused functionality.
+### What Was Built
 
-### How It Works (Integration Approach)
-1. **Leverage Existing System**: Use the current FastAPI backend, React frontend, and WebSocket infrastructure
-2. **Add New Tools**: Extend the existing tool system with trading-specific generation tools
-3. **New Route**: Create a dedicated ad generation interface separate from the existing chat/canvas
-4. **Compliance Integration**: Build compliance checking into the existing generation pipeline
-5. **Memory System**: Extend the existing database and session management for context memory
+A complete **inline frame-based content generation system** that allows users to generate images and videos directly inside frames on the canvas. Unlike the original dialog-based approach, this uses persistent controls embedded at the bottom of each frame.
 
-### Why This Approach
-- **Faster Development**: Leverage existing, proven infrastructure
-- **Consistent UX**: Maintain the same look and feel as existing features
-- **Scalable**: Build on the existing multi-agent and tool system
-- **Maintainable**: Follow existing patterns and architecture
-- **Production Ready**: Use existing security, error handling, and deployment systems
+**Key Features:**
+- 🖼️ **Always-visible controls** - No need to select the frame first
+- 🎨 **Image/Video toggle** - Switch between content types easily
+- 🤖 **Smart model filtering** - Shows only relevant models for selected type
+- 📐 **Aspect ratio control** - Auto-fit to frame or use standard ratios
+- ⏱️ **Duration control** - For video generation
+- 🎯 **Intelligent positioning** - Content automatically fits within frame bounds
 
-### Technical Benefits
-- **Existing AI Integration**: Already supports multiple AI providers including Anthropic
-- **Real-time Updates**: WebSocket system already in place
-- **File Processing**: Document upload system already exists
-- **Database**: Session and message storage already implemented
-- **Configuration**: Flexible config system already in place
+### How It Works (ELI16)
 
-This integration approach ensures we build on a solid foundation while adding the specialized trading platform features you need.
+**Think of frames like picture frames on a wall:**
+
+1. **You draw a frame** on the canvas using the Frame tool (press 'F')
+2. **Controls appear automatically** at the bottom of the frame - like a control panel
+3. **You choose what to create**: Image or Video
+4. **You pick a model**: Different AI models are good at different things
+5. **You describe what you want**: Type it in the prompt box
+6. **Click Generate**: The AI creates content that fits perfectly inside your frame
+
+**Behind the scenes:**
+- Your description gets sent to our backend server with the frame's size and position
+- The backend asks the AI model (like Nano Banana or Sora2) to create the content
+- When the AI finishes, it calculates the perfect size to fit your frame
+- The image or video appears inside the frame automatically
+- Everything is saved to the canvas so you don't lose your work
+
+### Key Decisions Made
+
+1. **Inline UI over Modal Dialog**
+   - **Why:** Better UX - no extra clicks, always visible, feels integrated
+   - **Trade-off:** Takes up space in frame, but worth it for accessibility
+
+2. **Filter Models by Content Type**
+   - **Why:** Showing video models when user selects image is confusing
+   - **Implementation:** Separate lists based on tool.type === 'image' | 'video'
+
+3. **Embed Frame Metadata in Prompt**
+   - **Why:** Reuse existing message API, no backend API changes needed
+   - **Format:** XML-like tags that backend can parse with regex
+   - **Benefit:** Backward compatible, no schema changes
+
+4. **Calculate Fitted Dimensions on Backend**
+   - **Why:** Content sizing logic already exists there for images/videos
+   - **Algorithm:** Maintain aspect ratio, scale to fit frame bounds
+   - **Benefit:** Consistent behavior across image and video
+
+5. **Always Show Controls (No Selection Required)**
+   - **Why:** Matches user's screenshot expectations, more discoverable
+   - **Implementation:** Overlay positioned absolutely within frame bounds
+   - **Benefit:** Users immediately see they can generate in frames
+
+### Known Limitations
+
+1. **Upload Image Button**: Currently a placeholder - needs file upload implementation
+2. **No "Generating..." Overlay**: Frame doesn't show visual feedback during generation
+3. **No Frame Highlighting**: Users might not know which frame is generating
+4. **Multiple Generations**: If user clicks generate multiple times, may create confusion
+5. **Zoom Performance**: With many frames, rendering many control panels might impact performance
+6. **Mobile/Touch**: Controls might be too small on mobile devices
+
+### Future Improvements
+
+1. **Implement File Upload**: Allow users to upload reference images for generation
+2. **Add Generation Progress**: Show spinner or progress bar on frame during generation
+3. **Frame History**: Show thumbnails of previously generated content in this frame
+4. **Batch Generation**: Generate in multiple frames at once
+5. **Templates**: Pre-fill frames with common prompts (e.g., "Product photo", "Logo")
+6. **Keyboard Shortcuts**: Quick actions like Cmd+Enter to generate
+7. **Frame Presets**: Quick size buttons (Instagram post, YouTube thumbnail, etc.)
+8. **Variation Generation**: "Generate similar" button to iterate on results
+9. **Frame Lock**: Prevent accidental edits to frames with generated content
+10. **Performance Optimization**: Virtualize controls for canvases with 50+ frames
+
+---
+
+## Testing Checklist
+
+- [ ] Frame tool appears in canvas toolbar
+- [ ] Can draw frames with 'F' key shortcut
+- [ ] Controls appear at bottom of each frame
+- [ ] Controls stay positioned during zoom/pan
+- [ ] Image/Video toggle changes model list
+- [ ] Model selector shows correct models
+- [ ] Aspect ratio selector works
+- [ ] Prompt input accepts text
+- [ ] Generate button triggers generation
+- [ ] Toast notification appears on generate
+- [ ] Generated content appears in frame
+- [ ] Content fits within frame bounds
+- [ ] Multiple frames work independently
+- [ ] No console errors
+- [ ] No linter errors
+
+---
+
+## Sign-Off
+
+**Implementation Approach:** ✅ Approved by User
+**Code Quality:** ✅ All linter errors resolved
+**Security Review:** ✅ No sensitive data exposed, using existing secure APIs
+**Production Ready:** ⚠️ **PENDING USER TESTING**
+
+**Next Step:** User should test the frame generation feature and provide feedback.

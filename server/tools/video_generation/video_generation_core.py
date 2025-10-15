@@ -19,6 +19,7 @@ from .video_canvas_utils import (
     send_video_error_notification,
     process_video_result,
 )
+from tools.utils.image_canvas_utils import extract_frame_metadata
 
 
 async def generate_video_with_provider(
@@ -62,6 +63,11 @@ async def generate_video_with_provider(
 
     # Inject the tool call id into the context
     ctx['tool_call_id'] = tool_call_id
+
+    # Extract frame metadata if present
+    frame_metadata = extract_frame_metadata(prompt)
+    if frame_metadata:
+        print(f"🎥 Frame generation detected: {frame_metadata}")
 
     try:
         # Determine provider selection
@@ -126,6 +132,7 @@ async def generate_video_with_provider(
             session_id=session_id,
             canvas_id=canvas_id,
             provider_name=f"{model_name} ({provider_name})",
+            frame_metadata=frame_metadata,
         )
 
     except Exception as e:

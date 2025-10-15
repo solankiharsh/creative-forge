@@ -7,9 +7,10 @@ from services.migrations.v4_add_canvas_sharing import V4AddCanvasSharing
 from services.migrations.v5_add_custom_gpts import V5AddCustomGPTs
 from services.migrations.v6_add_ad_generation import V6AddAdGeneration
 from services.migrations.v7_add_template_assets import V7AddTemplateAssets
+from services.migrations.v8_add_canvas_metadata import V8AddCanvasMetadata
 
 # Database version
-CURRENT_VERSION = 7
+CURRENT_VERSION = 8
 
 ALL_MIGRATIONS: List[Dict[str, Any]] = [
     {
@@ -39,6 +40,10 @@ ALL_MIGRATIONS: List[Dict[str, Any]] = [
     {
         'version': 7,
         'migration': V7AddTemplateAssets,
+    },
+    {
+        'version': 8,
+        'migration': V8AddCanvasMetadata,
     },
 ]
 

@@ -132,6 +132,9 @@ class FreepikImageProvider(ImageProviderBase):
             "3:4": "traditional_3_4",
             "2:3": "portrait_2_3",
             "3:2": "standard_3_2",
+            "4:5": "traditional_3_4",  # Map to closest supported ratio
+            "5:4": "classic_4_3",  # Map to closest supported ratio
+            "21:9": "widescreen_16_9",  # Map to closest supported ratio
         }
         normalized = aspect_ratio.replace("/", ":").replace(" ", "")
         result = mapping.get(normalized, "square_1_1")

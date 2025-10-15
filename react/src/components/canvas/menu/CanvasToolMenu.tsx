@@ -23,6 +23,8 @@ const CanvasToolMenu = () => {
     null,
     'rectangle',
     'ellipse',
+    'frame',
+    null,
     'arrow',
     'line',
     'freedraw',

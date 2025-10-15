@@ -18,13 +18,13 @@ export type ToolType = Extract<
   | 'selection'
   | 'rectangle'
   | 'ellipse'
+  | 'frame'
   | 'arrow'
   | 'line'
   | 'freedraw'
   | 'text'
   | 'image'
   | 'embeddable'
-  | 'lock'
 >
 
 const icons: Record<ToolType, React.ComponentType<{ className?: string }>> = {
@@ -32,6 +32,7 @@ const icons: Record<ToolType, React.ComponentType<{ className?: string }>> = {
   selection: MousePointer2,
   rectangle: Square,
   ellipse: Circle,
+  frame: Square, // Using Square icon temporarily for frame
   arrow: ArrowUpRight,
   line: Minus,
   freedraw: Pencil,
@@ -45,6 +46,7 @@ export const toolShortcuts: Record<ToolType, string> = {
   selection: 'V',
   rectangle: 'R',
   ellipse: 'O',
+  frame: 'F',
   arrow: 'A',
   line: 'L',
   freedraw: 'P',

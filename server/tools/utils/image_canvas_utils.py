@@ -7,8 +7,9 @@ import asyncio
 import random
 import time
 import json
+import re
 from contextlib import asynccontextmanager
-from typing import Dict, List, Any, Optional, Union, cast
+from typing import Dict, List, Any, Optional, Union, cast, Tuple
 from nanoid import generate
 from services.db_service import db_service
 from services.websocket_service import broadcast_session_update
@@ -19,6 +20,92 @@ from utils.canvas import find_next_best_element_position
 def generate_file_id() -> str:
     """Generate unique file ID"""
     return 'im_' + generate(size=8)
+
+
+def extract_frame_metadata(prompt: str) -> Optional[Dict[str, Any]]:
+    """
+    Extract frame generation metadata from prompt
+    
+    Args:
+        prompt: The prompt text that may contain frame metadata
+        
+    Returns:
+        Dictionary with frame metadata if found, None otherwise
+    """
+    # Look for <frame_generation> tag
+    frame_match = re.search(
+        r'<frame_generation>(.*?)</frame_generation>',
+        prompt,
+        re.DOTALL
+    )
+    
+    if not frame_match:
+        return None
+        
+    frame_content = frame_match.group(1)
+    
+    # Extract individual fields
+    frame_data = {}
+    
+    patterns = {
+        'frame_id': r'<frame_id>(.*?)</frame_id>',
+        'frame_x': r'<frame_x>(.*?)</frame_x>',
+        'frame_y': r'<frame_y>(.*?)</frame_y>',
+        'frame_width': r'<frame_width>(.*?)</frame_width>',
+        'frame_height': r'<frame_height>(.*?)</frame_height>',
+    }
+    
+    for key, pattern in patterns.items():
+        match = re.search(pattern, frame_content)
+        if match:
+            try:
+                # Try to convert to float for numeric values
+                value = match.group(1)
+                frame_data[key] = float(value) if key != 'frame_id' else value
+            except ValueError:
+                frame_data[key] = match.group(1)
+                
+    # Only return if we have all required fields
+    required_fields = ['frame_id', 'frame_x', 'frame_y', 'frame_width', 'frame_height']
+    if all(field in frame_data for field in required_fields):
+        return frame_data
+        
+    return None
+
+
+def calculate_fitted_dimensions(
+    content_width: int,
+    content_height: int,
+    frame_width: float,
+    frame_height: float
+) -> Tuple[float, float]:
+    """
+    Calculate dimensions to fit content inside frame while maintaining aspect ratio
+    
+    Args:
+        content_width: Original content width
+        content_height: Original content height
+        frame_width: Frame width
+        frame_height: Frame height
+        
+    Returns:
+        Tuple of (fitted_width, fitted_height)
+    """
+    # Calculate aspect ratios
+    content_aspect = content_width / content_height if content_height > 0 else 1
+    frame_aspect = frame_width / frame_height if frame_height > 0 else 1
+    
+    # Fit content to frame
+    if content_aspect > frame_aspect:
+        # Content is wider - fit to frame width
+        fitted_width = frame_width
+        fitted_height = frame_width / content_aspect
+    else:
+        # Content is taller - fit to frame height
+        fitted_height = frame_height
+        fitted_width = frame_height * content_aspect
+        
+    return fitted_width, fitted_height
 
 
 class CanvasLockManager:
@@ -45,23 +132,60 @@ async def generate_new_image_element(
     fileid: str,
     image_data: Dict[str, Any],
     canvas_data: Optional[Dict[str, Any]] = None,
+    frame_metadata: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Generate new image element for canvas"""
+    """Generate new image element for canvas
+    
+    Args:
+        canvas_id: Canvas ID
+        fileid: File ID
+        image_data: Image data with width and height
+        canvas_data: Canvas data (optional, will be fetched if not provided)
+        frame_metadata: Frame metadata for positioning (optional)
+    """
     if canvas_data is None:
         canvas = await db_service.get_canvas_data(canvas_id)
         if canvas is None:
             canvas = {"data": {}}
         canvas_data = canvas.get("data", {})
 
-    new_x, new_y = await find_next_best_element_position(canvas_data)
+    # Determine position and dimensions
+    if frame_metadata:
+        # Use frame position and fit content to frame
+        new_x = frame_metadata['frame_x']
+        new_y = frame_metadata['frame_y']
+        
+        # Calculate fitted dimensions
+        content_width = image_data.get("width", 0)
+        content_height = image_data.get("height", 0)
+        frame_width = frame_metadata['frame_width']
+        frame_height = frame_metadata['frame_height']
+        
+        fitted_width, fitted_height = calculate_fitted_dimensions(
+            content_width, content_height, frame_width, frame_height
+        )
+        
+        # Center the content within the frame
+        new_x += (frame_width - fitted_width) / 2
+        new_y += (frame_height - fitted_height) / 2
+        
+        final_width = fitted_width
+        final_height = fitted_height
+        
+        print(f"📐 Frame positioning: x={new_x}, y={new_y}, w={final_width}, h={final_height}")
+    else:
+        # Auto-position
+        new_x, new_y = await find_next_best_element_position(canvas_data)
+        final_width = image_data.get("width", 0)
+        final_height = image_data.get("height", 0)
 
     return {
         "type": "image",
         "id": fileid,
         "x": new_x,
         "y": new_y,
-        "width": image_data.get("width", 0),
-        "height": image_data.get("height", 0),
+        "width": final_width,
+        "height": final_height,
         "angle": 0,
         "fileId": fileid,
         "strokeColor": "#000000",
@@ -96,11 +220,26 @@ async def save_image_to_canvas(
     mime_type: str,
     width: int,
     height: int,
+    frame_metadata: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """Save image to canvas with proper locking and positioning"""
+    """Save image to canvas with proper locking and positioning
+    
+    Args:
+        session_id: Session ID
+        canvas_id: Canvas ID
+        filename: Image filename
+        mime_type: Image MIME type
+        width: Image width
+        height: Image height
+        frame_metadata: Optional frame metadata for positioning within a frame
+    """
     print(
         f"🖼️ Starting save_image_to_canvas: session_id={session_id}, canvas_id={canvas_id}, filename={filename}"
     )
+
+    # Check if this canvas is associated with a template
+    canvas_metadata = await db_service.get_canvas_metadata(canvas_id)
+    template_metadata = canvas_metadata.get('template_metadata') if canvas_metadata else None
 
     # Use lock to ensure atomicity of the save process
     async with canvas_lock_manager.lock_canvas(canvas_id):
@@ -141,6 +280,7 @@ async def save_image_to_canvas(
                 'height': height,
             },
             canvas_data,
+            frame_metadata,
         )
 
         print(
@@ -174,6 +314,47 @@ async def save_image_to_canvas(
             },
         )
         print(f"📡 Broadcasted image_generated event to frontend")
+
+        # If this canvas is from a template, save to template_assets table
+        if template_metadata:
+            try:
+                from services.config_service import FILES_DIR
+                from nanoid import generate as nanoid_generate
+                
+                asset_id = nanoid_generate()
+                template_id = template_metadata.get('template_id')
+                template_name = template_metadata.get('template_name', '')
+                original_prompt = template_metadata.get('original_prompt', '')
+                final_prompt = template_metadata.get('final_prompt', '')
+                
+                # Get provider and model from metadata if available
+                provider = template_metadata.get('provider', 'unknown')
+                model = template_metadata.get('model', 'unknown')
+                
+                # Construct full file path
+                import os
+                file_path = os.path.join(FILES_DIR, filename)
+                
+                await db_service.save_template_asset(
+                    asset_id=asset_id,
+                    template_id=template_id,
+                    template_name=template_name,
+                    file_path=filename,  # Store relative path
+                    original_prompt=original_prompt,
+                    final_prompt=final_prompt,
+                    model=model,
+                    provider=provider,
+                    canvas_id=canvas_id,
+                    session_id=session_id,
+                    file_type='image',
+                    thumbnail_path=None,
+                    width=width,
+                    height=height
+                )
+                print(f"✅ Saved template asset: {asset_id} for template {template_id}")
+            except Exception as e:
+                print(f"⚠️  Failed to save template asset: {e}")
+                # Don't fail the whole operation if template asset saving fails
 
         return image_url
 

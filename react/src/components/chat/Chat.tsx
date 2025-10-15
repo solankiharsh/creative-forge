@@ -3,6 +3,7 @@ import Blur from '@/components/common/Blur'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { eventBus, TEvents } from '@/lib/event'
 import ChatMagicGenerator from './ChatMagicGenerator'
+import ChatFrameGenerator from './ChatFrameGenerator'
 import {
   AssistantMessage,
   Message,
@@ -745,6 +746,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
           {/* 魔法生成组件 */}
           <ChatMagicGenerator
+            sessionId={sessionId || ''}
+            canvasId={canvasId}
+            messages={messages}
+            setMessages={setMessages}
+            setPending={setPending}
+            scrollToBottom={scrollToBottom}
+          />
+
+          {/* Frame generation component */}
+          <ChatFrameGenerator
             sessionId={sessionId || ''}
             canvasId={canvasId}
             messages={messages}

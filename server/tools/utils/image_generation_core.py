@@ -12,10 +12,12 @@ from ..image_providers.creative_forge_provider import CreativeForgeImageProvider
 from ..image_providers.openai_provider import OpenAIImageProvider
 from ..image_providers.google_provider import GoogleImageProvider
 from ..image_providers.freepik_provider import FreepikImageProvider
+from ..image_providers.gemini_provider import GeminiImageProvider
 
 # from ..image_providers.comfyui_provider import ComfyUIProvider
 from .image_canvas_utils import (
     save_image_to_canvas,
+    extract_frame_metadata,
 )
 import time
 
@@ -24,6 +26,7 @@ IMAGE_PROVIDERS: dict[str, ImageProviderBase] = {
     "openai": OpenAIImageProvider(),
     "google": GoogleImageProvider(),
     "freepik": FreepikImageProvider(),
+    "gemini": GeminiImageProvider(),
 }
 
 
@@ -68,6 +71,16 @@ async def generate_image_with_provider(
 
         print(f"Using {len(processed_input_images)} input images for generation")
 
+    # Extract frame metadata if present
+    frame_metadata = extract_frame_metadata(prompt)
+    if frame_metadata:
+        print(f"🖼️ Frame generation detected: {frame_metadata}")
+    
+    # Check if this is template generation by checking canvas metadata
+    from services.db_service import db_service
+    canvas_metadata = await db_service.get_canvas_metadata(canvas_id)
+    is_template = bool(canvas_metadata.get('template_metadata')) if canvas_metadata else False
+    
     # Prepare metadata with all generation parameters
     metadata: Dict[str, Any] = {
         "prompt": prompt,
@@ -75,6 +88,8 @@ async def generate_image_with_provider(
         "provider": provider,
         "aspect_ratio": aspect_ratio,
         "input_images": input_images or [],
+        "is_template": is_template,  # NEW: Flag for template-specific API key usage
+        "template_metadata": canvas_metadata.get('template_metadata') if canvas_metadata else None,
     }
 
     # Generate image using the selected provider
@@ -86,9 +101,9 @@ async def generate_image_with_provider(
         metadata=metadata,
     )
 
-    # Save image to canvas
+    # Save image to canvas with frame metadata
     image_url = await save_image_to_canvas(
-        session_id, canvas_id, filename, mime_type, width, height
+        session_id, canvas_id, filename, mime_type, width, height, frame_metadata
     )
 
     return f"image generated successfully ![image_id: {filename}](http://localhost:{DEFAULT_PORT}{image_url})"

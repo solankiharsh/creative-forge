@@ -29,7 +29,18 @@ class GoogleImageProvider(ImageProviderBase):
         """
 
         config = config_service.app_config.get('google', {})
-        self.api_key = str(config.get("api_key", ""))
+        
+        # Check if this is template generation by looking at metadata
+        metadata = kwargs.get('metadata', {})
+        is_template = 'template_metadata' in str(metadata) or metadata.get('is_template', False)
+        
+        # Use template-specific API key if available and this is template generation
+        if is_template and 'template_api_key' in config:
+            self.api_key = str(config.get("template_api_key", ""))
+            logger.info("🎨 Using template-specific Google API key for template generation")
+        else:
+            self.api_key = str(config.get("api_key", ""))
+        
         self.base_url = str(config.get("url", ""))
 
         if not self.api_key:
@@ -46,6 +57,11 @@ class GoogleImageProvider(ImageProviderBase):
                 "9:16": "1024x1792",
                 "4:3": "1024x768",
                 "3:4": "768x1024",
+                "2:3": "768x1024",  # Map to closest supported
+                "3:2": "1024x768",  # Map to closest supported
+                "4:5": "768x1024",  # Map to closest supported
+                "5:4": "1024x768",  # Map to closest supported
+                "21:9": "1792x1024",  # Map to closest supported (ultra-wide)
             }
             size = size_map.get(aspect_ratio, "1024x1024")
 

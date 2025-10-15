@@ -55,17 +55,33 @@ class DatabaseService:
                     conn, current_version[0], CURRENT_VERSION
                 )
 
-    async def create_canvas(self, id: str, name: str):
-        """Create a new canvas"""
+    async def create_canvas(self, id: str, name: str, metadata: Optional[Dict[str, Any]] = None):
+        """Create a new canvas with optional metadata"""
         async with aiosqlite.connect(self.db_path) as db:
+            metadata_json = json.dumps(metadata or {})
             await db.execute(
                 """
-                INSERT INTO canvases (id, name, is_public, share_id, cover_image, share_settings)
-                VALUES (?, ?, FALSE, NULL, '', '{}')
+                INSERT INTO canvases (id, name, is_public, share_id, cover_image, share_settings, metadata)
+                VALUES (?, ?, FALSE, NULL, '', '{}', ?)
             """,
-                (id, name),
+                (id, name, metadata_json),
             )
             await db.commit()
+
+    async def get_canvas_metadata(self, canvas_id: str) -> Optional[Dict[str, Any]]:
+        """Get canvas metadata"""
+        async with aiosqlite.connect(self.db_path) as db:
+            cursor = await db.execute(
+                "SELECT metadata FROM canvases WHERE id = ?",
+                (canvas_id,)
+            )
+            row = await cursor.fetchone()
+            if row and row[0]:
+                try:
+                    return json.loads(row[0])
+                except json.JSONDecodeError:
+                    return {}
+            return {}
 
     async def list_canvases(self) -> List[Dict[str, Any]]:
         """Get all canvases"""

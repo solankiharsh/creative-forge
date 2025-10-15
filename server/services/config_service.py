@@ -73,9 +73,15 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'models': {
             'imagen-4.0-generate-preview-06-06': {'type': 'image'},
             'veo-3.0-generate-preview': {'type': 'video'},
-            'nano-banana-generate-preview': {'type': 'video'},
         },
         'url': 'https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-preview-06-06:predict',
+        'api_key': '',
+        'is_custom': True,
+    },
+    'gemini': {
+        'models': {
+            'gemini-2.5-flash-image-preview': {'type': 'image', 'supports_input_images': True, 'max_input_images': 3},
+        },
         'api_key': '',
         'is_custom': True,
     },
@@ -106,12 +112,16 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     },
 }
 
-SERVER_DIR = os.path.dirname(os.path.dirname(__file__))
-USER_DATA_DIR = os.getenv(
+SERVER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+USER_DATA_DIR = os.path.abspath(os.getenv(
     "USER_DATA_DIR",
     os.path.join(SERVER_DIR, "user_data"),
-)
-FILES_DIR = os.path.join(USER_DATA_DIR, "files")
+))
+FILES_DIR = os.path.abspath(os.path.join(USER_DATA_DIR, "files"))
+logger.info(f"🔧 config_service paths:")
+logger.info(f"   SERVER_DIR: {SERVER_DIR}")
+logger.info(f"   USER_DATA_DIR: {USER_DATA_DIR}")
+logger.info(f"   FILES_DIR: {FILES_DIR}")
 
 
 IMAGE_FORMATS = (
@@ -159,10 +169,12 @@ class ConfigService:
         
         Environment variables checked:
         - OPENAI_API_KEY: Maps to openai.api_key
-        - GOOGLE_API_KEY: Maps to google.api_key
+        - GOOGLE_API_KEY: Maps to google.api_key (general use)
+        - GOOGLE_TEMPLATE_API_KEY: Maps to google.template_api_key (template-specific)
         """
         openai_key = os.getenv('OPENAI_API_KEY')
         google_key = os.getenv('GOOGLE_API_KEY')
+        google_template_key = os.getenv('GOOGLE_TEMPLATE_API_KEY')
         
         if openai_key:
             self.app_config['openai']['api_key'] = openai_key
@@ -177,6 +189,14 @@ class ConfigService:
             logger.info(f"Loaded Google API key from environment: {masked_key}")
         else:
             logger.warning("GOOGLE_API_KEY not found in environment variables")
+        
+        # Load template-specific Google API key
+        if google_template_key:
+            self.app_config['google']['template_api_key'] = google_template_key
+            masked_key = google_template_key[:10] + '...' if len(google_template_key) > 10 else '***'
+            logger.info(f"Loaded Google Template API key from environment: {masked_key}")
+        else:
+            logger.info("GOOGLE_TEMPLATE_API_KEY not set - templates will use regular Google API key")
 
     async def initialize(self) -> None:
         try:

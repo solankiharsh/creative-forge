@@ -24,9 +24,16 @@ export async function createCanvas(data: {
     model: string
     url: string
   }
-  tool_list: ToolInfo[]
-
+  tool_list?: ToolInfo[]
   system_prompt: string
+  template_metadata?: {
+    template_id: string
+    template_name: string
+    original_prompt: string
+    final_prompt: string
+    provider: string
+    model: string
+  }
 }): Promise<{ id: string }> {
   const response = await fetch('/api/canvas/create', {
     method: 'POST',
