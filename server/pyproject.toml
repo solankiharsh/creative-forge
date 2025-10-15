@@ -59,6 +59,7 @@ python-dotenv = "^1.1.1"
 logging = "^0.4.9.6"
 langfuse = "^3.5.2"
 google-generativeai = "*"
+asyncpg = "^0.30.0"
 
 [tool.poetry.group.dev.dependencies]
 pyinstaller = "^6.15.0"

@@ -122,6 +122,10 @@ module "dev_service" {
         {
           name = "CORS_ORIGINS"
           value = "https://creative-forge-dev.deriv.ai,http://localhost:5174,http://localhost:3000"
+        },
+        {
+          name = "DATABASE_TYPE"
+          value = "supabase"
         }
       ],
 
@@ -147,7 +151,10 @@ module "dev_service" {
           "LANGFUSE_PUBLIC_KEY",
           "LANGFUSE_SECRET_KEY", 
           "LANGFUSE_HOST",
-          "PROMPT_MODE"
+          "PROMPT_MODE",
+          "DATABASE_URL",
+          "VITE_SUPABASE_URL",
+          "VITE_SUPABASE_ANON_KEY"
         ] : {
           name      = secret_name
           valueFrom = "${local.secret_arn}:${secret_name}::"
@@ -187,3 +194,8 @@ module "dev_service" {
 # LANGFUSE_SECRET_KEY
 # LANGFUSE_HOST
 # PROMPT_MODE
+#
+# Database/Supabase Keys:
+# DATABASE_URL
+# VITE_SUPABASE_URL
+# VITE_SUPABASE_ANON_KEY
