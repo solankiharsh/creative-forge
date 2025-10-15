@@ -39,8 +39,14 @@ async def list_templates():
     """Get all available templates (both predefined and user-created)"""
     from services.db_service import db_service
     
-    # Get user-created templates
-    user_templates = await db_service.get_user_templates()
+    # Get user-created templates with error handling
+    user_templates = []
+    try:
+        user_templates = await db_service.get_user_templates()
+    except Exception as e:
+        print(f"⚠️  Error fetching user templates: {e}")
+        import traceback
+        traceback.print_exc()
     
     # Combine predefined templates with user templates
     all_templates = DEMO_TEMPLATES + user_templates
