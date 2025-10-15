@@ -83,10 +83,12 @@ function TemplatesPage() {
 
     // Filter user's own templates
     const myTemplates = templates.filter(t => t.id.startsWith('user_'))
-
-    // Filter for featured and public templates
+    
+    // Filter for featured templates (predefined templates only)
     const featuredTemplates = templates.filter(t => !t.id.startsWith('user_'))
-    const publicTemplates = templates.filter(t => t.is_public && !t.id.startsWith('user_'))
+    
+    // Filter for public templates (ALL public templates, including user-created)
+    const publicTemplates = templates.filter(t => t.is_public === true)
 
     const renderTemplateCard = (template: Template, index: number) => (
         <motion.div
