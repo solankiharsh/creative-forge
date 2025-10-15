@@ -155,10 +155,10 @@ function CreateTemplatePage() {
             }
 
             const result = await response.json()
-            
+
             // Invalidate the templates cache to force refetch
             queryClient.invalidateQueries({ queryKey: ['templates'] })
-            
+
             toast.success('Template created successfully!')
             navigate({ to: '/templates' })
         } catch (error) {
