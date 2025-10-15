@@ -1,12 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Sparkles, Trash2, RefreshCcw } from 'lucide-react'
+import { Sparkles, Trash2, FileText, Plus, Globe, Star } from 'lucide-react'
 import TopMenu from '@/components/TopMenu'
 import { motion, AnimatePresence } from 'motion/react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { useState } from 'react'
+import { useAuth } from '@/contexts/AuthContext'
 
 export const Route = createFileRoute('/templates')({
     component: TemplatesPage,
@@ -20,27 +22,30 @@ interface Template {
     model: string
     provider: string
     thumbnail?: string
+    creator?: string
+    is_public?: boolean
 }
 
 function TemplatesPage() {
     const navigate = useNavigate()
     const { t } = useTranslation()
     const queryClient = useQueryClient()
+    const { user } = useAuth()
+    const [activeTab, setActiveTab] = useState<'featured' | 'public'>('featured')
 
-    const { data: templates = [], isLoading, refetch } = useQuery({
+    const { data: templates = [], isLoading } = useQuery({
         queryKey: ['templates'],
         queryFn: async () => {
-            console.log('🔍 Fetching templates...')
             const response = await fetch('/api/templates/list_templates')
-            console.log('📡 Response status:', response.status)
             if (!response.ok) {
-                console.error('❌ Failed to fetch templates:', response.status)
                 throw new Error('Failed to fetch templates')
             }
             const data = await response.json()
-            console.log('✅ Templates received:', data)
             return data as Template[]
         },
+        staleTime: 5 * 60 * 1000, // 5 minutes
+        refetchOnWindowFocus: true, // Auto-refresh on window focus
+        refetchOnMount: true, // Always fetch on mount
     })
 
     const deleteMutation = useMutation({
@@ -54,7 +59,6 @@ function TemplatesPage() {
         onSuccess: () => {
             toast.success(t('templates:deleteSuccess', 'Template deleted successfully'))
             queryClient.invalidateQueries({ queryKey: ['templates'] })
-            refetch()
         },
         onError: (error: Error) => {
             toast.error(t('templates:deleteError', 'Failed to delete template'), {
@@ -68,107 +72,171 @@ function TemplatesPage() {
     }
 
     const handleDeleteTemplate = (templateId: string, e: React.MouseEvent) => {
-        e.stopPropagation() // Prevent triggering the card click
-
+        e.stopPropagation()
         if (window.confirm(t('templates:deleteConfirm', 'Are you sure you want to delete this template?'))) {
             deleteMutation.mutate(templateId)
         }
     }
 
+    const handleCreateTemplate = () => {
+        navigate({ to: '/template/new' })
+    }
+
+    // Filter user's own templates
+    const myTemplates = templates.filter(t => t.id.startsWith('user_'))
+
+    // Filter for featured and public templates
+    const featuredTemplates = templates.filter(t => !t.id.startsWith('user_'))
+    const publicTemplates = templates.filter(t => t.is_public && !t.id.startsWith('user_'))
+
+    const renderTemplateCard = (template: Template, index: number) => (
+        <motion.div
+            key={template.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: index * 0.05 }}
+            className="border border-gray-200 rounded-xl cursor-pointer hover:border-gray-300 transition-all duration-300 hover:shadow-lg relative group overflow-hidden"
+            onClick={() => handleTemplateClick(template.id)}
+        >
+            {/* Creator badge */}
+            {template.creator && (
+                <div className="absolute top-3 right-3 z-10 bg-gray-900 text-white text-xs px-3 py-1 rounded-full font-medium">
+                    {template.creator}
+                </div>
+            )}
+
+            {/* Delete button for user templates */}
+            {template.id.startsWith('user_') && (
+                <Button
+                    variant="destructive"
+                    size="icon"
+                    className="absolute top-3 left-3 z-10 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8"
+                    onClick={(e) => handleDeleteTemplate(template.id, e)}
+                >
+                    <Trash2 className="h-4 w-4" />
+                </Button>
+            )}
+
+            {template.thumbnail ? (
+                <img
+                    src={template.thumbnail}
+                    alt={template.name}
+                    className="w-full h-56 object-cover"
+                />
+            ) : (
+                <div className="w-full h-56 bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center">
+                    <Sparkles className="w-12 h-12 text-white/90" />
+                </div>
+            )}
+
+            <div className="p-4">
+                <h3 className="text-lg font-bold text-gray-900">{template.name}</h3>
+            </div>
+        </motion.div>
+    )
+
     return (
-        <div className='flex flex-col h-screen'>
+        <div className='flex flex-col h-screen bg-gray-50'>
             <ScrollArea className='h-full'>
                 <TopMenu />
 
-                {/* Explore Section - matching Jaaz layout */}
-                <div className="flex flex-col px-10 mt-10 gap-4 select-none max-w-[1200px] mx-auto">
-                    <div className="flex items-center justify-between">
-                        <motion.span
-                            className="text-2xl font-bold"
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.5 }}
-                        >
-                            {t('templates:explore', 'Explore')}
-                        </motion.span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                                queryClient.invalidateQueries({ queryKey: ['templates'] })
-                                refetch()
-                                toast.info('Refreshing templates...')
-                            }}
-                            className="gap-2"
-                        >
-                            <RefreshCcw className="h-4 w-4" />
-                            Refresh
-                        </Button>
-                    </div>
+                <div className="max-w-[1400px] mx-auto px-8 py-8">
+                    {/* My Templates Section */}
+                    <div className="mb-12">
+                        <div className="flex items-center justify-between mb-6">
+                            <div className="flex items-center gap-3">
+                                <FileText className="w-6 h-6" />
+                                <h2 className="text-2xl font-bold">My Templates</h2>
+                            </div>
+                            <Button
+                                onClick={handleCreateTemplate}
+                                className="gap-2 bg-gray-900 hover:bg-gray-800"
+                            >
+                                <Plus className="h-4 w-4" />
+                                Create Template
+                            </Button>
+                        </div>
 
-                    <AnimatePresence>
                         {isLoading ? (
-                            <div className="grid grid-cols-4 gap-4 w-full pb-10">
+                            <div className="grid grid-cols-4 gap-6">
                                 {[1, 2, 3, 4].map((i) => (
-                                    <div key={i} className="h-64 animate-pulse bg-primary/10 rounded-xl" />
+                                    <div key={i} className="h-80 animate-pulse bg-gray-200 rounded-xl" />
                                 ))}
                             </div>
-                        ) : templates.length === 0 ? (
-                            <div className="flex items-center justify-center h-64 text-muted-foreground">
-                                {t('templates:noTemplates', 'No templates available')}
+                        ) : myTemplates.length === 0 ? (
+                            <div className="border-2 border-dashed border-gray-300 rounded-2xl py-20 flex flex-col items-center justify-center">
+                                <FileText className="w-16 h-16 text-gray-400 mb-4" />
+                                <h3 className="text-xl font-semibold text-gray-900 mb-2">No templates yet</h3>
+                                <p className="text-gray-600 mb-6">Create your first template to start your AI journey</p>
+                                <Button onClick={handleCreateTemplate} className="gap-2 bg-gray-900 hover:bg-gray-800">
+                                    <Plus className="h-4 w-4" />
+                                    Create Now
+                                </Button>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-4 gap-4 w-full pb-10">
-                                {templates.map((template, index) => (
-                                    <motion.div
-                                        key={template.id}
-                                        initial={{ opacity: 0 }}
-                                        animate={{ opacity: 1 }}
-                                        transition={{ duration: 0.5, delay: index * 0.1 }}
-                                        className="border border-primary/20 rounded-xl cursor-pointer hover:border-primary/40 transition-all duration-300 hover:shadow-md hover:bg-primary/5 active:scale-99 relative group"
-                                        onClick={() => handleTemplateClick(template.id)}
-                                    >
-                                        {/* Delete button for user-created templates */}
-                                        {template.id.startsWith('user_') && (
-                                            <Button
-                                                variant="destructive"
-                                                size="icon"
-                                                className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8"
-                                                onClick={(e) => handleDeleteTemplate(template.id, e)}
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
-                                        )}
-
-                                        <div className="p-3 flex flex-col gap-2">
-                                            {template.thumbnail ? (
-                                                <img
-                                                    src={template.thumbnail}
-                                                    alt={template.name}
-                                                    className="w-full h-40 object-cover rounded-lg"
-                                                />
-                                            ) : (
-                                                <div className="w-full h-40 bg-gradient-to-br from-orange-500 to-red-500 rounded-lg flex items-center justify-center">
-                                                    <Sparkles className="w-10 h-10 text-white/90" />
-                                                </div>
-                                            )}
-                                            <div className="flex flex-col">
-                                                <h3 className="text-lg font-bold">{template.name}</h3>
-                                                <p className="text-sm text-gray-500 line-clamp-2">
-                                                    {template.description || t('templates:noDescription', 'No description')}
-                                                </p>
-                                                {template.category && (
-                                                    <span className="text-xs text-muted-foreground mt-1">
-                                                        {template.category}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </motion.div>
-                                ))}
+                            <div className="grid grid-cols-4 gap-6">
+                                {myTemplates.map((template, index) => renderTemplateCard(template, index))}
                             </div>
                         )}
-                    </AnimatePresence>
+                    </div>
+
+                    {/* Discover Section */}
+                    <div>
+                        <div className="flex items-center gap-3 mb-6">
+                            <Sparkles className="w-6 h-6" />
+                            <h2 className="text-2xl font-bold">Discover</h2>
+                        </div>
+
+                        {/* Tabs */}
+                        <div className="flex items-center gap-2 mb-6 border-b border-gray-200">
+                            <button
+                                onClick={() => setActiveTab('featured')}
+                                className={`flex items-center gap-2 px-4 py-3 font-medium transition-colors border-b-2 ${
+                                    activeTab === 'featured'
+                                        ? 'border-gray-900 text-gray-900'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                                }`}
+                            >
+                                <Star className="w-4 h-4" />
+                                Featured Templates
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('public')}
+                                className={`flex items-center gap-2 px-4 py-3 font-medium transition-colors border-b-2 ${
+                                    activeTab === 'public'
+                                        ? 'border-gray-900 text-gray-900'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                                }`}
+                            >
+                                <Globe className="w-4 h-4" />
+                                Public Templates
+                            </button>
+                        </div>
+
+                        {/* Template Grid */}
+                        {isLoading ? (
+                            <div className="grid grid-cols-4 gap-6 pb-10">
+                                {[1, 2, 3, 4].map((i) => (
+                                    <div key={i} className="h-80 animate-pulse bg-gray-200 rounded-xl" />
+                                ))}
+                            </div>
+                        ) : (
+                            <AnimatePresence mode="wait">
+                                <motion.div
+                                    key={activeTab}
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -10 }}
+                                    transition={{ duration: 0.2 }}
+                                    className="grid grid-cols-4 gap-6 pb-10"
+                                >
+                                    {(activeTab === 'featured' ? featuredTemplates : publicTemplates).map((template, index) =>
+                                        renderTemplateCard(template, index)
+                                    )}
+                                </motion.div>
+                            </AnimatePresence>
+                        )}
+                    </div>
                 </div>
             </ScrollArea>
         </div>
