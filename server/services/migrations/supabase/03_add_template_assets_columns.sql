@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS idx_template_assets_session_id
     ON template_assets(session_id);
 
 -- Update db_version
-INSERT INTO db_version (version, description, applied_at)
-VALUES (3, 'Add columns to template_assets table', NOW())
+INSERT INTO db_version (version, applied_at)
+VALUES (3, NOW())
 ON CONFLICT (version) DO NOTHING;
 
