@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Request, HTTPException
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from pydantic import BaseModel
 from nanoid import generate as nanoid_generate
 import asyncio
+import json
 
 router = APIRouter(prefix="/api/templates")
 
@@ -35,8 +36,16 @@ class GenerateTemplateAssetRequest(BaseModel):
 
 @router.get("/list_templates")
 async def list_templates():
-    """Get all available templates"""
-    return DEMO_TEMPLATES
+    """Get all available templates (both predefined and user-created)"""
+    from services.db_service import db_service
+    
+    # Get user-created templates
+    user_templates = await db_service.get_user_templates()
+    
+    # Combine predefined templates with user templates
+    all_templates = DEMO_TEMPLATES + user_templates
+    
+    return all_templates
 
 
 @router.get("/{template_id}")
@@ -308,3 +317,87 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
         "limit": limit,
         "offset": offset,
     }
+
+
+class CreateUserTemplateRequest(BaseModel):
+    name: str
+    description: Optional[str] = None
+    cover_image: str  # base64 data URL
+    canvas_id: str
+    session_id: str
+    messages: List[Dict[str, Any]]
+    canvas_data: Dict[str, Any]
+
+
+@router.post("/create_user_template")
+async def create_user_template(request_data: CreateUserTemplateRequest):
+    """Create a new user template from a canvas"""
+    from services.db_service import db_service
+    from services.file_service import file_service
+    import base64
+    import os
+    from services.config_service import FILES_DIR
+    
+    try:
+        # Generate template ID
+        template_id = f"user_{nanoid_generate()}"
+        
+        # Save cover image
+        cover_image_data = request_data.cover_image
+        if cover_image_data.startswith('data:image'):
+            # Extract base64 data
+            base64_data = cover_image_data.split(',')[1]
+            image_data = base64.b64decode(base64_data)
+            
+            # Save to file
+            cover_filename = f"{template_id}_cover.png"
+            cover_path = os.path.join(FILES_DIR, cover_filename)
+            with open(cover_path, 'wb') as f:
+                f.write(image_data)
+            
+            thumbnail_url = f"/api/serve_file?file_path={cover_filename}"
+        else:
+            thumbnail_url = cover_image_data
+        
+        # Save template to database
+        await db_service.create_user_template(
+            template_id=template_id,
+            name=request_data.name,
+            description=request_data.description,
+            thumbnail=thumbnail_url,
+            canvas_id=request_data.canvas_id,
+            session_id=request_data.session_id,
+            messages=json.dumps(request_data.messages),
+            canvas_data=json.dumps(request_data.canvas_data),
+        )
+        
+        return {
+            "status": "success",
+            "template_id": template_id,
+            "message": "Template created successfully"
+        }
+    except Exception as e:
+        print(f"❌ Error creating user template: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to create template: {str(e)}")
+
+
+@router.delete("/{template_id}")
+async def delete_user_template(template_id: str):
+    """Delete a user template"""
+    from services.db_service import db_service
+    
+    # Only allow deleting user templates (not predefined ones)
+    if not template_id.startswith("user_"):
+        raise HTTPException(status_code=403, detail="Cannot delete predefined templates")
+    
+    try:
+        await db_service.delete_user_template(template_id)
+        return {
+            "status": "success",
+            "message": "Template deleted successfully"
+        }
+    except Exception as e:
+        print(f"❌ Error deleting user template: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete template: {str(e)}")

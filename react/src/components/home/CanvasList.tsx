@@ -31,7 +31,7 @@ const CanvasList: React.FC = () => {
       // Check both metadata and canvas ID pattern (for backwards compatibility)
       const hasTemplateMetadata = canvas.metadata?.template_id
       const hasTemplateIdPattern = canvas.id.startsWith('template_')
-      
+
       return !hasTemplateMetadata && !hasTemplateIdPattern
     })
   }, [canvases])

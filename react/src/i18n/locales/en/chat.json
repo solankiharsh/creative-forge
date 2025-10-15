@@ -29,6 +29,8 @@
     "title": "Share as Template",
     "templateName": "Template Name",
     "templateNamePlaceholder": "Enter template name...",
+    "templateDescription": "Description (optional)",
+    "templateDescriptionPlaceholder": "Describe your template...",
     "coverPhoto": "Cover Photo",
     "noImagesFound": "No images found in canvas",
     "nameRequired": "Template name is required",

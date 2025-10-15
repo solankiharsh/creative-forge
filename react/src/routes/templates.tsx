@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Plus, FileText, Sparkles, ArrowRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Sparkles, Trash2 } from 'lucide-react'
 import TopMenu from '@/components/TopMenu'
-import { motion } from 'motion/react'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { motion, AnimatePresence } from 'motion/react'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 
 export const Route = createFileRoute('/templates')({
     component: TemplatesPage,
@@ -23,182 +24,131 @@ interface Template {
 
 function TemplatesPage() {
     const navigate = useNavigate()
-    const [templates, setTemplates] = useState<Template[]>([])
-    const [isLoading, setIsLoading] = useState(true)
+    const { t } = useTranslation()
+    const queryClient = useQueryClient()
 
-    useEffect(() => {
-        const fetchTemplates = async () => {
-            try {
-                const response = await fetch('/api/templates/list_templates')
-                if (response.ok) {
-                    const data = await response.json()
-                    setTemplates(data)
-                }
-            } catch (error) {
-                console.error('Error fetching templates:', error)
-            } finally {
-                setIsLoading(false)
-            }
-        }
-        fetchTemplates()
-    }, [])
+    const { data: templates = [], isLoading, refetch } = useQuery({
+        queryKey: ['templates'],
+        queryFn: async () => {
+            const response = await fetch('/api/templates/list_templates')
+            if (!response.ok) throw new Error('Failed to fetch templates')
+            return response.json() as Promise<Template[]>
+        },
+    })
+
+    const deleteMutation = useMutation({
+        mutationFn: async (templateId: string) => {
+            const response = await fetch(`/api/templates/${templateId}`, {
+                method: 'DELETE',
+            })
+            if (!response.ok) throw new Error('Failed to delete template')
+            return response.json()
+        },
+        onSuccess: () => {
+            toast.success(t('templates:deleteSuccess', 'Template deleted successfully'))
+            queryClient.invalidateQueries({ queryKey: ['templates'] })
+            refetch()
+        },
+        onError: (error: Error) => {
+            toast.error(t('templates:deleteError', 'Failed to delete template'), {
+                description: error.message,
+            })
+        },
+    })
 
     const handleTemplateClick = (templateId: string) => {
         navigate({ to: '/template/$id', params: { id: templateId } })
     }
 
+    const handleDeleteTemplate = (templateId: string, e: React.MouseEvent) => {
+        e.stopPropagation() // Prevent triggering the card click
+        
+        if (window.confirm(t('templates:deleteConfirm', 'Are you sure you want to delete this template?'))) {
+            deleteMutation.mutate(templateId)
+        }
+    }
+
     return (
-        <div className="min-h-screen bg-slate-50">
-            <TopMenu />
+        <div className='flex flex-col h-screen'>
+            <ScrollArea className='h-full'>
+                <TopMenu />
 
-            <div className="container mx-auto px-6 py-8">
-                {/* Header */}
-                <div className="mb-8">
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-3">
-                            <FileText className="w-8 h-8 text-slate-900" />
-                            <h1 className="text-3xl font-bold text-slate-900">My Templates</h1>
-                        </div>
-                        <Button
-                            onClick={() => {/* Create template dialog */ }}
-                            className="bg-slate-900 text-white hover:bg-slate-800"
-                        >
-                            <Plus className="w-4 h-4 mr-2" />
-                            Create Template
-                        </Button>
-                    </div>
-                </div>
+                {/* Explore Section - matching Jaaz layout */}
+                <div className="flex flex-col px-10 mt-10 gap-4 select-none max-w-[1200px] mx-auto">
+                    <motion.span
+                        className="text-2xl font-bold"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.5 }}
+                    >
+                        {t('templates:explore', 'Explore')}
+                    </motion.span>
 
-                {/* Tabs */}
-                <Tabs defaultValue="featured" className="w-full">
-                    <TabsList className="mb-8 bg-white border border-slate-200">
-                        <TabsTrigger value="my" className="gap-2">
-                            <FileText className="w-4 h-4" />
-                            My Templates
-                        </TabsTrigger>
-                        <TabsTrigger value="featured" className="gap-2">
-                            <Sparkles className="w-4 h-4" />
-                            Featured Templates
-                        </TabsTrigger>
-                        <TabsTrigger value="public" className="gap-2">
-                            Public Templates
-                        </TabsTrigger>
-                    </TabsList>
-
-                    {/* My Templates Tab */}
-                    <TabsContent value="my">
-                        <div className="bg-white rounded-2xl border border-slate-200 p-12">
-                            <div className="text-center max-w-md mx-auto">
-                                <FileText className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                                <h3 className="text-xl font-semibold text-slate-900 mb-2">
-                                    No templates yet
-                                </h3>
-                                <p className="text-slate-600 mb-6">
-                                    Create your first template to start your AI journey
-                                </p>
-                                <Button className="bg-slate-900 text-white hover:bg-slate-800">
-                                    <Plus className="w-4 h-4 mr-2" />
-                                    Create Now
-                                </Button>
-                            </div>
-                        </div>
-                    </TabsContent>
-
-                    {/* Featured Templates Tab */}
-                    <TabsContent value="featured">
-                        <div className="mb-6">
-                            <h2 className="text-xl font-semibold text-slate-900 mb-2 flex items-center gap-2">
-                                <Sparkles className="w-5 h-5 text-yellow-500" />
-                                Discover
-                            </h2>
-                        </div>
-
+                    <AnimatePresence>
                         {isLoading ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            <div className="grid grid-cols-4 gap-4 w-full pb-10">
                                 {[1, 2, 3, 4].map((i) => (
-                                    <Card key={i} className="h-64 animate-pulse bg-slate-100" />
+                                    <div key={i} className="h-64 animate-pulse bg-primary/10 rounded-xl" />
                                 ))}
                             </div>
                         ) : templates.length === 0 ? (
-                            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-                                <Sparkles className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                                <p className="text-slate-600">No templates available</p>
+                            <div className="flex items-center justify-center h-64 text-muted-foreground">
+                                {t('templates:noTemplates', 'No templates available')}
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            <div className="grid grid-cols-4 gap-4 w-full pb-10">
                                 {templates.map((template, index) => (
                                     <motion.div
                                         key={template.id}
-                                        initial={{ opacity: 0, y: 20 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ duration: 0.3, delay: index * 0.05 }}
-                                        className="group"
+                                        initial={{ opacity: 0 }}
+                                        animate={{ opacity: 1 }}
+                                        transition={{ duration: 0.5, delay: index * 0.1 }}
+                                        className="border border-primary/20 rounded-xl cursor-pointer hover:border-primary/40 transition-all duration-300 hover:shadow-md hover:bg-primary/5 active:scale-99 relative group"
+                                        onClick={() => handleTemplateClick(template.id)}
                                     >
-                                        <Card
-                                            className="overflow-hidden cursor-pointer border-slate-200 hover:border-slate-400 hover:shadow-xl transition-all duration-300"
-                                            onClick={() => handleTemplateClick(template.id)}
-                                        >
-                                            {/* Thumbnail with badge */}
-                                            <div className="relative aspect-video bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center overflow-hidden">
-                                                {template.thumbnail ? (
-                                                    <img
-                                                        src={template.thumbnail}
-                                                        alt={template.name}
-                                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                                    />
-                                                ) : (
-                                                    <Sparkles className="w-16 h-16 text-white/90 group-hover:scale-110 transition-transform duration-300" />
-                                                )}
-
-                                                {/* Badge */}
-                                                <div className="absolute top-3 left-3 bg-slate-900 text-white text-xs font-medium px-3 py-1 rounded-full">
-                                                    {template.category.split(' ')[0].toLowerCase()}
+                                        {/* Delete button for user-created templates */}
+                                        {template.id.startsWith('user_') && (
+                                            <Button
+                                                variant="destructive"
+                                                size="icon"
+                                                className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8"
+                                                onClick={(e) => handleDeleteTemplate(template.id, e)}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        )}
+                                        
+                                        <div className="p-3 flex flex-col gap-2">
+                                            {template.thumbnail ? (
+                                                <img
+                                                    src={template.thumbnail}
+                                                    alt={template.name}
+                                                    className="w-full h-40 object-cover rounded-lg"
+                                                />
+                                            ) : (
+                                                <div className="w-full h-40 bg-gradient-to-br from-orange-500 to-red-500 rounded-lg flex items-center justify-center">
+                                                    <Sparkles className="w-10 h-10 text-white/90" />
                                                 </div>
-                                            </div>
-
-                                            {/* Content */}
-                                            <div className="p-4">
-                                                <h3 className="text-base font-bold text-slate-900 mb-2 group-hover:text-orange-600 transition-colors">
-                                                    {template.name}
-                                                </h3>
-                                                <p className="text-sm text-slate-600 line-clamp-2 mb-4">
-                                                    {template.description}
+                                            )}
+                                            <div className="flex flex-col">
+                                                <h3 className="text-lg font-bold">{template.name}</h3>
+                                                <p className="text-sm text-gray-500 line-clamp-2">
+                                                    {template.description || t('templates:noDescription', 'No description')}
                                                 </p>
-
-                                                <div className="flex items-center justify-between">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="px-2 py-1 bg-slate-100 text-slate-700 text-xs font-medium rounded">
-                                                            {template.provider}
-                                                        </span>
-                                                        <span className="text-xs text-slate-500">
-                                                            {template.model}
-                                                        </span>
-                                                    </div>
-                                                    <ArrowRight className="w-4 h-4 text-orange-600 group-hover:translate-x-1 transition-transform" />
-                                                </div>
+                                                {template.category && (
+                                                    <span className="text-xs text-muted-foreground mt-1">
+                                                        {template.category}
+                                                    </span>
+                                                )}
                                             </div>
-                                        </Card>
+                                        </div>
                                     </motion.div>
                                 ))}
                             </div>
                         )}
-                    </TabsContent>
-
-                    {/* Public Templates Tab */}
-                    <TabsContent value="public">
-                        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-                            <FileText className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                            <h3 className="text-xl font-semibold text-slate-900 mb-2">
-                                Public Templates Coming Soon
-                            </h3>
-                            <p className="text-slate-600">
-                                Explore templates shared by the community
-                            </p>
-                        </div>
-                    </TabsContent>
-                </Tabs>
-            </div>
+                    </AnimatePresence>
+                </div>
+            </ScrollArea>
         </div>
     )
 }
-

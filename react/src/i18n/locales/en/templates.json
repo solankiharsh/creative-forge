@@ -1,0 +1,9 @@
+{
+  "explore": "Explore",
+  "noTemplates": "No templates available",
+  "noDescription": "No description",
+  "deleteSuccess": "Template deleted successfully",
+  "deleteError": "Failed to delete template",
+  "deleteConfirm": "Are you sure you want to delete this template?"
+}
+
