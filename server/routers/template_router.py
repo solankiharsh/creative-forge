@@ -81,7 +81,19 @@ async def get_template(template_id: str):
 @router.post("/{template_id}/apply")
 async def apply_template(template_id: str, request: Request):
     """Apply a template to format a prompt"""
+    from services.db_service import db_service
+    
+    # Check predefined templates first
     template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
+    
+    # If not found in predefined, check user templates
+    if not template and template_id.startswith('user_'):
+        try:
+            user_templates = await db_service.get_user_templates()
+            template = next((t for t in user_templates if t["id"] == template_id), None)
+        except Exception as e:
+            print(f"⚠️  Error fetching user template: {e}")
+    
     if not template:
         raise HTTPException(status_code=404, detail="Template not found")
     
@@ -128,8 +140,17 @@ async def generate_template_asset(template_id: str, request: Request):
     from services.config_service import FILES_DIR
     import os
     
-    # Get template
+    # Get template (check both predefined and user templates)
     template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
+    
+    # If not found in predefined, check user templates
+    if not template and template_id.startswith('user_'):
+        try:
+            user_templates = await db_service.get_user_templates()
+            template = next((t for t in user_templates if t["id"] == template_id), None)
+        except Exception as e:
+            print(f"⚠️  Error fetching user template: {e}")
+    
     if not template:
         raise HTTPException(status_code=404, detail="Template not found")
     
@@ -322,7 +343,17 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
     """Get all assets generated from a specific template"""
     from services.db_service import db_service
     
+    # Check predefined templates first
     template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
+    
+    # If not found in predefined, check user templates
+    if not template and template_id.startswith('user_'):
+        try:
+            user_templates = await db_service.get_user_templates()
+            template = next((t for t in user_templates if t["id"] == template_id), None)
+        except Exception as e:
+            print(f"⚠️  Error fetching user template: {e}")
+    
     if not template:
         raise HTTPException(status_code=404, detail="Template not found")
     
