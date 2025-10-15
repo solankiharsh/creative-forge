@@ -883,6 +883,75 @@ class DatabaseService:
             row = await cursor.fetchone()
             return row[0] if row else 0
 
+    async def create_user_template(
+        self,
+        template_id: str,
+        name: str,
+        description: Optional[str],
+        thumbnail: str,
+        canvas_id: str,
+        session_id: str,
+        messages: str,  # JSON string
+        canvas_data: str,  # JSON string
+    ):
+        """Create a new user template"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                INSERT INTO user_templates (
+                    id, name, description, thumbnail, canvas_id, session_id,
+                    messages, canvas_data
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                template_id, name, description, thumbnail, canvas_id, session_id,
+                messages, canvas_data
+            ))
+            await conn.commit()
+
+    async def get_user_templates(self) -> List[Dict[str, Any]]:
+        """Get all user-created templates"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = await conn.execute("""
+                SELECT id, name, description, thumbnail, canvas_id, session_id,
+                       messages, canvas_data, created_at, updated_at
+                FROM user_templates
+                ORDER BY created_at DESC
+            """)
+            rows = await cursor.fetchall()
+            
+            # Convert rows to dict and parse JSON fields
+            templates = []
+            for row in rows:
+                template = dict(row)
+                # Parse JSON fields
+                if template.get('messages'):
+                    try:
+                        template['messages'] = json.loads(template['messages'])
+                    except:
+                        template['messages'] = []
+                if template.get('canvas_data'):
+                    try:
+                        template['canvas_data'] = json.loads(template['canvas_data'])
+                    except:
+                        template['canvas_data'] = {}
+                
+                # Format for compatibility with existing template structure
+                template['category'] = 'User Created'
+                template['model'] = 'custom'
+                template['provider'] = 'user'
+                
+                templates.append(template)
+            
+            return templates
+
+    async def delete_user_template(self, template_id: str):
+        """Delete a user template"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute("""
+                DELETE FROM user_templates WHERE id = ?
+            """, (template_id,))
+            await conn.commit()
+
 # Create a singleton instance
 db_service = DatabaseService()
 

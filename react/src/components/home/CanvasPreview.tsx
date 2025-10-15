@@ -14,11 +14,11 @@ type CanvasPreviewProps = {
     handleDeleteCanvas: () => void
 }
 
-const CanvasPreview: React.FC<CanvasPreviewProps> = ({ 
-    canvas, 
-    index, 
+const CanvasPreview: React.FC<CanvasPreviewProps> = ({
+    canvas,
+    index,
     handleCanvasClick,
-    handleDeleteCanvas 
+    handleDeleteCanvas
 }) => {
     const { t } = useTranslation()
     const [isDeleting, setIsDeleting] = useState(false)
@@ -26,7 +26,7 @@ const CanvasPreview: React.FC<CanvasPreviewProps> = ({
     const handleDelete = async (e: React.MouseEvent) => {
         e.stopPropagation()
         if (!confirm('Are you sure you want to delete this canvas?')) return
-        
+
         setIsDeleting(true)
         try {
             await deleteCanvas(canvas.id)
