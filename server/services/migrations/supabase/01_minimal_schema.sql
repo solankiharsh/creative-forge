@@ -114,6 +114,8 @@ CREATE TABLE IF NOT EXISTS user_templates (
     thumbnail TEXT,
     canvas_id TEXT,
     session_id TEXT,
+    messages TEXT, -- Chat messages associated with template
+    canvas_data TEXT, -- Template configuration and workflow data (JSON)
     category TEXT,
     tags JSONB DEFAULT '[]',
     is_public BOOLEAN DEFAULT FALSE,

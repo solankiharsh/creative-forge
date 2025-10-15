@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select'
 import { Card, CardContent } from '@/components/ui/card'
 import { toast } from 'sonner'
+import { useQueryClient } from '@tanstack/react-query'
 
 export const Route = createFileRoute('/template/new')({
     component: CreateTemplatePage,
@@ -34,6 +35,7 @@ interface Tag {
 
 function CreateTemplatePage() {
     const navigate = useNavigate()
+    const queryClient = useQueryClient()
     const [templateName, setTemplateName] = useState('')
     const [selectedModel, setSelectedModel] = useState('')
     const [promptPlaceholder, setPromptPlaceholder] = useState('')
@@ -153,6 +155,10 @@ function CreateTemplatePage() {
             }
 
             const result = await response.json()
+
+            // Invalidate the templates cache to force refetch
+            queryClient.invalidateQueries({ queryKey: ['templates'] })
+
             toast.success('Template created successfully!')
             navigate({ to: '/templates' })
         } catch (error) {
