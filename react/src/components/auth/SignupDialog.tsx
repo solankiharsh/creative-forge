@@ -71,35 +71,7 @@ export function SignupDialog({ onClose, onSwitchToLogin }: SignupDialogProps) {
     }
 
     return (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden relative">
-                {/* Close button */}
-                <button
-                    onClick={onClose}
-                    className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors z-10"
-                    aria-label="Close"
-                >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-
-                <div className="p-8">
-                    {/* User Icon */}
-                    <div className="flex justify-center mb-6">
-                        <div className="bg-gray-900 rounded-2xl p-4">
-                            <User className="w-8 h-8 text-white" />
-                        </div>
-                    </div>
-
-                    {/* Heading */}
-                    <h2 className="text-2xl font-bold text-center text-gray-900 mb-2">
-                        Create Your Account
-                    </h2>
-                    <p className="text-center text-gray-600 mb-8">
-                        Join Creative Forge and start designing with AI
-                    </p>
-
+        <div>
                     {/* Error/Success Message */}
                     {error && (
                         <div className={`mb-6 p-4 ${error.includes('Check your email') ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} border rounded-lg flex items-start gap-3`}>
@@ -251,14 +223,6 @@ export function SignupDialog({ onClose, onSwitchToLogin }: SignupDialogProps) {
                             </button>
                         </p>
                     </div>
-
-                    {/* Secure Indicator */}
-                    <div className="mt-6 flex items-center justify-center gap-2 text-sm text-gray-500">
-                        <Lock className="w-4 h-4" />
-                        <span>Secure Registration</span>
-                    </div>
-                </div>
-            </div>
         </div>
     )
 }
