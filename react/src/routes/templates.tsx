@@ -91,15 +91,15 @@ function TemplatesPage() {
     const renderTemplateCard = (template: Template, index: number) => (
         <motion.div
             key={template.id}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: index * 0.05 }}
-            whileHover={{ 
-                scale: 1.05, 
-                y: -8,
-                transition: { duration: 0.3, ease: "easeOut" }
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, delay: index * 0.02 }}
+            whileHover={{
+                scale: 1.03,
+                y: -6,
+                transition: { duration: 0.2, ease: [0.4, 0, 0.2, 1] }
             }}
-            className="border border-gray-200 rounded-xl cursor-pointer hover:border-gray-300 transition-all duration-300 hover:shadow-2xl relative group overflow-hidden bg-white"
+            className="border border-gray-200 rounded-xl cursor-pointer hover:border-gray-300 transition-all duration-200 hover:shadow-2xl relative group overflow-hidden bg-white"
             onClick={() => handleTemplateClick(template.id)}
         >
             {/* Creator badge */}

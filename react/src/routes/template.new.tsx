@@ -22,7 +22,8 @@ export const Route = createFileRoute('/template/new')({
 
 interface ModelInfo {
     provider: string
-    model: string
+    model?: string
+    id?: string
     type: string
 }
 
@@ -43,17 +44,16 @@ function CreateTemplatePage() {
     const [promptContent, setPromptContent] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [models, setModels] = useState<ModelInfo[]>([])
+    const [modelType, setModelType] = useState<'image' | 'video'>('image')
 
     useEffect(() => {
-        // Fetch available image models
+        // Fetch available image and video models from tools API
         const fetchModels = async () => {
             try {
-                const response = await fetch('/api/list_models')
+                const response = await fetch('/api/list_tools')
                 if (response.ok) {
                     const allModels = await response.json()
-                    // Filter for image models only
-                    const imageModels = allModels.filter((m: ModelInfo) => m.type === 'image')
-                    setModels(imageModels)
+                    setModels(allModels)
                 }
             } catch (error) {
                 console.error('Error fetching models:', error)
@@ -61,6 +61,9 @@ function CreateTemplatePage() {
         }
         fetchModels()
     }, [])
+
+    // Filter models by selected type
+    const filteredModels = models.filter(m => m.type === modelType)
 
     const handleCoverUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0]
@@ -114,14 +117,19 @@ function CreateTemplatePage() {
         setIsSubmitting(true)
 
         try {
-            const [provider, model] = selectedModel.split(' · ')
+            // Find the selected model details
+            const selectedModelInfo = models.find(m => m.id === selectedModel)
+            if (!selectedModelInfo) {
+                toast.error('Invalid model selection')
+                return
+            }
 
             const templateData = {
                 name: templateName,
                 description: promptPlaceholder || 'Custom template',
                 category: tags.length > 0 ? tags[0].name : 'Custom',
-                model: model,
-                provider: provider,
+                model: selectedModelInfo.id,
+                provider: selectedModelInfo.provider,
                 thumbnail: coverImage || undefined,
                 workflow: {
                     prompt_template: promptContent,
@@ -130,6 +138,7 @@ function CreateTemplatePage() {
                 },
                 is_public: visibility === 'public',
                 tags: tags.map(t => t.name),
+                model_type: modelType, // Add model type to template data
             }
 
             const response = await fetch('/api/templates/create', {
@@ -193,28 +202,63 @@ function CreateTemplatePage() {
                             />
                         </div>
 
-                        {/* Model Selection */}
-                        <div className="mb-4 grid grid-cols-2 gap-4">
-                            <div>
-                                <Label className="text-sm font-medium mb-2 block">
-                                    Model <span className="text-red-500">*</span>
-                                </Label>
-                                <Select value={selectedModel} onValueChange={setSelectedModel}>
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Please select a model" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {models.map((model) => (
-                                            <SelectItem
-                                                key={`${model.provider}-${model.model}`}
-                                                value={`${model.provider} · ${model.model}`}
-                                            >
-                                                {model.provider} · {model.model}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                        {/* Model Type Selection */}
+                        <div className="mb-4">
+                            <Label className="text-sm font-medium mb-2 block">
+                                Model Type <span className="text-red-500">*</span>
+                            </Label>
+                            <div className="flex gap-2">
+                                <Button
+                                    type="button"
+                                    variant={modelType === 'image' ? 'default' : 'outline'}
+                                    className={`flex-1 ${modelType === 'image' ? 'bg-gray-900 hover:bg-gray-800' : ''}`}
+                                    onClick={() => {
+                                        setModelType('image')
+                                        setSelectedModel('') // Reset model selection
+                                    }}
+                                >
+                                    🖼️ Image
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant={modelType === 'video' ? 'default' : 'outline'}
+                                    className={`flex-1 ${modelType === 'video' ? 'bg-gray-900 hover:bg-gray-800' : ''}`}
+                                    onClick={() => {
+                                        setModelType('video')
+                                        setSelectedModel('') // Reset model selection
+                                    }}
+                                >
+                                    🎥 Video
+                                </Button>
                             </div>
+                        </div>
+
+                        {/* Model Selection */}
+                        <div className="mb-4">
+                            <Label className="text-sm font-medium mb-2 block">
+                                Model <span className="text-red-500">*</span>
+                            </Label>
+                            <Select value={selectedModel} onValueChange={setSelectedModel}>
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Please select a model" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {filteredModels.length > 0 ? (
+                                        filteredModels.map((model) => (
+                                            <SelectItem
+                                                key={model.id}
+                                                value={model.id}
+                                            >
+                                                {model.provider} · {model.id}
+                                            </SelectItem>
+                                        ))
+                                    ) : (
+                                        <SelectItem value="no-models" disabled>
+                                            No {modelType} models available
+                                        </SelectItem>
+                                    )}
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         {/* Prompt Placeholder */}
