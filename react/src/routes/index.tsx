@@ -296,27 +296,25 @@ function Home() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5 }}
-                className='text-center'
+                className='text-center max-w-5xl mx-auto'
               >
                 <p className='text-slate-600 mb-4 text-lg'>Ready to turn your ideas into art?</p>
-                <div className='bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-xl border border-slate-200/50 max-w-5xl mx-auto'>
-                  <ChatTextarea
-                    className='w-full'
-                    messages={[]}
-                    onSendMessages={(messages, configs) => {
-                      createCanvasMutation({
-                        name: t('home:newCanvas'),
-                        canvas_id: nanoid(),
-                        messages: messages,
-                        session_id: nanoid(),
-                        text_model: configs.textModel,
-                        tool_list: configs.toolList,
-                        system_prompt: localStorage.getItem('system_prompt') || DEFAULT_SYSTEM_PROMPT,
-                      })
-                    }}
-                    pending={isPending}
-                  />
-                </div>
+                <ChatTextarea
+                  className='w-full'
+                  messages={[]}
+                  onSendMessages={(messages, configs) => {
+                    createCanvasMutation({
+                      name: t('home:newCanvas'),
+                      canvas_id: nanoid(),
+                      messages: messages,
+                      session_id: nanoid(),
+                      text_model: configs.textModel,
+                      tool_list: configs.toolList,
+                      system_prompt: localStorage.getItem('system_prompt') || DEFAULT_SYSTEM_PROMPT,
+                    })
+                  }}
+                  pending={isPending}
+                />
               </motion.div>
             </div>
           </section>
