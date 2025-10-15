@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as AssetsRouteImport } from './routes/assets'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TemplateNewRouteImport } from './routes/template.new'
 import { Route as TemplateIdRouteImport } from './routes/template.$id'
 import { Route as CanvasIdRouteImport } from './routes/canvas.$id'
 import { Route as CanvasSharedShareIdRouteImport } from './routes/canvas.shared.$shareId'
@@ -29,6 +30,11 @@ const AssetsRoute = AssetsRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TemplateNewRoute = TemplateNewRouteImport.update({
+  id: '/template/new',
+  path: '/template/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TemplateIdRoute = TemplateIdRouteImport.update({
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/templates': typeof TemplatesRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
+  '/template/new': typeof TemplateNewRoute
   '/canvas/shared/$shareId': typeof CanvasSharedShareIdRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/templates': typeof TemplatesRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
+  '/template/new': typeof TemplateNewRoute
   '/canvas/shared/$shareId': typeof CanvasSharedShareIdRoute
 }
 export interface FileRoutesById {
@@ -70,6 +78,7 @@ export interface FileRoutesById {
   '/templates': typeof TemplatesRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
+  '/template/new': typeof TemplateNewRoute
   '/canvas/shared/$shareId': typeof CanvasSharedShareIdRoute
 }
 export interface FileRouteTypes {
@@ -80,6 +89,7 @@ export interface FileRouteTypes {
     | '/templates'
     | '/canvas/$id'
     | '/template/$id'
+    | '/template/new'
     | '/canvas/shared/$shareId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -88,6 +98,7 @@ export interface FileRouteTypes {
     | '/templates'
     | '/canvas/$id'
     | '/template/$id'
+    | '/template/new'
     | '/canvas/shared/$shareId'
   id:
     | '__root__'
@@ -96,6 +107,7 @@ export interface FileRouteTypes {
     | '/templates'
     | '/canvas/$id'
     | '/template/$id'
+    | '/template/new'
     | '/canvas/shared/$shareId'
   fileRoutesById: FileRoutesById
 }
@@ -105,6 +117,7 @@ export interface RootRouteChildren {
   TemplatesRoute: typeof TemplatesRoute
   CanvasIdRoute: typeof CanvasIdRoute
   TemplateIdRoute: typeof TemplateIdRoute
+  TemplateNewRoute: typeof TemplateNewRoute
   CanvasSharedShareIdRoute: typeof CanvasSharedShareIdRoute
 }
 
@@ -129,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/template/new': {
+      id: '/template/new'
+      path: '/template/new'
+      fullPath: '/template/new'
+      preLoaderRoute: typeof TemplateNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/template/$id': {
@@ -161,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   TemplatesRoute: TemplatesRoute,
   CanvasIdRoute: CanvasIdRoute,
   TemplateIdRoute: TemplateIdRoute,
+  TemplateNewRoute: TemplateNewRoute,
   CanvasSharedShareIdRoute: CanvasSharedShareIdRoute,
 }
 export const routeTree = rootRouteImport
