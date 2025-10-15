@@ -1,69 +1,79 @@
-import { ListCanvasesResponse } from '@/api/canvas'
-import { useNavigate } from '@tanstack/react-router'
+import { ListCanvasesResponse, deleteCanvas } from '@/api/canvas'
 import { motion } from 'motion/react'
-import { Pen, ImageIcon, Calendar, ArrowRight } from 'lucide-react'
+import { Pen, ImageIcon, Calendar, Trash2 } from 'lucide-react'
 import { formatDate } from '@/utils/formatDate'
+import { Button } from '@/components/ui/button'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { useTranslation } from 'react-i18next'
 
 type CanvasPreviewProps = {
     canvas: ListCanvasesResponse
     index: number
+    handleCanvasClick: () => void
+    handleDeleteCanvas: () => void
 }
 
-const CanvasPreview: React.FC<CanvasPreviewProps> = ({ canvas, index }) => {
-    const navigate = useNavigate()
+const CanvasPreview: React.FC<CanvasPreviewProps> = ({ 
+    canvas, 
+    index, 
+    handleCanvasClick,
+    handleDeleteCanvas 
+}) => {
+    const { t } = useTranslation()
+    const [isDeleting, setIsDeleting] = useState(false)
 
-    const handleCanvasClick = () => {
-        navigate({
-            to: '/canvas/$id',
-            params: { id: canvas.id },
-        })
+    const handleDelete = async (e: React.MouseEvent) => {
+        e.stopPropagation()
+        if (!confirm('Are you sure you want to delete this canvas?')) return
+        
+        setIsDeleting(true)
+        try {
+            await deleteCanvas(canvas.id)
+            handleDeleteCanvas()
+            toast.success(t('canvas:messages.canvasDeleted', 'Canvas deleted'))
+        } catch (error) {
+            toast.error(t('canvas:messages.failedToDelete', 'Failed to delete canvas'))
+        } finally {
+            setIsDeleting(false)
+        }
     }
 
     return (
         <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: index * 0.05 }}
-            className="group bg-white rounded-xl border border-slate-200 hover:border-slate-300 transition-all duration-300 hover:shadow-lg cursor-pointer overflow-hidden"
-            onClick={handleCanvasClick}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: index * 0.1 }}
+            className="border border-primary/20 rounded-xl cursor-pointer hover:border-primary/40 transition-all duration-300 hover:shadow-md hover:bg-primary/5 active:scale-99 relative group"
         >
-            {/* Thumbnail */}
-            <div className="relative h-32 bg-gradient-to-br from-slate-50 to-slate-100">
+            <Button
+                variant="secondary"
+                size="icon"
+                className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10"
+                onClick={handleDelete}
+                disabled={isDeleting}
+            >
+                <Trash2 className="w-4 h-4" />
+            </Button>
+
+            <div
+                className="p-3 flex flex-col gap-2"
+                onClick={handleCanvasClick}
+            >
                 {canvas.thumbnail ? (
                     <img
                         src={canvas.thumbnail}
                         alt={canvas.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-40 object-cover rounded-lg"
                     />
                 ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-green-500 to-teal-600 flex items-center justify-center">
-                            <Pen className="w-6 h-6 text-white" />
-                        </div>
+                    <div className="w-full h-40 bg-primary/10 rounded-lg flex items-center justify-center">
+                        <ImageIcon className="w-10 h-10 opacity-10" />
                     </div>
                 )}
-
-                {/* Hover overlay */}
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all duration-300 flex items-center justify-center">
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                        <div className="w-8 h-8 rounded-full bg-white/90 flex items-center justify-center">
-                            <ArrowRight className="w-4 h-4 text-slate-700" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Content */}
-            <div className="p-4">
-                <div className="flex items-start justify-between mb-2">
-                    <h3 className="font-semibold text-slate-900 text-sm truncate flex-1">
-                        {canvas.name}
-                    </h3>
-                </div>
-
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <Calendar className="w-3 h-3" />
-                    <span>{formatDate(canvas.created_at)}</span>
+                <div className="flex flex-col">
+                    <h3 className="text-lg font-bold">{canvas.name}</h3>
+                    <p className="text-sm text-gray-500">{formatDate(canvas.created_at)}</p>
                 </div>
             </div>
         </motion.div>
