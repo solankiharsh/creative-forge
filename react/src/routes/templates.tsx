@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Sparkles, Trash2 } from 'lucide-react'
+import { Sparkles, Trash2, RefreshCcw } from 'lucide-react'
 import TopMenu from '@/components/TopMenu'
 import { motion, AnimatePresence } from 'motion/react'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -30,9 +30,16 @@ function TemplatesPage() {
     const { data: templates = [], isLoading, refetch } = useQuery({
         queryKey: ['templates'],
         queryFn: async () => {
+            console.log('🔍 Fetching templates...')
             const response = await fetch('/api/templates/list_templates')
-            if (!response.ok) throw new Error('Failed to fetch templates')
-            return response.json() as Promise<Template[]>
+            console.log('📡 Response status:', response.status)
+            if (!response.ok) {
+                console.error('❌ Failed to fetch templates:', response.status)
+                throw new Error('Failed to fetch templates')
+            }
+            const data = await response.json()
+            console.log('✅ Templates received:', data)
+            return data as Template[]
         },
     })
 
@@ -62,7 +69,7 @@ function TemplatesPage() {
 
     const handleDeleteTemplate = (templateId: string, e: React.MouseEvent) => {
         e.stopPropagation() // Prevent triggering the card click
-        
+
         if (window.confirm(t('templates:deleteConfirm', 'Are you sure you want to delete this template?'))) {
             deleteMutation.mutate(templateId)
         }
@@ -75,14 +82,29 @@ function TemplatesPage() {
 
                 {/* Explore Section - matching Jaaz layout */}
                 <div className="flex flex-col px-10 mt-10 gap-4 select-none max-w-[1200px] mx-auto">
-                    <motion.span
-                        className="text-2xl font-bold"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5 }}
-                    >
-                        {t('templates:explore', 'Explore')}
-                    </motion.span>
+                    <div className="flex items-center justify-between">
+                        <motion.span
+                            className="text-2xl font-bold"
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.5 }}
+                        >
+                            {t('templates:explore', 'Explore')}
+                        </motion.span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                queryClient.invalidateQueries({ queryKey: ['templates'] })
+                                refetch()
+                                toast.info('Refreshing templates...')
+                            }}
+                            className="gap-2"
+                        >
+                            <RefreshCcw className="h-4 w-4" />
+                            Refresh
+                        </Button>
+                    </div>
 
                     <AnimatePresence>
                         {isLoading ? (
@@ -117,7 +139,7 @@ function TemplatesPage() {
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         )}
-                                        
+
                                         <div className="p-3 flex flex-col gap-2">
                                             {template.thumbnail ? (
                                                 <img
