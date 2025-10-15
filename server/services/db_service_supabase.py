@@ -189,17 +189,37 @@ class SupabaseDatabaseService:
             )
     
     async def get_canvas_data(self, id: str) -> Optional[Dict[str, Any]]:
-        """Get canvas data"""
+        """Get canvas data with sessions"""
         pool = await self._get_pool()
         
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT data FROM canvases WHERE id = $1",
+                "SELECT data, name, is_public, share_id, cover_image FROM canvases WHERE id = $1",
                 id
             )
-            if row and row['data']:
-                return json.loads(row['data']) if isinstance(row['data'], str) else row['data']
-            return None
+            
+            if not row:
+                return None
+            
+            # Get sessions for this canvas
+            sessions = await self.list_sessions(id)
+            
+            # Parse data if it's a string
+            data = row['data']
+            if isinstance(data, str):
+                try:
+                    data = json.loads(data)
+                except:
+                    data = {}
+            
+            return {
+                'data': data or {},
+                'name': row['name'],
+                'sessions': sessions or [],
+                'is_public': row['is_public'],
+                'share_id': row['share_id'],
+                'cover_image': row['cover_image']
+            }
     
     async def rename_canvas(self, id: str, name: str):
         """Rename a canvas"""
