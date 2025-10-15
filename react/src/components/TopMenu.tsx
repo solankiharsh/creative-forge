@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from '@tanstack/react-router'
 import { LOGO_URL } from '@/constants'
 import { cn } from '@/lib/utils'
+import { UserMenu } from '@/components/auth'
 
 export default function TopMenu({
   middle,
@@ -89,6 +90,9 @@ export default function TopMenu({
         >
           <Settings className="size-5" />
         </Button>
+
+        {/* User Menu */}
+        <UserMenu />
       </div>
     </motion.div>
   )
