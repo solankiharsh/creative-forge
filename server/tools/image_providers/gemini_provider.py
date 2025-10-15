@@ -1,0 +1,269 @@
+"""
+Gemini Image Provider
+Implements image generation using Google's Gemini 2.5 Flash Image (Nano Banana)
+Supports up to 3 input images for image-to-image generation
+"""
+
+import os
+import base64
+from typing import Optional, Any, Dict, List
+from .image_base_provider import ImageProviderBase
+from ..utils.image_utils import get_image_info_and_save, generate_image_id
+from services.config_service import FILES_DIR
+from utils.logger_config import logger
+
+
+class GeminiImageProvider(ImageProviderBase):
+    """
+    Gemini 2.5 Flash Image generation provider (Nano Banana)
+    
+    Features:
+    - Supports up to 3 input images per prompt
+    - Each image max 7 MB
+    - Can output up to 10 images per prompt
+    - Supports various aspect ratios (1:1, 16:9, 9:16)
+    - Image-to-image transformation
+    - Style consistency across images
+    """
+
+    async def generate(
+        self,
+        prompt: str,
+        model: str,
+        aspect_ratio: str = "1:1",
+        input_images: Optional[list[str]] = None,
+        **kwargs: Any,
+    ) -> tuple[str, int, int, str]:
+        """
+        Generate image using Gemini 2.5 Flash Image API
+
+        Args:
+            prompt: Text description
+            model: Model name (gemini-2.5-flash-image-preview)
+            aspect_ratio: Image aspect ratio
+            input_images: Optional list of input images (max 3)
+            
+        Returns:
+            tuple[str, int, int, str]: (mime_type, width, height, filename)
+        """
+        try:
+            import google.generativeai as genai
+        except ImportError:
+            raise Exception(
+                "google.generativeai not available. "
+                "Server must run in Poetry environment. Use: poetry run python main.py"
+            )
+
+        # Get API key
+        api_key = os.getenv("GOOGLE_API_KEY")
+        if not api_key:
+            raise ValueError("GOOGLE_API_KEY environment variable not set")
+
+        genai.configure(api_key=api_key)
+
+        # Map aspect ratio to generation config
+        aspect_ratio_map = {
+            "1:1": "1:1",
+            "16:9": "16:9",
+            "9:16": "9:16",
+            "4:3": "4:3",
+            "3:4": "3:4",
+        }
+        
+        gemini_aspect_ratio = aspect_ratio_map.get(aspect_ratio, "1:1")
+
+        # Prepare generation config
+        generation_config = {
+            "temperature": kwargs.get("temperature", 1.0),
+            "top_p": kwargs.get("top_p", 0.95),
+            "top_k": kwargs.get("top_k", 40),
+            "max_output_tokens": 8192,
+            "response_mime_type": "text/plain",
+        }
+
+        # Initialize model
+        model_instance = genai.GenerativeModel(
+            model_name=model,
+            generation_config=generation_config,
+        )
+
+        # Prepare content for generation
+        content_parts = []
+
+        # Add input images if provided (max 3)
+        if input_images and len(input_images) > 0:
+            num_images = min(len(input_images), 3)  # Max 3 images
+            logger.info(f"🖼️  Using {num_images} input images for Gemini generation")
+            
+            for i, image_data in enumerate(input_images[:3]):
+                try:
+                    # Handle base64 data URLs
+                    if image_data.startswith('data:image/'):
+                        # Extract mime type and base64 data
+                        mime_part, base64_data = image_data.split(',', 1)
+                        mime_type = mime_part.split(':')[1].split(';')[0]
+                        
+                        # Decode base64
+                        image_bytes = base64.b64decode(base64_data)
+                        
+                        # Add to content
+                        content_parts.append({
+                            "mime_type": mime_type,
+                            "data": base64.b64encode(image_bytes).decode('utf-8')
+                        })
+                    else:
+                        # It's a file path
+                        file_path = os.path.join(FILES_DIR, image_data)
+                        if not os.path.exists(file_path):
+                            logger.warning(f"Input image not found: {file_path}")
+                            continue
+                        
+                        # Read and encode image
+                        with open(file_path, 'rb') as f:
+                            image_bytes = f.read()
+                        
+                        # Determine mime type from extension
+                        ext = os.path.splitext(image_data)[1].lower()
+                        mime_map = {
+                            '.png': 'image/png',
+                            '.jpg': 'image/jpeg',
+                            '.jpeg': 'image/jpeg',
+                            '.webp': 'image/webp',
+                        }
+                        mime_type = mime_map.get(ext, 'image/jpeg')
+                        
+                        content_parts.append({
+                            "mime_type": mime_type,
+                            "data": base64.b64encode(image_bytes).decode('utf-8')
+                        })
+                    
+                    logger.info(f"  ✅ Added input image {i+1}/{num_images}")
+                    
+                except Exception as e:
+                    logger.error(f"  ❌ Failed to process input image {i+1}: {e}")
+                    continue
+
+        # Add text prompt
+        content_parts.append(prompt)
+
+        logger.info(f"🎨 Generating with Gemini 2.5 Flash Image (Nano Banana)")
+        logger.info(f"   Prompt: {prompt[:100]}...")
+        logger.info(f"   Aspect Ratio: {gemini_aspect_ratio}")
+        logger.info(f"   Input Images: {len([p for p in content_parts if isinstance(p, dict)])}")
+
+        # Generate image
+        try:
+            response = model_instance.generate_content(content_parts)
+            
+            logger.info(f"✅ Gemini generation complete")
+            logger.info(f"   Response type: {type(response)}")
+            logger.info(f"   Response attributes: {[attr for attr in dir(response) if not attr.startswith('_')]}")
+            
+            # Gemini 2.5 Flash Image returns image data in parts[0].inline_data
+            # NOT as text like text-generation models
+            if not response.parts:
+                raise Exception("Gemini returned no parts in response")
+            
+            logger.info(f"   Parts count: {len(response.parts)}")
+            
+            # Log details about ALL parts to find which one has the image
+            for i, part in enumerate(response.parts):
+                logger.info(f"   Part {i}: type={type(part)}, has_inline_data={hasattr(part, 'inline_data')}")
+                if hasattr(part, 'inline_data') and part.inline_data:
+                    if hasattr(part.inline_data, 'data'):
+                        data_len = len(part.inline_data.data) if part.inline_data.data else 0
+                        logger.info(f"      inline_data: mime_type='{part.inline_data.mime_type if hasattr(part.inline_data, 'mime_type') else ''}', data_length={data_len}")
+                if hasattr(part, 'text') and part.text:
+                    logger.info(f"      text: {len(part.text)} chars")
+            
+            # Find the part with actual image data (non-zero bytes)
+            image_part = None
+            for part in response.parts:
+                if hasattr(part, 'inline_data') and part.inline_data:
+                    if hasattr(part.inline_data, 'data') and part.inline_data.data and len(part.inline_data.data) > 0:
+                        image_part = part
+                        logger.info(f"   ✅ Found image data in part with {len(part.inline_data.data)} bytes")
+                        break
+            
+            if not image_part:
+                # Fallback: try to get text if no inline_data
+                if hasattr(response, 'text'):
+                    logger.warning("No inline_data found, trying text response")
+                    result_text = response.text.strip()
+                    image_id = generate_image_id()
+                    mime_type, width, height, extension = await get_image_info_and_save(
+                        result_text,
+                        os.path.join(FILES_DIR, f'{image_id}'),
+                        is_b64=True,
+                    )
+                    filename = f'{image_id}.{extension}'
+                    return mime_type, width, height, filename
+                else:
+                    raise Exception("No inline_data or text found in Gemini response")
+            
+            # Get the image data from the found image part
+            inline_data = image_part.inline_data
+            mime_type = inline_data.mime_type
+            image_data = inline_data.data
+            
+            logger.info(f"   Retrieved image: {mime_type}, data type: {type(image_data)}, length: {len(image_data)} bytes")
+            
+            # Gemini returns RAW binary image data, not base64
+            # PNG files start with: \x89PNG\r\n\x1a\n
+            # JPEG files start with: \xff\xd8\xff
+            if isinstance(image_data, bytes):
+                # Check if it's already raw image data (PNG/JPEG magic bytes)
+                is_png = image_data[:8] == b'\x89PNG\r\n\x1a\n'
+                is_jpeg = image_data[:3] == b'\xff\xd8\xff'
+                
+                if is_png or is_jpeg:
+                    logger.info(f"   ✅ Data is raw {'PNG' if is_png else 'JPEG'} image: {len(image_data)} bytes")
+                    image_bytes = image_data
+                else:
+                    # Maybe it's base64? Try decoding
+                    try:
+                        decoded = base64.b64decode(image_data)
+                        logger.info(f"   Decoded base64 bytes: {len(image_data)} -> {len(decoded)} bytes")
+                        image_bytes = decoded
+                    except Exception:
+                        logger.info(f"   Using data as-is: {len(image_data)} bytes")
+                        image_bytes = image_data
+            elif isinstance(image_data, str):
+                logger.info("   Decoding base64 string to bytes")
+                image_bytes = base64.b64decode(image_data)
+            else:
+                raise Exception(f"Unexpected data type from Gemini: {type(image_data)}")
+            
+            # Determine file extension from mime type
+            extension_map = {
+                'image/png': 'png',
+                'image/jpeg': 'jpg',
+                'image/jpg': 'jpg',
+                'image/webp': 'webp',
+            }
+            extension = extension_map.get(mime_type, 'png')
+            
+            # Generate filename and save directly
+            image_id = generate_image_id()
+            filename = f'{image_id}.{extension}'
+            file_path = os.path.join(FILES_DIR, filename)
+            
+            # Write image bytes directly to file
+            logger.info(f"   Writing {len(image_bytes)} bytes to {file_path}")
+            with open(file_path, 'wb') as f:
+                f.write(image_bytes)
+            
+            # Get image dimensions
+            from PIL import Image
+            with Image.open(file_path) as img:
+                width, height = img.size
+            
+            logger.info(f"✅ Image saved: {filename} ({width}x{height})")
+            
+            return mime_type, width, height, filename
+
+        except Exception as e:
+            logger.error(f'❌ Gemini generation error: {e}')
+            logger.exception("Full traceback:")
+            raise Exception(f'Gemini 2.5 Flash Image generation failed: {str(e)}')
+

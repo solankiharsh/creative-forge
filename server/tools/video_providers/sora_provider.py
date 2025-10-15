@@ -58,14 +58,19 @@ class SoraVideoProvider(VideoProviderBase, provider_name="openai"):
         aspect_map = {
             "16:9": "landscape",
             "16/9": "landscape",
+            "21:9": "landscape",  # Ultra-wide, map to landscape
             "9:16": "portrait",
             "9/16": "portrait",
             "1:1": "square",
             "1/1": "square",
             "4:3": "landscape",
-            "4/3": "landscape", 
+            "4/3": "landscape",
+            "5:4": "landscape",  # Near-square landscape
             "3:4": "portrait",
             "3/4": "portrait",
+            "4:5": "portrait",  # Near-square portrait
+            "3:2": "landscape",
+            "2:3": "portrait",
         }
         
         orientation = aspect_map.get(aspect_ratio, "landscape")

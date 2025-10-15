@@ -27,6 +27,8 @@ const CanvasPopbarWrapper = () => {
       return
     }
 
+    const selectedCount = Object.keys(selectedIds).length
+
     const selectedImages = elements.filter(
       (element) => element.type === 'image' && selectedIds[element.id]
     ) as ExcalidrawImageElement[]
@@ -36,7 +38,6 @@ const CanvasPopbarWrapper = () => {
     setShowAddToChat(hasSelectedImages)
 
     // Check if the selected count is greater than 2
-    const selectedCount = Object.keys(selectedIds).length
     setShowMagicGenerate(selectedCount >= 2)
 
     // If there are no selected images and the selected count is less than 2, hide the pop-up
@@ -65,7 +66,7 @@ const CanvasPopbarWrapper = () => {
       (element) => selectedIds[element.id] && element.index !== null
     ) as OrderedExcalidrawElement[]
 
-    // Calculate the position: if there are images, based on the images; otherwise, based on all selected elements
+    // Calculate the position: if there are images, use images; otherwise, use all selected elements
     let centerX: number
     let bottomY: number
 

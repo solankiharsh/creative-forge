@@ -21,6 +21,7 @@ from nanoid import generate
 import random
 from utils.canvas import find_next_best_element_position
 from utils.logger_config import logger
+from tools.utils.image_canvas_utils import extract_frame_metadata, calculate_fitted_dimensions
 
 
 class CanvasLockManager:
@@ -45,7 +46,8 @@ canvas_lock_manager = CanvasLockManager()
 async def save_video_to_canvas(
     session_id: str,
     canvas_id: str,
-    video_url: str
+    video_url: str,
+    frame_metadata: Optional[Dict[str, Any]] = None
 ) -> Tuple[str, Dict[str, Any], Dict[str, Any]]:
     """
     Download video, save to files, create canvas element and return data
@@ -54,6 +56,7 @@ async def save_video_to_canvas(
         session_id: Session ID for notifications
         canvas_id: Canvas ID to add video element
         video_url: URL to download video from
+        frame_metadata: Optional frame metadata for positioning within a frame
 
     Returns:
         Tuple of (filename, file_data, new_video_element)
@@ -91,6 +94,8 @@ async def save_video_to_canvas(
                 "width": width,
                 "height": height,
             },
+            None,  # canvas_data will be fetched inside generate_new_video_element
+            frame_metadata,
         )
 
         # Update canvas data
@@ -160,7 +165,8 @@ async def process_video_result(
     video_url: str,
     session_id: str,
     canvas_id: str,
-    provider_name: str = ""
+    provider_name: str = "",
+    frame_metadata: Optional[Dict[str, Any]] = None
 ) -> str:
     """
     Complete video processing pipeline: save, update canvas, notify
@@ -170,6 +176,7 @@ async def process_video_result(
         session_id: Session ID for notifications
         canvas_id: Canvas ID to add video element
         provider_name: Name of the provider (for logging)
+        frame_metadata: Optional frame metadata for positioning within a frame
 
     Returns:
         Success message with video link
@@ -179,7 +186,8 @@ async def process_video_result(
         filename, file_data, new_video_element = await save_video_to_canvas(
             session_id=session_id,
             canvas_id=canvas_id,
-            video_url=video_url
+            video_url=video_url,
+            frame_metadata=frame_metadata
         )
 
         # Send completion notification
@@ -270,23 +278,60 @@ async def generate_new_video_element(
     fileid: str,
     video_data: Dict[str, Any],
     canvas_data: Optional[Dict[str, Any]] = None,
+    frame_metadata: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Generate new video element for canvas"""
+    """Generate new video element for canvas
+    
+    Args:
+        canvas_id: Canvas ID
+        fileid: File ID
+        video_data: Video data with width and height
+        canvas_data: Canvas data (optional, will be fetched if not provided)
+        frame_metadata: Frame metadata for positioning (optional)
+    """
     if canvas_data is None:
         canvas = await db_service.get_canvas_data(canvas_id)
         if canvas is None:
             canvas = {"data": {}}
         canvas_data = canvas.get("data", {})
 
-    new_x, new_y = await find_next_best_element_position(canvas_data)
+    # Determine position and dimensions
+    if frame_metadata:
+        # Use frame position and fit content to frame
+        new_x = frame_metadata['frame_x']
+        new_y = frame_metadata['frame_y']
+        
+        # Calculate fitted dimensions
+        content_width = video_data.get("width", 0)
+        content_height = video_data.get("height", 0)
+        frame_width = frame_metadata['frame_width']
+        frame_height = frame_metadata['frame_height']
+        
+        fitted_width, fitted_height = calculate_fitted_dimensions(
+            content_width, content_height, frame_width, frame_height
+        )
+        
+        # Center the content within the frame
+        new_x += (frame_width - fitted_width) / 2
+        new_y += (frame_height - fitted_height) / 2
+        
+        final_width = fitted_width
+        final_height = fitted_height
+        
+        logger.info(f"📐 Frame positioning for video: x={new_x}, y={new_y}, w={final_width}, h={final_height}")
+    else:
+        # Auto-position
+        new_x, new_y = await find_next_best_element_position(canvas_data)
+        final_width = video_data.get("width", 0)
+        final_height = video_data.get("height", 0)
 
     return {
         "type": "video",
         "id": fileid,
         "x": new_x,
         "y": new_y,
-        "width": video_data.get("width", 0),
-        "height": video_data.get("height", 0),
+        "width": final_width,
+        "height": final_height,
         "angle": 0,
         "fileId": fileid,
         "strokeColor": "#000000",

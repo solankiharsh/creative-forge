@@ -3,6 +3,7 @@ import CanvasExcali from '@/components/canvas/CanvasExcali'
 import CanvasHeader from '@/components/canvas/CanvasHeader'
 import CanvasMenu from '@/components/canvas/menu'
 import CanvasPopbarWrapper from '@/components/canvas/pop-bar'
+import FrameControlsOverlay from '@/components/canvas/FrameControlsOverlay'
 // VideoCanvasOverlay removed - using native Excalidraw embeddable elements instead
 import ChatInterface from '@/components/chat/Chat'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -92,6 +93,7 @@ function Canvas() {
                   <CanvasExcali canvasId={id} initialData={canvas?.data} />
                   <CanvasMenu />
                   <CanvasPopbarWrapper />
+                  <FrameControlsOverlay canvasId={id} />
                 </div>
               )}
             </div>

@@ -20,10 +20,10 @@ class FileService:
     def __init__(self, user_data_dir: Optional[str] = None):
         """Initialize the file service"""
         if user_data_dir:
-            self.user_data_dir = Path(user_data_dir)
+            self.user_data_dir = Path(user_data_dir).resolve()  # Resolve to absolute path
         else:
             # Default to server/user_data/files
-            self.user_data_dir = Path(__file__).parent.parent / "user_data" / "files"
+            self.user_data_dir = (Path(__file__).parent.parent / "user_data" / "files").resolve()
 
         # Ensure the directory exists
         self.user_data_dir.mkdir(parents=True, exist_ok=True)

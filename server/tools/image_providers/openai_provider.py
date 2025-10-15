@@ -93,6 +93,11 @@ class OpenAIImageProvider(ImageProviderBase):
                     "4:3": "1024x1024",
                     "3:4": "1024x1536",
                     "9:16": "1024x1536",
+                    "2:3": "1024x1536",  # Map to closest supported
+                    "3:2": "1536x1024",  # Map to closest supported
+                    "4:5": "1024x1536",  # Map to closest supported
+                    "5:4": "1536x1024",  # Map to closest supported
+                    "21:9": "1536x1024",  # Map to closest supported (ultra-wide)
                 }
                 size = size_map.get(aspect_ratio, "1024x1024")
 
@@ -170,4 +175,4 @@ class OpenAIImageProvider(ImageProviderBase):
 
     def get_supported_aspect_ratios(self) -> list[str]:
         """Get list of supported aspect ratios"""
-        return ["1:1", "16:9", "4:3", "3:4", "9:16"]
+        return ["1:1", "16:9", "9:16", "4:3", "3:4", "2:3", "3:2", "4:5", "5:4", "21:9"]

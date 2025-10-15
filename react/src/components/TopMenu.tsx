@@ -47,17 +47,28 @@ export default function TopMenu({
         {/* Navigation Links */}
         <div className="flex items-center gap-1">
           <Button
+            variant={window.location.pathname === '/templates' ? 'default' : 'ghost'}
+            size="sm"
+            className={cn(
+              'flex items-center gap-2 font-medium text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2',
+              window.location.pathname === '/templates' && 'bg-blue-600 text-white hover:bg-blue-700'
+            )}
+            onClick={() => navigate({ to: '/templates' })}
+          >
+            <Sparkles className="size-4" />
+            Templates
+          </Button>
+          <Button
             variant={window.location.pathname === '/assets' ? 'default' : 'ghost'}
             size="sm"
             className={cn(
-              'flex items-center gap-2 font-medium rounded-none text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2',
+              'flex items-center gap-2 font-medium text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2',
               window.location.pathname === '/assets' && 'bg-blue-600 text-white hover:bg-blue-700'
             )}
             onClick={() => navigate({ to: '/assets' })}
           >
             <ImageIcon className="size-4" />
             {t('canvas:assets', 'Library')}
-            <ChevronDown className="size-3" />
           </Button>
         </div>
       </div>

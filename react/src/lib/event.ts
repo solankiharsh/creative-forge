@@ -16,6 +16,20 @@ export type TCanvasMagicGenerateEvent = {
   timestamp: string
 }
 
+export type TCanvasFrameGenerateEvent = {
+  frameId: string
+  frameX: number
+  frameY: number
+  frameWidth: number
+  frameHeight: number
+  prompt: string
+  aspectRatio: string
+  duration: number
+  models: any[] // ToolInfo[]
+  textModel: any // Model
+  inputImages?: string[] // Optional uploaded image file IDs
+}
+
 export type TMaterialAddImagesToChatEvent = {
   filePath: string
   fileName: string
@@ -45,6 +59,7 @@ export type TEvents = {
   // ********** Canvas events - Start **********
   'Canvas::AddImagesToChat': TCanvasAddImagesToChatEvent
   'Canvas::MagicGenerate': TCanvasMagicGenerateEvent
+  'Canvas::FrameGenerate': TCanvasFrameGenerateEvent
   // ********** Canvas events - End **********
 
   // ********** Material events - Start **********
