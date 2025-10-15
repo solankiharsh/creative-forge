@@ -17,6 +17,14 @@ server/.env.local
 **/*secret*
 **/*password*
 **/*credentials*
+
+# Backup files
+*.backup
+*.backup_*
+*_backup
+*_backup.*
+*.bak
+*.old
 .venv
 env/
 venv/
