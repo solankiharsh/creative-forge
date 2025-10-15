@@ -37,3 +37,4 @@ test_site_sense*.py
 docs/
 test_scripts/
 tasks/
+*.log
