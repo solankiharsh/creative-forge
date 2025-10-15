@@ -50,23 +50,25 @@ export function UserMenu() {
                     </Button>
                 </div>
 
-                <LoginDialog
-                    open={showLogin}
-                    onOpenChange={setShowLogin}
-                    onSwitchToSignup={() => {
-                        setShowLogin(false)
-                        setShowSignup(true)
-                    }}
-                />
+                {showLogin && (
+                    <LoginDialog
+                        onClose={() => setShowLogin(false)}
+                        onSwitchToSignup={() => {
+                            setShowLogin(false)
+                            setShowSignup(true)
+                        }}
+                    />
+                )}
 
-                <SignupDialog
-                    open={showSignup}
-                    onOpenChange={setShowSignup}
-                    onSwitchToLogin={() => {
-                        setShowSignup(false)
-                        setShowLogin(true)
-                    }}
-                />
+                {showSignup && (
+                    <SignupDialog
+                        onClose={() => setShowSignup(false)}
+                        onSwitchToLogin={() => {
+                            setShowSignup(false)
+                            setShowLogin(true)
+                        }}
+                    />
+                )}
             </>
         )
     }
