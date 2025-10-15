@@ -1,4 +1,5 @@
 import { SocketProvider } from '@/contexts/socket'
+import { AuthProvider } from '@/contexts/AuthContext'
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
@@ -9,9 +10,11 @@ if (!rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement)
   root.render(
     <StrictMode>
-      <SocketProvider>
-        <App />
-      </SocketProvider>
+      <AuthProvider>
+        <SocketProvider>
+          <App />
+        </SocketProvider>
+      </AuthProvider>
     </StrictMode>
   )
 }

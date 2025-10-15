@@ -10,10 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TemplatesRouteImport } from './routes/templates'
-import { Route as KnowledgeRouteImport } from './routes/knowledge'
-import { Route as CustomGptRouteImport } from './routes/custom-gpt'
 import { Route as AssetsRouteImport } from './routes/assets'
-import { Route as Agent_studioRouteImport } from './routes/agent_studio'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TemplateIdRouteImport } from './routes/template.$id'
 import { Route as CanvasIdRouteImport } from './routes/canvas.$id'
@@ -24,24 +21,9 @@ const TemplatesRoute = TemplatesRouteImport.update({
   path: '/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
-const KnowledgeRoute = KnowledgeRouteImport.update({
-  id: '/knowledge',
-  path: '/knowledge',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CustomGptRoute = CustomGptRouteImport.update({
-  id: '/custom-gpt',
-  path: '/custom-gpt',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AssetsRoute = AssetsRouteImport.update({
   id: '/assets',
   path: '/assets',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const Agent_studioRoute = Agent_studioRouteImport.update({
-  id: '/agent_studio',
-  path: '/agent_studio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -67,10 +49,7 @@ const CanvasSharedShareIdRoute = CanvasSharedShareIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/agent_studio': typeof Agent_studioRoute
   '/assets': typeof AssetsRoute
-  '/custom-gpt': typeof CustomGptRoute
-  '/knowledge': typeof KnowledgeRoute
   '/templates': typeof TemplatesRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
@@ -78,10 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/agent_studio': typeof Agent_studioRoute
   '/assets': typeof AssetsRoute
-  '/custom-gpt': typeof CustomGptRoute
-  '/knowledge': typeof KnowledgeRoute
   '/templates': typeof TemplatesRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
@@ -90,10 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/agent_studio': typeof Agent_studioRoute
   '/assets': typeof AssetsRoute
-  '/custom-gpt': typeof CustomGptRoute
-  '/knowledge': typeof KnowledgeRoute
   '/templates': typeof TemplatesRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
@@ -103,10 +76,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/agent_studio'
     | '/assets'
-    | '/custom-gpt'
-    | '/knowledge'
     | '/templates'
     | '/canvas/$id'
     | '/template/$id'
@@ -114,10 +84,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/agent_studio'
     | '/assets'
-    | '/custom-gpt'
-    | '/knowledge'
     | '/templates'
     | '/canvas/$id'
     | '/template/$id'
@@ -125,10 +92,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/agent_studio'
     | '/assets'
-    | '/custom-gpt'
-    | '/knowledge'
     | '/templates'
     | '/canvas/$id'
     | '/template/$id'
@@ -137,10 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  Agent_studioRoute: typeof Agent_studioRoute
   AssetsRoute: typeof AssetsRoute
-  CustomGptRoute: typeof CustomGptRoute
-  KnowledgeRoute: typeof KnowledgeRoute
   TemplatesRoute: typeof TemplatesRoute
   CanvasIdRoute: typeof CanvasIdRoute
   TemplateIdRoute: typeof TemplateIdRoute
@@ -156,32 +117,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/knowledge': {
-      id: '/knowledge'
-      path: '/knowledge'
-      fullPath: '/knowledge'
-      preLoaderRoute: typeof KnowledgeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/custom-gpt': {
-      id: '/custom-gpt'
-      path: '/custom-gpt'
-      fullPath: '/custom-gpt'
-      preLoaderRoute: typeof CustomGptRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/assets': {
       id: '/assets'
       path: '/assets'
       fullPath: '/assets'
       preLoaderRoute: typeof AssetsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/agent_studio': {
-      id: '/agent_studio'
-      path: '/agent_studio'
-      fullPath: '/agent_studio'
-      preLoaderRoute: typeof Agent_studioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -217,10 +157,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  Agent_studioRoute: Agent_studioRoute,
   AssetsRoute: AssetsRoute,
-  CustomGptRoute: CustomGptRoute,
-  KnowledgeRoute: KnowledgeRoute,
   TemplatesRoute: TemplatesRoute,
   CanvasIdRoute: CanvasIdRoute,
   TemplateIdRoute: TemplateIdRoute,
