@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { User, Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { getUser, getSession } from '../api/auth'
 
 interface AuthContextType {
@@ -35,17 +35,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const handleSignOut = async () => {
+        console.log('Attempting to sign out...')
+        console.log('Supabase configured:', isSupabaseConfigured)
+
+        if (!isSupabaseConfigured) {
+            console.warn('Supabase not configured - cannot sign out')
+            // Just clear local state
+            setUser(null)
+            setSession(null)
+            return
+        }
+
         try {
             const { error } = await supabase.auth.signOut()
-            if (error) throw error
+            if (error) {
+                console.error('Supabase signOut error:', error)
+                throw error
+            }
+            console.log('Sign out successful')
             setUser(null)
             setSession(null)
         } catch (error) {
             console.error('Error signing out:', error)
+            // Force clear state even if API call fails
+            setUser(null)
+            setSession(null)
+            throw error
         }
     }
 
     useEffect(() => {
+        // Only initialize auth if Supabase is configured
+        if (!isSupabaseConfigured) {
+            console.warn('Supabase not configured - skipping auth initialization')
+            setLoading(false)
+            setUser(null)
+            setSession(null)
+            return
+        }
+
         // Check active session on mount
         refreshAuth()
 
