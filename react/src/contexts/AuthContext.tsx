@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const handleSignOut = async () => {
         console.log('🔴 [1] Attempting to sign out...')
         console.log('🔴 [2] Supabase configured:', isSupabaseConfigured)
-        
+
         if (!isSupabaseConfigured) {
             console.warn('⚠️ Supabase not configured - cannot sign out')
             // Just clear local state
@@ -45,30 +45,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setSession(null)
             return
         }
-        
+
         try {
             console.log('🔴 [3] Calling supabase.auth.signOut()...')
-            const result = await supabase.auth.signOut()
+
+            // Add timeout to prevent hanging forever
+            const signOutPromise = supabase.auth.signOut()
+            const timeoutPromise = new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('SignOut timeout')), 5000)
+            )
+
+            const result = await Promise.race([signOutPromise, timeoutPromise]) as any
             console.log('🔴 [4] SignOut result:', result)
-            
-            if (result.error) {
+
+            if (result?.error) {
                 console.error('🔴 [5] Supabase signOut error:', result.error)
                 throw result.error
             }
-            
+
             console.log('✅ [6] Sign out API call successful')
+        } catch (error) {
+            console.error('❌ [ERROR] Error signing out:', error)
+            console.log('🔴 [9] Continuing with manual cleanup...')
+        } finally {
+            // Always clear state and localStorage, regardless of API success
             console.log('🔴 [7] Clearing user and session state...')
             setUser(null)
             setSession(null)
-            console.log('✅ [8] State cleared successfully')
-        } catch (error) {
-            console.error('❌ [ERROR] Error signing out:', error)
-            // Force clear state even if API call fails
-            console.log('🔴 [9] Force clearing state after error...')
-            setUser(null)
-            setSession(null)
-            console.log('✅ [10] State force-cleared')
-            throw error
+
+            // Manually clear localStorage
+            console.log('🔴 [11] Clearing localStorage...')
+            const storageKey = `sb-${new URL(import.meta.env.VITE_SUPABASE_URL || '').hostname.split('.')[0]}-auth-token`
+            localStorage.removeItem(storageKey)
+            // Also try common key patterns
+            Object.keys(localStorage).forEach(key => {
+                if (key.startsWith('sb-') && key.includes('auth')) {
+                    localStorage.removeItem(key)
+                    console.log(`🔴 [12] Removed: ${key}`)
+                }
+            })
+            console.log('✅ [8] State and storage cleared successfully')
         }
     }
 
