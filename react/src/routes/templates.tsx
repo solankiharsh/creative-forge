@@ -95,7 +95,12 @@ function TemplatesPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5, delay: index * 0.05 }}
-            className="border border-gray-200 rounded-xl cursor-pointer hover:border-gray-300 transition-all duration-300 hover:shadow-lg relative group overflow-hidden"
+            whileHover={{ 
+                scale: 1.05, 
+                y: -8,
+                transition: { duration: 0.3, ease: "easeOut" }
+            }}
+            className="border border-gray-200 rounded-xl cursor-pointer hover:border-gray-300 transition-all duration-300 hover:shadow-2xl relative group overflow-hidden bg-white"
             onClick={() => handleTemplateClick(template.id)}
         >
             {/* Creator badge */}
@@ -191,22 +196,20 @@ function TemplatesPage() {
                         <div className="flex items-center gap-2 mb-6 border-b border-gray-200">
                             <button
                                 onClick={() => setActiveTab('featured')}
-                                className={`flex items-center gap-2 px-4 py-3 font-medium transition-colors border-b-2 ${
-                                    activeTab === 'featured'
+                                className={`flex items-center gap-2 px-4 py-3 font-medium transition-colors border-b-2 ${activeTab === 'featured'
                                         ? 'border-gray-900 text-gray-900'
                                         : 'border-transparent text-gray-500 hover:text-gray-700'
-                                }`}
+                                    }`}
                             >
                                 <Star className="w-4 h-4" />
                                 Featured Templates
                             </button>
                             <button
                                 onClick={() => setActiveTab('public')}
-                                className={`flex items-center gap-2 px-4 py-3 font-medium transition-colors border-b-2 ${
-                                    activeTab === 'public'
+                                className={`flex items-center gap-2 px-4 py-3 font-medium transition-colors border-b-2 ${activeTab === 'public'
                                         ? 'border-gray-900 text-gray-900'
                                         : 'border-transparent text-gray-500 hover:text-gray-700'
-                                }`}
+                                    }`}
                             >
                                 <Globe className="w-4 h-4" />
                                 Public Templates
