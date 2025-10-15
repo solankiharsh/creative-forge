@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { User, Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { getUser, getSession } from '../api/auth'
 
 interface AuthContextType {
@@ -35,17 +35,69 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const handleSignOut = async () => {
-        try {
-            const { error } = await supabase.auth.signOut()
-            if (error) throw error
+        console.log('🔴 [1] Attempting to sign out...')
+        console.log('🔴 [2] Supabase configured:', isSupabaseConfigured)
+
+        if (!isSupabaseConfigured) {
+            console.warn('⚠️ Supabase not configured - cannot sign out')
+            // Just clear local state
             setUser(null)
             setSession(null)
+            return
+        }
+
+        try {
+            console.log('🔴 [3] Calling supabase.auth.signOut()...')
+
+            // Add timeout to prevent hanging forever
+            const signOutPromise = supabase.auth.signOut()
+            const timeoutPromise = new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('SignOut timeout')), 5000)
+            )
+
+            const result = await Promise.race([signOutPromise, timeoutPromise]) as any
+            console.log('🔴 [4] SignOut result:', result)
+
+            if (result?.error) {
+                console.error('🔴 [5] Supabase signOut error:', result.error)
+                throw result.error
+            }
+
+            console.log('✅ [6] Sign out API call successful')
         } catch (error) {
-            console.error('Error signing out:', error)
+            console.error('❌ [ERROR] Error signing out:', error)
+            console.log('🔴 [9] Continuing with manual cleanup...')
+        } finally {
+            // Always clear state and localStorage, regardless of API success
+            console.log('🔴 [7] Clearing user and session state...')
+            setUser(null)
+            setSession(null)
+
+            // Manually clear localStorage
+            console.log('🔴 [11] Clearing localStorage...')
+            const storageKey = `sb-${new URL(import.meta.env.VITE_SUPABASE_URL || '').hostname.split('.')[0]}-auth-token`
+            localStorage.removeItem(storageKey)
+            // Also try common key patterns
+            Object.keys(localStorage).forEach(key => {
+                if (key.startsWith('sb-') && key.includes('auth')) {
+                    localStorage.removeItem(key)
+                    console.log(`🔴 [12] Removed: ${key}`)
+                }
+            })
+            console.log('✅ [8] State and storage cleared successfully')
         }
     }
 
     useEffect(() => {
+        // Only initialize auth if Supabase is configured
+        if (!isSupabaseConfigured) {
+            console.warn('Supabase not configured - skipping auth initialization')
+            setLoading(false)
+            setUser(null)
+            setSession(null)
+            return
+        }
+
         // Check active session on mount
         refreshAuth()
 

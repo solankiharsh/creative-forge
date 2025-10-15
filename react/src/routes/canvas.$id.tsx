@@ -39,8 +39,8 @@ function Canvas() {
         const data = await getCanvas(id)
         if (mounted) {
           setCanvas(data)
-          setCanvasName(data.name)
-          setSessionList(data.sessions)
+          setCanvasName(data.name || 'Untitled Canvas')
+          setSessionList(data.sessions || [])
           // Video elements now handled by native Excalidraw embeddable elements
         }
       } catch (err) {

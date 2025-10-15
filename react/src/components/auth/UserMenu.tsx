@@ -23,6 +23,9 @@ export function UserMenu() {
     const handleSignOut = async () => {
         try {
             await signOut()
+            // Don't show dialogs after signout
+            setShowLogin(false)
+            setShowSignup(false)
             toast.success('Signed out successfully')
         } catch (error) {
             console.error('Sign out error:', error)
@@ -50,23 +53,25 @@ export function UserMenu() {
                     </Button>
                 </div>
 
-                <LoginDialog
-                    open={showLogin}
-                    onOpenChange={setShowLogin}
-                    onSwitchToSignup={() => {
-                        setShowLogin(false)
-                        setShowSignup(true)
-                    }}
-                />
+                {showLogin && (
+                    <LoginDialog
+                        onClose={() => setShowLogin(false)}
+                        onSwitchToSignup={() => {
+                            setShowLogin(false)
+                            setShowSignup(true)
+                        }}
+                    />
+                )}
 
-                <SignupDialog
-                    open={showSignup}
-                    onOpenChange={setShowSignup}
-                    onSwitchToLogin={() => {
-                        setShowSignup(false)
-                        setShowLogin(true)
-                    }}
-                />
+                {showSignup && (
+                    <SignupDialog
+                        onClose={() => setShowSignup(false)}
+                        onSwitchToLogin={() => {
+                            setShowSignup(false)
+                            setShowLogin(true)
+                        }}
+                    />
+                )}
             </>
         )
     }
