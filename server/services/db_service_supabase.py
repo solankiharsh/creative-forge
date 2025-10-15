@@ -168,24 +168,20 @@ class SupabaseDatabaseService:
         async with pool.acquire() as conn:
             await conn.execute("DELETE FROM canvases WHERE id = $1", canvas_id)
     
-    async def save_canvas_data(self, id: str, name: str, description: str, thumbnail: str, data: Dict[str, Any]):
-        """Save canvas data"""
+    async def save_canvas_data(self, id: str, data: str, thumbnail: Optional[str] = None):
+        """Save canvas data (updates existing canvas)"""
         pool = await self._get_pool()
-        data_json = json.dumps(data)
         
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO canvases (id, name, description, thumbnail, data)
-                VALUES ($1, $2, $3, $4, $5::jsonb)
-                ON CONFLICT (id) DO UPDATE SET
-                    name = EXCLUDED.name,
-                    description = EXCLUDED.description,
-                    thumbnail = EXCLUDED.thumbnail,
-                    data = EXCLUDED.data,
+                UPDATE canvases 
+                SET data = $1::jsonb, 
+                    thumbnail = COALESCE($2, thumbnail), 
                     updated_at = NOW()
+                WHERE id = $3
                 """,
-                id, name, description, thumbnail, data_json
+                data, thumbnail, id
             )
     
     async def get_canvas_data(self, id: str) -> Optional[Dict[str, Any]]:
@@ -551,7 +547,9 @@ class SupabaseDatabaseService:
         async with pool.acquire() as conn:
             rows = await conn.fetch(
                 """
-                SELECT id, name, description, thumbnail, canvas_id, session_id, created_at, updated_at
+                SELECT id, name, description, thumbnail, canvas_id, session_id, 
+                       messages, canvas_data, category, tags, is_public, 
+                       usage_count, created_at, updated_at
                 FROM user_templates 
                 ORDER BY created_at DESC
                 """
@@ -560,15 +558,40 @@ class SupabaseDatabaseService:
             # Format for template API
             templates = []
             for row in rows:
-                templates.append({
+                # Parse canvas_data to get template configuration
+                canvas_data = {}
+                if row['canvas_data']:
+                    try:
+                        canvas_data = json.loads(row['canvas_data'])
+                    except (json.JSONDecodeError, TypeError) as e:
+                        print(f"⚠️ Failed to parse canvas_data: {e}")
+                        canvas_data = {}
+                
+                # Parse tags
+                tags = []
+                if row['tags']:
+                    try:
+                        tags = json.loads(row['tags']) if isinstance(row['tags'], str) else row['tags']
+                    except (json.JSONDecodeError, TypeError) as e:
+                        print(f"⚠️ Failed to parse tags: {e}")
+                        tags = []
+                
+                # Build template object matching the DEMO_TEMPLATES format
+                template = {
                     'id': row['id'],
                     'name': row['name'],
-                    'description': row['description'] or '',
+                    'description': row['description'] or canvas_data.get('description', ''),
                     'thumbnail': row['thumbnail'],
-                    'category': 'User Created',
-                    'model': 'custom',
-                    'provider': 'user',
-                })
+                    'category': row['category'] or canvas_data.get('category', 'User Created'),
+                    'model': canvas_data.get('model', 'custom'),
+                    'provider': canvas_data.get('provider', 'user'),
+                    'workflow': canvas_data.get('workflow', {}),
+                    'is_public': row['is_public'],
+                    'tags': tags,
+                    'creator': 'You',  # Mark as user-created
+                }
+                
+                templates.append(template)
             
             return templates
     
