@@ -389,6 +389,88 @@ async def create_user_template(request_data: CreateUserTemplateRequest):
         raise HTTPException(status_code=500, detail=f"Failed to create template: {str(e)}")
 
 
+class CreateTemplateRequest(BaseModel):
+    name: str
+    description: Optional[str] = None
+    category: Optional[str] = "Custom"
+    model: str
+    provider: str
+    thumbnail: Optional[str] = None
+    workflow: Dict[str, Any]
+    is_public: bool = True
+    tags: Optional[List[str]] = []
+
+
+@router.post("/create")
+async def create_template(request_data: CreateTemplateRequest):
+    """Create a new template"""
+    from services.db_service import db_service
+    from services.config_service import FILES_DIR
+    import os
+    import base64
+    
+    try:
+        # Generate template ID
+        template_id = f"user_{nanoid_generate()}"
+        
+        # Save thumbnail if provided
+        thumbnail_url = None
+        if request_data.thumbnail:
+            if request_data.thumbnail.startswith('data:image'):
+                # Extract base64 data
+                base64_data = request_data.thumbnail.split(',')[1]
+                image_data = base64.b64decode(base64_data)
+                
+                # Save to file
+                thumbnail_filename = f"{template_id}_thumbnail.png"
+                thumbnail_path = os.path.join(FILES_DIR, thumbnail_filename)
+                os.makedirs(os.path.dirname(thumbnail_path), exist_ok=True)
+                with open(thumbnail_path, 'wb') as f:
+                    f.write(image_data)
+                
+                thumbnail_url = f"/api/serve_file?file_path={thumbnail_filename}"
+            else:
+                thumbnail_url = request_data.thumbnail
+        
+        # Create template object
+        template_data = {
+            "id": template_id,
+            "name": request_data.name,
+            "description": request_data.description or "",
+            "category": request_data.category or "Custom",
+            "model": request_data.model,
+            "provider": request_data.provider,
+            "thumbnail": thumbnail_url,
+            "workflow": request_data.workflow,
+            "is_public": request_data.is_public,
+            "tags": request_data.tags or [],
+        }
+        
+        # Save to database (we'll use create_user_template method)
+        await db_service.create_user_template(
+            template_id=template_id,
+            name=request_data.name,
+            description=request_data.description,
+            thumbnail=thumbnail_url,
+            canvas_id=None,
+            session_id=None,
+            messages=json.dumps([]),
+            canvas_data=json.dumps(template_data),
+        )
+        
+        return {
+            "status": "success",
+            "template_id": template_id,
+            "template": template_data,
+            "message": "Template created successfully"
+        }
+    except Exception as e:
+        print(f"❌ Error creating template: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to create template: {str(e)}")
+
+
 @router.delete("/{template_id}")
 async def delete_user_template(template_id: str):
     """Delete a user template"""
