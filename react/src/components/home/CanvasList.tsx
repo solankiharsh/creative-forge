@@ -2,10 +2,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listCanvases, createCanvas, ListCanvasesResponse } from '@/api/canvas'
 import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'motion/react'
-import { memo } from 'react'
+import { memo, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Plus, ArrowRight, Pen } from 'lucide-react'
+import { Plus, ArrowRight, Pen, ChevronRight } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import { DEFAULT_SYSTEM_PROMPT } from '@/constants'
 import CanvasPreview from './CanvasPreview'
@@ -14,6 +14,7 @@ const CanvasList: React.FC = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const [showAll, setShowAll] = useState(false)
 
   const { data: canvases, refetch } = useQuery<ListCanvasesResponse[]>({
     queryKey: ['canvases'],
@@ -32,6 +33,19 @@ const CanvasList: React.FC = () => {
       })
     },
   })
+
+  // Filter out template-created canvases
+  const regularCanvases = useMemo(() => {
+    if (!canvases) return []
+    return canvases.filter(canvas => {
+      // Exclude canvases that were created from templates
+      return !canvas.metadata?.template_id
+    })
+  }, [canvases])
+
+  // Show limited or all canvases based on state
+  const displayedCanvases = showAll ? regularCanvases : regularCanvases.slice(0, 6)
+  const hasMore = regularCanvases.length > 6
 
   const handleCanvasClick = (canvasId: string) => {
     navigate({
@@ -63,16 +77,32 @@ const CanvasList: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 select-none">
       <AnimatePresence>
-        {canvases && canvases.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {canvases.slice(0, 6).map((canvas, index) => (
-              <CanvasPreview
-                key={canvas.id}
-                canvas={canvas}
-                index={index}
-              />
-            ))}
-          </div>
+        {regularCanvases.length > 0 ? (
+          <>
+            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 ${showAll ? 'max-h-[600px] overflow-y-auto pr-2' : ''}`}>
+              {displayedCanvases.map((canvas, index) => (
+                <CanvasPreview
+                  key={canvas.id}
+                  canvas={canvas}
+                  index={index}
+                />
+              ))}
+            </div>
+            
+            {/* View All / Show Less Button */}
+            {hasMore && (
+              <div className="flex justify-center mt-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowAll(!showAll)}
+                  className="group"
+                >
+                  {showAll ? 'Show Less' : `View All ${regularCanvases.length} Projects`}
+                  <ChevronRight className={`w-4 h-4 ml-2 transition-transform ${showAll ? 'rotate-90' : 'group-hover:translate-x-1'}`} />
+                </Button>
+              </div>
+            )}
+          </>
         ) : (
           <motion.div
             initial={{ opacity: 0 }}

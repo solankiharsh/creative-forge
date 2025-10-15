@@ -84,18 +84,58 @@ class DatabaseService:
             return {}
 
     async def list_canvases(self) -> List[Dict[str, Any]]:
-        """Get all canvases"""
+        """Get all canvases with thumbnails extracted from canvas data if not set"""
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = sqlite3.Row
             cursor = await db.execute(
                 """
-                SELECT id, name, description, thumbnail, created_at, updated_at
+                SELECT id, name, description, thumbnail, data, metadata, created_at, updated_at
                 FROM canvases
                 ORDER BY updated_at DESC
             """
             )
             rows = await cursor.fetchall()
-            return [dict(row) for row in rows]
+            
+            results = []
+            for row in rows:
+                canvas_dict = dict(row)
+                
+                # Parse metadata
+                metadata = {}
+                if canvas_dict.get('metadata'):
+                    try:
+                        metadata = json.loads(canvas_dict['metadata'])
+                    except json.JSONDecodeError:
+                        metadata = {}
+                canvas_dict['metadata'] = metadata
+                
+                # If no thumbnail, try to extract first image from canvas data
+                if not canvas_dict.get('thumbnail') or canvas_dict['thumbnail'] == '':
+                    data_str = canvas_dict.get('data', '{}')
+                    try:
+                        canvas_data = json.loads(data_str) if data_str else {}
+                        files = canvas_data.get('files', {})
+                        
+                        # Find the first image file
+                        for file_id, file_info in files.items():
+                            if isinstance(file_info, dict):
+                                data_url = file_info.get('dataURL', '')
+                                mime_type = file_info.get('mimeType', '')
+                                
+                                # Check if it's an image
+                                if mime_type and mime_type.startswith('image/'):
+                                    canvas_dict['thumbnail'] = data_url
+                                    break
+                    except Exception as e:
+                        # If parsing fails, just continue without thumbnail
+                        pass
+                
+                # Remove the data field from the response (too large)
+                canvas_dict.pop('data', None)
+                
+                results.append(canvas_dict)
+            
+            return results
 
     async def create_chat_session(
         self,
