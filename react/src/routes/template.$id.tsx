@@ -278,61 +278,66 @@ function TemplatePage() {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50">
+        <div className="min-h-screen bg-gray-50">
             <TopMenu />
 
-            {/* Header with Back Button */}
-            <div className="bg-white border-b">
-                <div className="container mx-auto px-6 py-4">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => navigate({ to: '/' })}
-                    >
-                        <ArrowLeft className="w-4 h-4 mr-2" />
-                        Back to Home
-                    </Button>
-                </div>
-            </div>
+            {/* Main Content */}
+            <div className="max-w-[1400px] mx-auto px-8 py-6">
+                {/* Back Button */}
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => navigate({ to: '/templates' })}
+                    className="mb-4"
+                >
+                    <ArrowLeft className="w-4 h-4 mr-2" />
+                    Back to Template List
+                </Button>
 
-            {/* Template Header - Sample Image + Info */}
-            <div className="bg-white border-b">
-                <div className="container mx-auto px-6 py-8">
-                    <div className="flex gap-8 items-start">
-                        {/* Sample Image - Large */}
-                        <div className="w-96 h-80 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center shadow-xl flex-shrink-0 overflow-hidden">
-                            {template.thumbnail ? (
-                                <img
-                                    src={template.thumbnail}
-                                    alt={template.name}
-                                    className="w-full h-full object-cover"
-                                />
-                            ) : (
-                                <Sparkles className="w-32 h-32 text-white/90" />
-                            )}
+                {/* Template Header Section */}
+                <div className="grid grid-cols-[400px_1fr] gap-8 mb-8">
+                    {/* Left: Sample Image */}
+                    <div className="aspect-square bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden">
+                        {template.thumbnail ? (
+                            <img
+                                src={template.thumbnail}
+                                alt={template.name}
+                                className="w-full h-full object-cover"
+                            />
+                        ) : (
+                            <Sparkles className="w-24 h-24 text-white/90" />
+                        )}
+                    </div>
+
+                    {/* Right: Template Info */}
+                    <div className="flex flex-col justify-center">
+                        <h1 className="text-4xl font-bold text-gray-900 mb-3">
+                            {template.name}
+                        </h1>
+                        <p className="text-lg text-gray-600 mb-6 leading-relaxed">
+                            {template.description}
+                        </p>
+
+                        {/* Template Chip */}
+                        <div className="inline-flex items-center gap-2 bg-gray-100 px-4 py-2 rounded-lg w-fit mb-4">
+                            <span className="text-sm font-medium">Template:</span>
+                            <div className="flex items-center gap-2 bg-gray-900 text-white px-3 py-1 rounded-md text-sm">
+                                <Sparkles className="w-4 h-4" />
+                                {template.name}
+                            </div>
                         </div>
 
-                        {/* Template Info */}
-                        <div className="flex-1 pt-4">
-                            <h1 className="text-4xl font-bold text-slate-900 mb-3">
-                                {template.name}
-                            </h1>
-                            <p className="text-lg text-slate-600 mb-6 leading-relaxed">
-                                {template.description}
-                            </p>
-
-                            <div className="flex gap-2">
-                                <span className="px-4 py-2 bg-purple-100 text-purple-700 text-sm font-semibold rounded-lg">
-                                    {template.category}
-                                </span>
-                                <span className="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-lg">
-                                    {template.provider} · {template.model}
-                                </span>
-                            </div>
+                        {/* Tags */}
+                        <div className="flex gap-2 flex-wrap">
+                            <span className="px-3 py-1.5 bg-purple-100 text-purple-700 text-sm font-medium rounded-lg">
+                                {template.category}
+                            </span>
+                            <span className="px-3 py-1.5 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg">
+                                {template.provider} · {template.model}
+                            </span>
                         </div>
                     </div>
                 </div>
-            </div>
 
             {/* Input Toolbar Section */}
             <div className="container mx-auto px-6 py-8">
