@@ -23,6 +23,9 @@ export function UserMenu() {
     const handleSignOut = async () => {
         try {
             await signOut()
+            // Don't show dialogs after signout
+            setShowLogin(false)
+            setShowSignup(false)
             toast.success('Signed out successfully')
         } catch (error) {
             console.error('Sign out error:', error)
