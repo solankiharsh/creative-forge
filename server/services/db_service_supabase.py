@@ -563,7 +563,8 @@ class SupabaseDatabaseService:
                 if row['canvas_data']:
                     try:
                         canvas_data = json.loads(row['canvas_data'])
-                    except:
+                    except (json.JSONDecodeError, TypeError) as e:
+                        print(f"⚠️ Failed to parse canvas_data: {e}")
                         canvas_data = {}
                 
                 # Parse tags
@@ -571,7 +572,8 @@ class SupabaseDatabaseService:
                 if row['tags']:
                     try:
                         tags = json.loads(row['tags']) if isinstance(row['tags'], str) else row['tags']
-                    except:
+                    except (json.JSONDecodeError, TypeError) as e:
+                        print(f"⚠️ Failed to parse tags: {e}")
                         tags = []
                 
                 # Build template object matching the DEMO_TEMPLATES format
