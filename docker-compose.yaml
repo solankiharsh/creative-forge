@@ -7,6 +7,8 @@ services:
       context: .
       args:
         VITE_BASE_API_URL: ${VITE_BASE_API_URL:-http://localhost:8080} # API URL for the backend
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL} # Supabase project URL (required for auth)
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY} # Supabase anon key (required for auth)
       dockerfile: Dockerfile
     ports:
       - "8080:8080" # Expose backend API port
