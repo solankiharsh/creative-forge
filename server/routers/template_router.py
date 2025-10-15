@@ -57,9 +57,24 @@ async def list_templates():
 @router.get("/{template_id}")
 async def get_template(template_id: str):
     """Get a specific template by ID"""
+    from services.db_service import db_service
+    
+    # Check predefined templates first
     template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
+    
+    # If not found in predefined, check user templates
+    if not template and template_id.startswith('user_'):
+        try:
+            user_templates = await db_service.get_user_templates()
+            template = next((t for t in user_templates if t["id"] == template_id), None)
+        except Exception as e:
+            print(f"⚠️  Error fetching user template: {e}")
+            import traceback
+            traceback.print_exc()
+    
     if not template:
         raise HTTPException(status_code=404, detail="Template not found")
+    
     return template
 
 
