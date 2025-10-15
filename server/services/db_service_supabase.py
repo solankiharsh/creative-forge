@@ -168,24 +168,20 @@ class SupabaseDatabaseService:
         async with pool.acquire() as conn:
             await conn.execute("DELETE FROM canvases WHERE id = $1", canvas_id)
     
-    async def save_canvas_data(self, id: str, name: str, description: str, thumbnail: str, data: Dict[str, Any]):
-        """Save canvas data"""
+    async def save_canvas_data(self, id: str, data: str, thumbnail: Optional[str] = None):
+        """Save canvas data (updates existing canvas)"""
         pool = await self._get_pool()
-        data_json = json.dumps(data)
         
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO canvases (id, name, description, thumbnail, data)
-                VALUES ($1, $2, $3, $4, $5::jsonb)
-                ON CONFLICT (id) DO UPDATE SET
-                    name = EXCLUDED.name,
-                    description = EXCLUDED.description,
-                    thumbnail = EXCLUDED.thumbnail,
-                    data = EXCLUDED.data,
+                UPDATE canvases 
+                SET data = $1::jsonb, 
+                    thumbnail = COALESCE($2, thumbnail), 
                     updated_at = NOW()
+                WHERE id = $3
                 """,
-                id, name, description, thumbnail, data_json
+                data, thumbnail, id
             )
     
     async def get_canvas_data(self, id: str) -> Optional[Dict[str, Any]]:
