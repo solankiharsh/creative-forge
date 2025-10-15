@@ -39,7 +39,11 @@ const CanvasList: React.FC = () => {
     if (!canvases) return []
     return canvases.filter(canvas => {
       // Exclude canvases that were created from templates
-      return !canvas.metadata?.template_id
+      // Check both metadata and canvas ID pattern (for backwards compatibility)
+      const hasTemplateMetadata = canvas.metadata?.template_id
+      const hasTemplateIdPattern = canvas.id.startsWith('template_')
+      
+      return !hasTemplateMetadata && !hasTemplateIdPattern
     })
   }, [canvases])
 
@@ -88,7 +92,7 @@ const CanvasList: React.FC = () => {
                 />
               ))}
             </div>
-            
+
             {/* View All / Show Less Button */}
             {hasMore && (
               <div className="flex justify-center mt-2">
