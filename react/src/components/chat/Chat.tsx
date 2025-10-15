@@ -66,7 +66,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    if (sessionList.length > 0) {
+    if (sessionList && sessionList.length > 0) {
       let _session = null
       if (searchSessionId) {
         _session = sessionList.find((s) => s.id === searchSessionId) || null
