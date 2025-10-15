@@ -585,7 +585,12 @@ class SupabaseDatabaseService:
                     'category': row['category'] or canvas_data.get('category', 'User Created'),
                     'model': canvas_data.get('model', 'custom'),
                     'provider': canvas_data.get('provider', 'user'),
-                    'workflow': canvas_data.get('workflow', {}),
+                    'workflow': canvas_data.get('workflow', {
+                        'prompt_template': '{prompt}',
+                        'prompt_placeholder': 'Enter your prompt...',
+                        'model': 'custom',
+                        'provider': 'user'
+                    }),
                     'is_public': row['is_public'],
                     'tags': tags,
                     'creator': 'You',  # Mark as user-created
