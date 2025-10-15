@@ -87,11 +87,11 @@ function TemplatesPage() {
     // Filter user's own templates
     const myTemplates = templates.filter(t => t.id.startsWith('user_'))
     console.log('👤 My Templates:', myTemplates.length, myTemplates.map(t => t.name))
-    
+
     // Filter for featured templates (predefined templates only)
     const featuredTemplates = templates.filter(t => !t.id.startsWith('user_'))
     console.log('⭐ Featured Templates:', featuredTemplates.length)
-    
+
     // Filter for public templates (ALL public templates, including user-created)
     const publicTemplates = templates.filter(t => t.is_public === true)
     console.log('🌐 Public Templates:', publicTemplates.length, publicTemplates.map(t => ({ name: t.name, is_public: t.is_public })))
