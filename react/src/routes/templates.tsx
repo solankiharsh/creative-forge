@@ -1,13 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Sparkles, Trash2, FileText, Plus, Globe, Star } from 'lucide-react'
+import { Sparkles, Trash2, FileText, Plus } from 'lucide-react'
 import TopMenu from '@/components/TopMenu'
 import { motion, AnimatePresence } from 'motion/react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { useState } from 'react'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/contexts/AuthContext'
 
 export const Route = createFileRoute('/templates')({
@@ -31,7 +31,6 @@ function TemplatesPage() {
     const { t } = useTranslation()
     const queryClient = useQueryClient()
     const { user } = useAuth()
-    const [activeTab, setActiveTab] = useState<'featured' | 'public'>('featured')
 
     const { data: templates = [], isLoading } = useQuery({
         queryKey: ['templates'],
@@ -95,8 +94,8 @@ function TemplatesPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5, delay: index * 0.05 }}
-            whileHover={{ 
-                scale: 1.05, 
+            whileHover={{
+                scale: 1.05,
                 y: -8,
                 transition: { duration: 0.3, ease: "easeOut" }
             }}
@@ -197,8 +196,8 @@ function TemplatesPage() {
                             <button
                                 onClick={() => setActiveTab('featured')}
                                 className={`flex items-center gap-2 px-4 py-3 font-medium transition-colors border-b-2 ${activeTab === 'featured'
-                                        ? 'border-gray-900 text-gray-900'
-                                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                                    ? 'border-gray-900 text-gray-900'
+                                    : 'border-transparent text-gray-500 hover:text-gray-700'
                                     }`}
                             >
                                 <Star className="w-4 h-4" />
@@ -207,8 +206,8 @@ function TemplatesPage() {
                             <button
                                 onClick={() => setActiveTab('public')}
                                 className={`flex items-center gap-2 px-4 py-3 font-medium transition-colors border-b-2 ${activeTab === 'public'
-                                        ? 'border-gray-900 text-gray-900'
-                                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                                    ? 'border-gray-900 text-gray-900'
+                                    : 'border-transparent text-gray-500 hover:text-gray-700'
                                     }`}
                             >
                                 <Globe className="w-4 h-4" />
