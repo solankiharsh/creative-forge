@@ -57,13 +57,20 @@ class SupabaseDatabaseService:
         pool = await self._get_pool()
         metadata_json = json.dumps(metadata or {})
         
+        # Initialize with empty Excalidraw data structure
+        initial_data = json.dumps({
+            "elements": [],
+            "appState": {},
+            "files": {}
+        })
+        
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO canvases (id, name, is_public, share_id, cover_image, share_settings, metadata)
-                VALUES ($1, $2, FALSE, NULL, '', '{}', $3::jsonb)
+                INSERT INTO canvases (id, name, data, is_public, share_id, cover_image, share_settings, metadata)
+                VALUES ($1, $2, $3::jsonb, FALSE, NULL, '', '{}', $4::jsonb)
                 """,
-                id, name, metadata_json
+                id, name, initial_data, metadata_json
             )
     
     async def get_canvas_metadata(self, canvas_id: str) -> Optional[Dict[str, Any]]:
@@ -206,10 +213,26 @@ class SupabaseDatabaseService:
                 try:
                     data = json.loads(data)
                 except:
-                    data = {}
+                    data = None
+            
+            # Ensure proper Excalidraw data structure
+            if not data or not isinstance(data, dict):
+                data = {
+                    "elements": [],
+                    "appState": {},
+                    "files": {}
+                }
+            else:
+                # Ensure all required fields exist
+                if "elements" not in data:
+                    data["elements"] = []
+                if "appState" not in data:
+                    data["appState"] = {}
+                if "files" not in data:
+                    data["files"] = {}
             
             return {
-                'data': data or {},
+                'data': data,
                 'name': row['name'],
                 'sessions': sessions or [],
                 'is_public': row['is_public'],
@@ -258,8 +281,32 @@ class SupabaseDatabaseService:
             )
             if row:
                 canvas = dict(row)
-                if canvas.get('data'):
-                    canvas['data'] = json.loads(canvas['data']) if isinstance(canvas['data'], str) else canvas['data']
+                
+                # Parse and ensure proper data structure
+                data = canvas.get('data')
+                if isinstance(data, str):
+                    try:
+                        data = json.loads(data)
+                    except:
+                        data = None
+                
+                # Ensure proper Excalidraw data structure
+                if not data or not isinstance(data, dict):
+                    data = {
+                        "elements": [],
+                        "appState": {},
+                        "files": {}
+                    }
+                else:
+                    if "elements" not in data:
+                        data["elements"] = []
+                    if "appState" not in data:
+                        data["appState"] = {}
+                    if "files" not in data:
+                        data["files"] = {}
+                
+                canvas['data'] = data
+                
                 if canvas.get('share_settings'):
                     canvas['share_settings'] = json.loads(canvas['share_settings']) if isinstance(canvas['share_settings'], str) else canvas['share_settings']
                 return canvas
@@ -284,8 +331,8 @@ class SupabaseDatabaseService:
     # Chat Session Operations
     # =========================================================================
     
-    async def create_chat_session(self, id: str, canvas_id: str, title: str = "", 
-                                   model: str = "", provider: str = ""):
+    async def create_chat_session(self, id: str, model: str, provider: str,
+                                   canvas_id: str, title: Optional[str] = None):
         """Create a new chat session"""
         pool = await self._get_pool()
         
@@ -295,7 +342,7 @@ class SupabaseDatabaseService:
                 INSERT INTO chat_sessions (id, canvas_id, title, model, provider)
                 VALUES ($1, $2, $3, $4, $5)
                 """,
-                id, canvas_id, title, model, provider
+                id, canvas_id, title or "", model, provider
             )
     
     async def get_chat_sessions(self, canvas_id: str) -> List[Dict[str, Any]]:
@@ -352,8 +399,32 @@ class SupabaseDatabaseService:
         await self.add_chat_message(session_id, role, message)
     
     async def get_chat_history(self, session_id: str) -> List[Dict[str, Any]]:
-        """Get chat history for a session (alias for get_chat_messages for compatibility)"""
-        return await self.get_chat_messages(session_id)
+        """Get chat history for a session (parses message JSON like SQLite version)"""
+        pool = await self._get_pool()
+        
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT role, message, id
+                FROM chat_messages
+                WHERE session_id = $1
+                ORDER BY id ASC
+                """,
+                session_id
+            )
+            
+            messages = []
+            for row in rows:
+                if row['message']:
+                    try:
+                        # Parse the JSON string stored in message column
+                        msg = json.loads(row['message']) if isinstance(row['message'], str) else row['message']
+                        messages.append(msg)
+                    except (json.JSONDecodeError, TypeError):
+                        # Skip malformed messages
+                        pass
+            
+            return messages
     
     async def list_sessions(self, canvas_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """List chat sessions, optionally filtered by canvas_id"""
