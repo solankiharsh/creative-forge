@@ -59,12 +59,20 @@ class DatabaseService:
         """Create a new canvas with optional metadata"""
         async with aiosqlite.connect(self.db_path) as db:
             metadata_json = json.dumps(metadata or {})
+            
+            # Initialize with empty Excalidraw data structure
+            initial_data = json.dumps({
+                "elements": [],
+                "appState": {},
+                "files": {}
+            })
+            
             await db.execute(
                 """
-                INSERT INTO canvases (id, name, is_public, share_id, cover_image, share_settings, metadata)
-                VALUES (?, ?, FALSE, NULL, '', '{}', ?)
+                INSERT INTO canvases (id, name, data, is_public, share_id, cover_image, share_settings, metadata)
+                VALUES (?, ?, ?, FALSE, NULL, '', '{}', ?)
             """,
-                (id, name, metadata_json),
+                (id, name, initial_data, metadata_json),
             )
             await db.commit()
 
@@ -252,20 +260,38 @@ class DatabaseService:
             sessions = await self.list_sessions(id)
 
             if row:
-                # Debug logging
-                print(f"DEBUG: Row data: {dict(row)}")
-                print(f"DEBUG: share_id from row: {row['share_id']}")
-                print(f"DEBUG: is_public from row: {row['is_public']}")
+                # Parse data
+                data = None
+                if row['data']:
+                    try:
+                        data = json.loads(row['data'])
+                    except:
+                        data = None
+                
+                # Ensure proper Excalidraw data structure
+                if not data or not isinstance(data, dict):
+                    data = {
+                        "elements": [],
+                        "appState": {},
+                        "files": {}
+                    }
+                else:
+                    # Ensure all required fields exist
+                    if "elements" not in data:
+                        data["elements"] = []
+                    if "appState" not in data:
+                        data["appState"] = {}
+                    if "files" not in data:
+                        data["files"] = {}
 
                 result = {
-                    'data': json.loads(row['data']) if row['data'] else {},
+                    'data': data,
                     'name': row['name'],
                     'sessions': sessions,
                     'is_public': row['is_public'],
                     'share_id': row['share_id'],
                     'cover_image': row['cover_image'],
                 }
-                print(f"DEBUG: Final result: {result}")
                 return result
             return None
 
