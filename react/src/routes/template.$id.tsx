@@ -1,6 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { createFileRoute, useParams, useNavigate } from '@tantml:tanstack/react-router'
+import { createFileRoute, useParams, useNavigate } from '@tanstack/react-router'
 import {
     Loader2, ArrowLeft, Sparkles,
     PlusIcon, Hash, Component, ChevronDown, ArrowUp, XIcon
@@ -106,6 +105,9 @@ function TemplatePage() {
                 const response = await fetch(`/api/templates/${id}`)
                 if (!response.ok) throw new Error('Template not found')
                 const data = await response.json()
+                console.log('📦 Template loaded:', data)
+                console.log('🖼️ Supports input images:', data?.workflow?.supports_input_images)
+                console.log('📊 Max input images:', data?.workflow?.max_input_images)
                 setTemplate(data)
                 setSelectedTemplate(data)
             } catch (error) {
@@ -200,7 +202,7 @@ function TemplatePage() {
             const result = await response.json()
 
             toast.success('Image generated and saved to gallery!')
-            
+
             // Clear prompt and images after successful generation
             setPrompt('')
             setInputImages([])
@@ -337,26 +339,36 @@ function TemplatePage() {
                         <CardContent className="p-0">
                             {/* Top Toolbar */}
                             <div className="flex items-center gap-2 px-4 pt-4 pb-2 border-b border-gray-100">
-                                {/* Add Button */}
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-9 w-9 rounded-lg hover:bg-gray-100"
-                                    onClick={() => document.getElementById('template-image-upload')?.click()}
-                                >
-                                    <PlusIcon className="h-4 w-4" />
-                                </Button>
-                                <input
-                                    id="template-image-upload"
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    className="hidden"
-                                    onChange={handleFileUpload}
-                                    disabled={uploadedFiles.length >= (template.workflow.max_input_images || 3)}
-                                />
+                                {/* Add Button - Only show if template supports input images */}
+                                {template?.workflow?.supports_input_images && (
+                                    <>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-9 w-9 rounded-lg hover:bg-gray-100"
+                                            onClick={() => {
+                                                console.log('Plus button clicked')
+                                                const input = document.getElementById('template-image-upload')
+                                                console.log('File input found:', input)
+                                                input?.click()
+                                            }}
+                                            disabled={uploadedFiles.length >= (template?.workflow?.max_input_images || 3)}
+                                        >
+                                            <PlusIcon className="h-4 w-4" />
+                                        </Button>
+                                        <input
+                                            id="template-image-upload"
+                                            type="file"
+                                            accept="image/*"
+                                            multiple
+                                            className="hidden"
+                                            onChange={handleFileUpload}
+                                            disabled={uploadedFiles.length >= (template?.workflow?.max_input_images || 3)}
+                                        />
+                                        <div className="h-6 w-px bg-gray-200" />
+                                    </>
+                                )}
 
-                                <div className="h-6 w-px bg-gray-200" />
 
                                 {/* Model Selector */}
                                 <ModelSelectorV3 />

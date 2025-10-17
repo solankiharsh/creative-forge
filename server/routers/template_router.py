@@ -163,25 +163,25 @@ DEMO_TEMPLATES = [
             "max_input_images": 0,
         },
     },
-    {
-        "id": "emo_noir",
-        "name": "Emo Noir",
-        "description": "A black-and-white aesthetic portrait with dramatic lighting. Creates mysterious, emotional, and introspective atmosphere with strong shadow play.",
-        "category": "Portrait Art",
-        "thumbnail": None,
-        "model": "gemini-2.5-flash-image-preview",
-        "provider": "gemini",
-        "is_public": True,
-        "workflow": {
+        {
+            "id": "emo_noir",
+            "name": "Emo Noir",
+            "description": "A black-and-white aesthetic portrait of a stylish person as in the image attached (use the image with accurate face 100%) standards on the wall with dramatic lighting.",
+            "category": "Portrait Art",
+            "thumbnail": None,
             "model": "gemini-2.5-flash-image-preview",
             "provider": "gemini",
-            "prompt_template": "A black-and-white aesthetic portrait of {prompt} standing against a wall with dramatic lighting. Wearing an oversized dark coat, with messy, voluminous hair partially covering face. Pose is emotional, introspective and confident. Shadows from a window fall across the wall, creating a moody and artistic atmosphere. The overall vibe is mysterious, emotional. Use accurate facial features 100% from input image if provided.",
-            "negative_prompt": "color, bright, cheerful, clean lighting",
-            "prompt_placeholder": "Describe the subject (e.g., 'stylish person', 'artist', 'musician')",
-            "supports_input_images": True,
-            "max_input_images": 1,
+            "is_public": True,
+            "workflow": {
+                "model": "gemini-2.5-flash-image-preview",
+                "provider": "gemini",
+                "prompt_template": "A black-and-white aesthetic portrait of a stylish person as in the image attached (use the image with accurate face 100%) standing against a wall with dramatic lighting. Wearing an oversized dark coat, with messy, voluminous hair partially covering his face. His pose is emotional and introspective and confident. Shadows from a window fall across the wall behind him, creating a moody and artistic atmosphere. The overall vibe is mysterious, emotional.",
+                "negative_prompt": "",
+                "prompt_placeholder": "Describe the person's features or mood (e.g., 'a thoughtful expression', 'a determined gaze')",
+                "supports_input_images": True,
+                "max_input_images": 1,
+            },
         },
-    },
 ]
 
 
