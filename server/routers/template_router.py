@@ -331,11 +331,12 @@ async def generate_template_asset(template_id: str, request: Request):
     
     # Parse request
     data = await request.json()
-    user_prompt = data.get("prompt", "")
+    user_prompt = data.get("prompt", "").strip()
     input_images = data.get("input_images", [])  # List of image file paths or base64
     
-    if not user_prompt:
-        raise HTTPException(status_code=400, detail="Prompt is required")
+    # ✅ FIX: Prompt is optional when reference images are provided
+    if not user_prompt and not input_images:
+        raise HTTPException(status_code=400, detail="Prompt or reference image is required")
     
     # Validate input images (max 3 for Gemini)
     if input_images and len(input_images) > 3:
@@ -345,12 +346,18 @@ async def generate_template_asset(template_id: str, request: Request):
     workflow = template.get("workflow", {})
     prompt_template = workflow.get("prompt_template", "{prompt}")
     
-    if "{prompt}" in prompt_template:
-        final_prompt = prompt_template.replace("{prompt}", user_prompt)
-    elif "{subject}" in prompt_template:
-        final_prompt = prompt_template.replace("{subject}", user_prompt)
+    # Handle prompt template replacement
+    if user_prompt:
+        if "{prompt}" in prompt_template:
+            final_prompt = prompt_template.replace("{prompt}", user_prompt)
+        elif "{subject}" in prompt_template:
+            final_prompt = prompt_template.replace("{subject}", user_prompt)
+        else:
+            final_prompt = f"{prompt_template} {user_prompt}"
     else:
-        final_prompt = f"{prompt_template} {user_prompt}"
+        # No user prompt, use template as-is (for image-only generation)
+        # Remove placeholder if present
+        final_prompt = prompt_template.replace("{prompt}", "").replace("{subject}", "").strip()
     
     # Get model and provider info
     provider = workflow.get("provider", template.get("provider", "google"))
