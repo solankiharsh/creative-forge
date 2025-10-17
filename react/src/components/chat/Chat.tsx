@@ -85,9 +85,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   )
   const mergedToolCallIds = useRef<string[]>([])
 
-  const sessionId = session?.id ?? searchSessionId
+  // ✅ FIX: Always have a valid sessionId, generate if needed
+  const sessionId = session?.id || searchSessionId || nanoid()
 
-  const sessionIdRef = useRef<string>(session?.id || nanoid())
+  const sessionIdRef = useRef<string>(sessionId)
   const [expandingToolCalls, setExpandingToolCalls] = useState<string[]>([])
   const [pendingToolConfirmations, setPendingToolConfirmations] = useState<
     string[]
