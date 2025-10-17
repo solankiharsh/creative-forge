@@ -134,7 +134,7 @@ class GenerateTemplateAssetRequest(BaseModel):
 async def list_templates():
     """Get all available templates (both predefined and user-created)"""
     from services.db_service import db_service
-    from services.storage_service import supabase_storage_service
+    from services.storage_service import storage_service
     
     # Get user-created templates with error handling
     user_templates = []
@@ -160,7 +160,7 @@ async def list_templates():
                     if filename:
                         # Try Supabase Storage URL first
                         try:
-                            thumbnail_url = await supabase_storage_service.get_public_url(filename, directory='canvases')
+                            thumbnail_url = await storage_service.get_public_url(filename, directory='canvases')
                         except:
                             # Fallback to local URL
                             thumbnail_url = f'/api/file/{filename}'
@@ -369,9 +369,9 @@ async def generate_template_asset(template_id: str, request: Request):
         print(f"✅ Generated and saved: {filename}")
         
         # 🎯 Get proper URL (Supabase Storage if available)
-        from services.storage_service import supabase_storage_service
+        from services.storage_service import storage_service
         try:
-            image_url = await supabase_storage_service.get_public_url(filename, directory='canvases')
+            image_url = await storage_service.get_public_url(filename, directory='canvases')
             storage_url = image_url
         except:
             # Fallback to local URL
@@ -473,7 +473,7 @@ async def save_template_variations(template_id: str, request: Request):
 async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 0):
     """Get all assets generated from a specific template"""
     from services.db_service import db_service
-    from services.storage_service import supabase_storage_service
+    from services.storage_service import storage_service
     
     # Check predefined templates first
     template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
@@ -499,7 +499,7 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
         if filename:
             # Try to construct Supabase Storage URL first
             try:
-                supabase_url = await supabase_storage_service.get_public_url(filename, directory='canvases')
+                supabase_url = await storage_service.get_public_url(filename, directory='canvases')
                 asset['url'] = supabase_url
                 asset['storage_url'] = supabase_url
             except:
