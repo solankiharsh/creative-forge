@@ -16,6 +16,15 @@ load_dotenv()
 class SupabaseStorageService:
     """Service for managing file storage in Supabase Storage"""
     
+    # Directory structure for organized storage
+    DIRECTORIES = {
+        'canvases': 'canvases/',  # Canvas/generated images
+        'templates': 'templates/',  # Template cover images
+        'avatars': 'avatars/',  # User avatars
+        'uploads': 'uploads/',  # User uploads
+        'temp': 'temp/',  # Temporary files
+    }
+    
     def __init__(self):
         self.supabase_url = os.getenv('VITE_SUPABASE_URL', '').rstrip('/')
         self.supabase_key = os.getenv('VITE_SUPABASE_ANON_KEY', '')
@@ -27,25 +36,45 @@ class SupabaseStorageService:
         self.storage_url = f"{self.supabase_url}/storage/v1"
         logger.info(f"✅ Supabase Storage Service initialized: bucket={self.bucket_name}")
     
+    def get_full_path(self, filename: str, directory: str = 'canvases') -> str:
+        """
+        Get full storage path with directory prefix
+        
+        Args:
+            filename: File name (e.g., "abc123.jpg")
+            directory: Directory type ('canvases', 'templates', 'avatars', 'uploads', 'temp')
+            
+        Returns:
+            Full path (e.g., "canvases/abc123.jpg")
+        """
+        if directory in self.DIRECTORIES:
+            return f"{self.DIRECTORIES[directory]}{filename}"
+        return filename  # No prefix if unknown directory
+    
     async def upload_file(
         self, 
         file_path: str, 
         file_data: bytes, 
         content_type: str = "image/jpeg",
-        upsert: bool = True
+        upsert: bool = True,
+        directory: Optional[str] = None
     ) -> str:
         """
         Upload file to Supabase Storage and return public URL
         
         Args:
-            file_path: Path within bucket (e.g., "images/abc123.jpg")
+            file_path: Path within bucket (e.g., "abc123.jpg" or "canvases/abc123.jpg")
             file_data: File content as bytes
             content_type: MIME type
             upsert: If True, overwrite existing file
+            directory: Optional directory type ('canvases', 'templates', etc)
             
         Returns:
             Public URL of uploaded file
         """
+        # Add directory prefix if specified and not already in path
+        if directory and '/' not in file_path:
+            file_path = self.get_full_path(file_path, directory)
         try:
             url = f"{self.storage_url}/object/{self.bucket_name}/{file_path}"
             
