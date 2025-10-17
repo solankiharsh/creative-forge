@@ -43,6 +43,13 @@ module "ecr_app" {
   container_name = "app"
 }
 
+# EFS for persistent file storage
+module "dev_efs" {
+  source = "git@github.com:deriv-ai/shared-pipelines.git//terraform/modules/aws_efs?ref=prod_v20250624_0"
+  service_name = var.service_name
+  environment  = "dev"
+}
+
 module "dev_service" {
   source                   = "git@github.com:deriv-ai/shared-pipelines.git//terraform/modules/aws_ecs?ref=prod_v20250624_0"
   service_name             = var.service_name
@@ -57,6 +64,10 @@ module "dev_service" {
   volumes = [
     {
       name = "creative-forge-user-data"
+      efs_volume_configuration = {
+        file_system_id = module.dev_efs.efs_file_system_id
+        transit_encryption = "ENABLED"
+      }
     }
   ]
   
