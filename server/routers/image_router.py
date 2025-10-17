@@ -126,8 +126,14 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
     # Determine content type
     mime_type = f'image/{extension}' if extension != 'jpg' else 'image/jpeg'
     
-    # Upload to Supabase Storage (primary storage)
+    # Determine environment
+    import os
+    is_local_dev = os.getenv('ENVIRONMENT', 'dev') in ['dev', 'development', 'local']
+    
+    # 🎯 PRIMARY: Always try Supabase Storage first
     storage_url = None
+    supabase_available = False
+    
     try:
         # Read file content for Supabase upload
         with open(file_path, 'rb') as f:
@@ -141,17 +147,34 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
             content_type=mime_type,
             directory="canvases"  # Organized in canvases/ directory
         )
-        logger.info(f"✅ Uploaded to Supabase Storage: {storage_url}")
+        supabase_available = True
+        logger.info(f"✅ PRIMARY: Uploaded to Supabase Storage: {storage_url}")
     except Exception as e:
-        logger.warning(f"⚠️ Supabase Storage upload failed (fallback to local): {e}")
-        # Continue with local storage as fallback
+        logger.warning(f"⚠️ Supabase Storage unavailable: {e}")
+        if not is_local_dev:
+            # In production, Supabase failure is critical
+            logger.error(f"❌ PRODUCTION: Supabase Storage required but failed!")
+        # Fallback to local storage (only works in development)
+    
+    # Build response - prioritize Supabase URL
+    if supabase_available and storage_url:
+        # ✅ Supabase Storage (PRIMARY) - globally accessible
+        primary_url = storage_url
+        logger.debug(f"📦 Using Supabase Storage URL (globally accessible)")
+    else:
+        # ⚠️ Local Storage (FALLBACK) - only works in development
+        primary_url = f'http://localhost:{DEFAULT_PORT}/api/file/{file_id}.{extension}'
+        if not is_local_dev:
+            logger.error(f"❌ Local storage in PRODUCTION - files will be lost on restart!")
+        else:
+            logger.debug(f"📁 Using local storage (development mode)")
     
     return {
         'file_id': f'{file_id}.{extension}',
-        # Return Supabase Storage URL if available, otherwise local
-        'url': storage_url if storage_url else f'http://localhost:{DEFAULT_PORT}/api/file/{file_id}.{extension}',
-        'storage_url': storage_url,  # Include for reference
+        'url': primary_url,  # PRIMARY: Supabase if available, local as fallback
+        'storage_url': storage_url,  # Supabase URL (if available)
         'local_url': f'http://localhost:{DEFAULT_PORT}/api/file/{file_id}.{extension}',
+        'storage_type': 'supabase' if supabase_available else 'local',  # For debugging
         'width': width,
         'height': height,
     }
