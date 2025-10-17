@@ -741,6 +741,27 @@ async def save_canvas_as_template(canvas_id: str, request_data: CreateUserTempla
         raise HTTPException(status_code=500, detail=f"Failed to save template: {str(e)}")
 
 
+@router.delete("/{template_id}/assets/{asset_id}")
+async def delete_template_asset(template_id: str, asset_id: str):
+    """Delete a template asset (generated image)"""
+    from services.db_service import db_service
+    
+    try:
+        # Delete from database
+        await db_service.delete_template_asset(asset_id)
+        
+        # TODO: Also delete from Supabase Storage if needed
+        # This would require knowing the file_path from the database first
+        
+        return {
+            "status": "success",
+            "message": "Image deleted successfully",
+        }
+    except Exception as e:
+        print(f"❌ Error deleting asset: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete image: {str(e)}")
+
+
 @router.delete("/{template_id}")
 async def delete_template(template_id: str):
     """Delete a user-created template"""

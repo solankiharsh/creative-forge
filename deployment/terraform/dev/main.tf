@@ -155,7 +155,8 @@ module "dev_service" {
           "DATABASE_URL",
           "VITE_SUPABASE_URL",
           "VITE_SUPABASE_ANON_KEY",
-          "SUPABASE_SERVICE_ROLE_KEY"  # 🔒 Secure backend uploads (never exposed to frontend)
+          "SUPABASE_SERVICE_ROLE_KEY",  # 🔒 Secure backend uploads (never exposed to frontend)
+          "SUPABASE_STORAGE_BUCKET"  # Bucket name for Supabase Storage
         ] : {
           name      = secret_name
           valueFrom = "${local.secret_arn}:${secret_name}::"
