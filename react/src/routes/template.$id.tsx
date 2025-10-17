@@ -177,8 +177,9 @@ function TemplatePage() {
     const handleGenerate = async () => {
         const promptToUse = prompt.trim()
 
-        if (!promptToUse) {
-            toast.error('Please enter a prompt')
+        // ✅ FIX: Prompt is optional when reference images are provided
+        if (!promptToUse && inputImages.length === 0) {
+            toast.error('Please enter a prompt or upload a reference image')
             return
         }
 
@@ -268,13 +269,18 @@ function TemplatePage() {
                 <div className="grid grid-cols-[500px_1fr] gap-8 mb-8">
                     {/* Left: Large Cover Image */}
                     <div className="relative rounded-2xl overflow-hidden shadow-2xl aspect-square">
-                        {template.thumbnail || (gallery && gallery.assets.length > 0) ? (
+                        {(template.thumbnail || (gallery && gallery.assets.length > 0 && gallery.assets[0]?.url)) ? (
                             <img
-                                src={template.thumbnail || gallery?.assets[0]?.url || `/api/serve_file?file_path=${gallery?.assets[0]?.file_path}`}
+                                src={template.thumbnail || gallery?.assets[0]?.url || ''}
                                 alt={template.name}
                                 className="w-full h-full object-cover"
+                                onError={(e) => {
+                                    // Show gradient placeholder if image fails to load
+                                    e.currentTarget.style.display = 'none'
+                                }}
                             />
-                        ) : (
+                        ) : null}
+                        {(!template.thumbnail && (!gallery?.assets?.length || !gallery.assets[0]?.url)) && (
                             <div className="w-full h-full bg-gradient-to-br from-orange-500 via-red-500 to-pink-500 flex items-center justify-center">
                                 <Sparkles className="w-32 h-32 text-white/80" />
                             </div>
@@ -524,11 +530,11 @@ function TemplatePage() {
                                 <div className="absolute bottom-3 right-3">
                                     <Button
                                         onClick={handleGenerate}
-                                        disabled={isGenerating || !prompt.trim()}
+                                        disabled={isGenerating || (!prompt.trim() && inputImages.length === 0)}
                                         size="icon"
                                         className={cn(
                                             "h-9 w-9 rounded-lg transition-all",
-                                            prompt.trim() && !isGenerating
+                                            (prompt.trim() || inputImages.length > 0) && !isGenerating
                                                 ? "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 shadow-lg"
                                                 : "bg-gray-200 text-gray-400"
                                         )}
@@ -569,12 +575,22 @@ function TemplatePage() {
                             >
                                 <Card className="overflow-hidden hover:shadow-2xl transition-all duration-300 group cursor-pointer border-gray-200">
                                     <div className="relative aspect-auto">
-                                        <img
-                                            src={asset.url || asset.storage_url || `/api/serve_file?file_path=${asset.file_path}`}
-                                            alt={asset.original_prompt}
-                                            className="w-full h-auto object-cover group-hover:scale-105 transition-transform duration-300"
-                                            loading="lazy"
-                                        />
+                                        {asset.url || asset.storage_url ? (
+                                            <img
+                                                src={asset.url || asset.storage_url}
+                                                alt={asset.original_prompt}
+                                                className="w-full h-auto object-cover group-hover:scale-105 transition-transform duration-300"
+                                                loading="lazy"
+                                                onError={(e) => {
+                                                    // Show placeholder if image fails to load
+                                                    e.currentTarget.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="400"%3E%3Crect fill="%23f0f0f0" width="400" height="400"/%3E%3Ctext fill="%23999" font-family="sans-serif" font-size="24" text-anchor="middle" x="200" y="200"%3EImage unavailable%3C/text%3E%3C/svg%3E'
+                                                }}
+                                            />
+                                        ) : (
+                                            <div className="w-full h-64 bg-gray-100 flex items-center justify-center">
+                                                <p className="text-gray-400">Image unavailable</p>
+                                            </div>
+                                        )}
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                                         <div className="absolute bottom-0 left-0 right-0 p-4 text-white transform translate-y-full group-hover:translate-y-0 transition-transform duration-300">
                                             <p className="text-sm font-medium line-clamp-2">
