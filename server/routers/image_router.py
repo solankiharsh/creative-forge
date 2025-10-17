@@ -133,12 +133,13 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
         with open(file_path, 'rb') as f:
             file_data = f.read()
         
-        # Upload to Supabase Storage
-        storage_file_path = f"{file_id}.{extension}"
+        # Upload to Supabase Storage with directory structure
+        storage_filename = f"{file_id}.{extension}"
         storage_url = await storage_service.upload_file(
-            storage_file_path,
+            storage_filename,
             file_data,
-            content_type=mime_type
+            content_type=mime_type,
+            directory="canvases"  # Organized in canvases/ directory
         )
         logger.info(f"✅ Uploaded to Supabase Storage: {storage_url}")
     except Exception as e:
