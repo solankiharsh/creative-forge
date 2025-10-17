@@ -248,7 +248,7 @@ class GeminiImageProvider(ImageProviderBase):
             filename = f'{image_id}.{extension}'
             file_path = os.path.join(FILES_DIR, filename)
             
-            # Write image bytes directly to file
+            # Write image bytes directly to file (local backup)
             logger.info(f"   Writing {len(image_bytes)} bytes to {file_path}")
             with open(file_path, 'wb') as f:
                 f.write(image_bytes)
@@ -258,7 +258,21 @@ class GeminiImageProvider(ImageProviderBase):
             with Image.open(file_path) as img:
                 width, height = img.size
             
-            logger.info(f"✅ Image saved: {filename} ({width}x{height})")
+            logger.info(f"✅ Image saved locally: {filename} ({width}x{height})")
+            
+            # 🎯 Upload to Supabase Storage (primary storage)
+            try:
+                from services.storage_service import storage_service
+                storage_url = await storage_service.upload_file(
+                    filename,
+                    image_bytes,
+                    content_type=mime_type,
+                    directory='canvases'
+                )
+                logger.info(f"✅ Uploaded to Supabase Storage: {storage_url}")
+            except Exception as e:
+                logger.warning(f"⚠️ Supabase Storage upload failed (using local): {e}")
+                # Continue with local storage as fallback
             
             return mime_type, width, height, filename
 
