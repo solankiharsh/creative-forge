@@ -109,7 +109,8 @@ async def create_jaaz_response(
 
         return {
             'role': 'assistant',
-            'content': f'✨ Magic Success!!!\n\nResult url: {result_url}\n\n![image_id: {filename}](http://localhost:{DEFAULT_PORT}{image_url})',
+            # ✅ FIX: Use relative URL instead of hardcoded localhost
+            'content': f'✨ Magic Success!!!\n\nResult url: {result_url}\n\n![image_id: {filename}]({image_url})',
         }
 
     except (asyncio.TimeoutError, Exception) as e:

@@ -106,4 +106,12 @@ async def generate_image_with_provider(
         session_id, canvas_id, filename, mime_type, width, height, frame_metadata
     )
 
-    return f"image generated successfully ![image_id: {filename}](http://localhost:{DEFAULT_PORT}{image_url})"
+    # ✅ FIX: Use relative URL instead of hardcoded localhost (works in both dev and production)
+    # If image_url is already a full URL (Supabase Storage), use it as-is
+    if image_url.startswith('http'):
+        final_url = image_url
+    else:
+        # It's a relative path like /api/file/abc.png - use as-is (relative URLs work everywhere)
+        final_url = image_url
+    
+    return f"image generated successfully ![image_id: {filename}]({final_url})"
