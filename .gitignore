@@ -46,7 +46,7 @@ dist/
 
 build
 .DS_Store
-
+docs/
 # User data
 user_data/
 

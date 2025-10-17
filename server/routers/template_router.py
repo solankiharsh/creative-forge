@@ -219,7 +219,8 @@ async def list_templates():
                     if filename:
                         # Only use Supabase Storage URLs (no local fallback)
                         try:
-                            thumbnail_url = await storage_service.get_public_url(filename, directory='canvases')
+                            # get_public_url is NOT async and expects full path
+                            thumbnail_url = storage_service.get_public_url(f"canvases/{filename}")
                             template['thumbnail'] = thumbnail_url
                             print(f"📸 Auto-set thumbnail for '{template['name']}': {thumbnail_url[:60]}...")
                         except Exception as e:
@@ -434,10 +435,13 @@ async def generate_template_asset(template_id: str, request: Request):
         # 🎯 Get proper URL (Supabase Storage if available)
         from services.storage_service import storage_service
         try:
-            image_url = await storage_service.get_public_url(filename, directory='canvases')
+            # get_public_url is NOT async and expects full path
+            image_url = storage_service.get_public_url(f"canvases/{filename}")
             storage_url = image_url
-        except:
+            print(f"✅ Supabase Storage URL: {storage_url}")
+        except Exception as e:
             # Fallback to local URL
+            print(f"⚠️ Supabase URL failed, using local fallback: {e}")
             image_url = f"/api/file/{filename}"
             storage_url = None
         
@@ -564,12 +568,13 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
         if filename:
             # Only use Supabase Storage URLs (no local fallback)
             try:
-                supabase_url = await storage_service.get_public_url(filename, directory='canvases')
+                # get_public_url is NOT async and expects full path
+                supabase_url = storage_service.get_public_url(f"canvases/{filename}")
                 asset['url'] = supabase_url
                 asset['storage_url'] = supabase_url
             except Exception as e:
                 # If not in Supabase Storage, set to None
-                print(f"⚠️  File not in Supabase Storage: {filename}")
+                print(f"⚠️  File not in Supabase Storage: {filename} - {e}")
                 asset['url'] = None
                 asset['storage_url'] = None
         else:

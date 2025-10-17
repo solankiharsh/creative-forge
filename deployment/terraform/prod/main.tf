@@ -185,7 +185,8 @@ module "prod_service" {
           "PROMPT_MODE",
           "DATABASE_URL",
           "VITE_SUPABASE_URL",
-          "VITE_SUPABASE_ANON_KEY"
+          "VITE_SUPABASE_ANON_KEY",
+          "SUPABASE_SERVICE_ROLE_KEY"  # 🔒 Secure backend uploads (never exposed to frontend)
         ] : {
           name      = secret_name
           valueFrom = "${local.secret_arn}:${secret_name}::"
