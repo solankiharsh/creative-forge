@@ -89,7 +89,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // ✅ FIX: Always have a valid sessionId, generate if needed
   const sessionId = useMemo(() => session?.id || searchSessionId || nanoid(), [session?.id, searchSessionId])
 
-  const sessionIdRef = useRef<string>(sessionId)
   const [expandingToolCalls, setExpandingToolCalls] = useState<string[]>([])
   const [pendingToolConfirmations, setPendingToolConfirmations] = useState<
     string[]
@@ -513,8 +512,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (!sessionId) {
       return
     }
-
-    sessionIdRef.current = sessionId
 
     const resp = await fetch('/api/chat_session/' + sessionId)
     const data = await resp.json()
