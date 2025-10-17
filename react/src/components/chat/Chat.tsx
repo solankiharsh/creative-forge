@@ -20,6 +20,7 @@ import {
   SetStateAction,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -86,7 +87,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const mergedToolCallIds = useRef<string[]>([])
 
   // ✅ FIX: Always have a valid sessionId, generate if needed
-  const sessionId = session?.id || searchSessionId || nanoid()
+  const sessionId = useMemo(() => session?.id || searchSessionId || nanoid(), [session?.id, searchSessionId])
 
   const sessionIdRef = useRef<string>(sessionId)
   const [expandingToolCalls, setExpandingToolCalls] = useState<string[]>([])
