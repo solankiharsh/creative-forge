@@ -20,6 +20,7 @@ import {
   SetStateAction,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -85,9 +86,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   )
   const mergedToolCallIds = useRef<string[]>([])
 
-  const sessionId = session?.id ?? searchSessionId
+  // ✅ FIX: Always have a valid sessionId, generate if needed
+  const sessionId = useMemo(() => session?.id || searchSessionId || nanoid(), [session?.id, searchSessionId])
 
-  const sessionIdRef = useRef<string>(session?.id || nanoid())
   const [expandingToolCalls, setExpandingToolCalls] = useState<string[]>([])
   const [pendingToolConfirmations, setPendingToolConfirmations] = useState<
     string[]
@@ -451,6 +452,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     })
   }, [])
 
+  const handleSessionInitialized = useCallback(
+    (data: TEvents['Socket::Session::SessionInitialized']) => {
+      // Backend generated a new session_id - update the URL
+      console.log('🔄 Session initialized by backend:', data.session_id)
+      if (data.canvas_id === canvasId) {
+        window.history.pushState(
+          {},
+          '',
+          `/canvas/${canvasId}?sessionId=${data.session_id}`
+        )
+        toast.info('Chat session initialized', {
+          duration: 3000,
+        })
+      }
+    },
+    [canvasId]
+  )
+
   useEffect(() => {
     const handleScroll = () => {
       if (scrollRef.current) {
@@ -477,6 +496,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     eventBus.on('Socket::Session::Done', handleDone)
     eventBus.on('Socket::Session::Error', handleError)
     eventBus.on('Socket::Session::Info', handleInfo)
+    eventBus.on('Socket::Session::SessionInitialized', handleSessionInitialized)
     return () => {
       scrollEl?.removeEventListener('scroll', handleScroll)
 
@@ -504,6 +524,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       eventBus.off('Socket::Session::Done', handleDone)
       eventBus.off('Socket::Session::Error', handleError)
       eventBus.off('Socket::Session::Info', handleInfo)
+      eventBus.off('Socket::Session::SessionInitialized', handleSessionInitialized)
     }
   })
 
@@ -511,8 +532,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (!sessionId) {
       return
     }
-
-    sessionIdRef.current = sessionId
 
     const resp = await fetch('/api/chat_session/' + sessionId)
     const data = await resp.json()

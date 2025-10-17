@@ -43,6 +43,7 @@ export type TEvents = {
   'Socket::Session::Error': ISocket.SessionErrorEvent
   'Socket::Session::Done': ISocket.SessionDoneEvent
   'Socket::Session::Info': ISocket.SessionInfoEvent
+  'Socket::Session::SessionInitialized': ISocket.SessionInitializedEvent
   'Socket::Session::ImageGenerated': ISocket.SessionImageGeneratedEvent
   'Socket::Session::VideoGenerated': ISocket.SessionVideoGeneratedEvent
   'Socket::Session::Delta': ISocket.SessionDeltaEvent
