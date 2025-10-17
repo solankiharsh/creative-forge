@@ -51,12 +51,12 @@ module "ecr_app" {
 #   container_name = "backend"
 # }
 
-# TODO: If you need EFS
-# module "prod_efs" {
-#   source = "git@github.com:deriv-ai/shared-pipelines.git//terraform/modules/aws_efs?ref=prod_v20250624_0"
-#   service_name = var.service_name # DO NOT CHANGE THIS
-#   environment  = "prod" # DO NOT CHANGE THIS
-# }
+# EFS for persistent file storage
+module "prod_efs" {
+  source = "git@github.com:deriv-ai/shared-pipelines.git//terraform/modules/aws_efs?ref=prod_v20250624_0"
+  service_name = var.service_name # DO NOT CHANGE THIS
+  environment  = "prod" # DO NOT CHANGE THIS
+}
 
 module "prod_service" {
   source                   = "git@github.com:deriv-ai/shared-pipelines.git//terraform/modules/aws_ecs?ref=prod_v20250624_0" # DO NOT CHANGE THIS
@@ -67,17 +67,17 @@ module "prod_service" {
   memory                   = "2048" # TODO: Adjust this based on your service's memory requirements
   task_role_arn            = "arn:aws:iam::058264144981:role/deriv-ai-ecs-task-role" # TODO: Change this only if your service requires a different IAM role, otherwise keep it as is
   should_expose            = var.should_expose
-  # TODO: If your application needs persistence
-  # volumes                = [
-  #   {
-  #     name = "app-data"
-  #     # NOTE: If you need to use EFS, uncomment the below block and configure it
-  #     # efs_volume_configuration = {
-  #     #   file_system_id = module.prod_efs.efs_file_system_id
-  #     #   transit_encryption = "ENABLED" # enable if you want to use encryption in transit
-  #     # }
-  #   }
-  # ]
+  # EFS volumes for persistent storage
+  volumes                = [
+    {
+      name = "creative-forge-user-data"
+      # EFS configuration for persistent storage
+      efs_volume_configuration = {
+        file_system_id = module.prod_efs.efs_file_system_id
+        transit_encryption = "ENABLED" # enable if you want to use encryption in transit
+      }
+    }
+  ]
   container_definitions    = [
     {
       # replace with service name  in docker-compose.yml
@@ -120,11 +120,11 @@ module "prod_service" {
         },
         {
           name = "USER_DATA_DIR"
-          value = "./server/user_data"
+          value = "/app/user_data"
         },
         {
           name = "CONFIG_PATH"
-          value = "./server/user_data/config.toml"
+          value = "/app/user_data/config.toml"
         },
         {
           name = "VITE_BASE_API_URL"
@@ -149,13 +149,13 @@ module "prod_service" {
       #   startPeriod = 60
       # }
 
-      # TODO: If your application needs to write to volumes, uncomment the volumes section and add the volume name
-      # mountPoints = [
-      #   # {
-      #   #   sourceVolume  = "app-data" # replace with the volume name you defined in volumes
-      #   #   containerPath = "/app/data" # replace with the path in the container where you want to mount the volume
-      #   # }
-      # ]
+      # Mount EFS volume for persistent file storage
+      mountPoints = [
+        {
+          sourceVolume  = "creative-forge-user-data" # replace with the volume name you defined in volumes
+          containerPath = "/app/user_data" # replace with the path in the container where you want to mount the volume
+        }
+      ]
 
       # TODO: Add secrets from Secrets Manager using ARN if the application does not have aws_secrets.py file
       # NOTE: When you add secrets, it needs to be in the format ARN_FOR_YOUR_SECRET_IN_SECRETS_MANAGER:SECRET_NAME::
