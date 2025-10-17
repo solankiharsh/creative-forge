@@ -217,15 +217,14 @@ async def list_templates():
                     first_asset = assets[0]
                     filename = first_asset.get('file_path', '')
                     if filename:
-                        # Try Supabase Storage URL first
+                        # Only use Supabase Storage URLs (no local fallback)
                         try:
                             thumbnail_url = await storage_service.get_public_url(filename, directory='canvases')
-                        except:
-                            # Fallback to local URL
-                            thumbnail_url = f'/api/file/{filename}'
-                        
-                        template['thumbnail'] = thumbnail_url
-                        print(f"📸 Auto-set thumbnail for '{template['name']}': {thumbnail_url[:60]}...")
+                            template['thumbnail'] = thumbnail_url
+                            print(f"📸 Auto-set thumbnail for '{template['name']}': {thumbnail_url[:60]}...")
+                        except Exception as e:
+                            print(f"⚠️  Could not get Supabase URL for '{template['name']}': {e}")
+                            # Leave thumbnail as None if not in Supabase Storage
             except Exception as e:
                 print(f"⚠️  Could not load thumbnail for template '{template.get('name')}': {e}")
     
@@ -552,25 +551,23 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
     assets = await db_service.get_template_assets(template_id, limit, offset)
     total_count = await db_service.get_template_asset_count(template_id)
     
-    # 🎯 FIX: Convert file_path to proper URLs (Supabase Storage if available)
+    # 🎯 FIX: Convert file_path to proper URLs (Supabase Storage only)
     for asset in assets:
         filename = asset.get('file_path', '')
         if filename:
-            # Try to construct Supabase Storage URL first
+            # Only use Supabase Storage URLs (no local fallback)
             try:
                 supabase_url = await storage_service.get_public_url(filename, directory='canvases')
                 asset['url'] = supabase_url
                 asset['storage_url'] = supabase_url
-            except:
-                # Fallback to local /api/file/ endpoint
-                asset['url'] = f'/api/file/{filename}'
+            except Exception as e:
+                # If not in Supabase Storage, set to None
+                print(f"⚠️  File not in Supabase Storage: {filename}")
+                asset['url'] = None
                 asset['storage_url'] = None
-            
-            asset['local_url'] = f'/api/file/{filename}'
         else:
             asset['url'] = None
             asset['storage_url'] = None
-            asset['local_url'] = None
     
     return {
         "template_id": template_id,
