@@ -582,6 +582,16 @@ class SupabaseDatabaseService:
             )
             return row['count'] if row else 0
     
+    async def delete_template_asset(self, asset_id: str):
+        """Delete a template asset"""
+        pool = await self._get_pool()
+        
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "DELETE FROM template_assets WHERE id = $1",
+                asset_id
+            )
+    
     # =========================================================================
     # User Templates Operations
     # =========================================================================

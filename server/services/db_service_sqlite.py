@@ -908,6 +908,15 @@ class DatabaseService:
             """, (template_id,))
             row = await cursor.fetchone()
             return row[0] if row else 0
+    
+    async def delete_template_asset(self, asset_id: str):
+        """Delete a template asset"""
+        async with aiosqlite.connect(self.db_path) as conn:
+            await conn.execute(
+                "DELETE FROM template_assets WHERE id = ?",
+                (asset_id,)
+            )
+            await conn.commit()
 
     async def create_user_template(
         self,

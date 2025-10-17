@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createFileRoute, useParams, useNavigate } from '@tanstack/react-router'
 import {
     Loader2, ArrowLeft, Sparkles,
-    PlusIcon, Hash, Component, ChevronDown, ArrowUp, XIcon
+    PlusIcon, Hash, Component, ChevronDown, ArrowUp, XIcon, Trash2
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -222,6 +222,32 @@ function TemplatePage() {
 
     const handleTemplateChange = (templateId: string) => {
         navigate({ to: '/template/$id', params: { id: templateId } })
+    }
+
+    const handleDeleteAsset = async (assetId: string, event: React.MouseEvent) => {
+        event.stopPropagation() // Prevent card click
+
+        if (!window.confirm('Are you sure you want to delete this image? This action cannot be undone.')) {
+            return
+        }
+
+        try {
+            const response = await fetch(`/api/templates/${id}/assets/${assetId}`, {
+                method: 'DELETE',
+            })
+
+            if (!response.ok) {
+                throw new Error('Failed to delete image')
+            }
+
+            toast.success('Image deleted successfully')
+
+            // Refresh gallery
+            fetchGallery()
+        } catch (error) {
+            console.error('Error deleting image:', error)
+            toast.error('Failed to delete image')
+        }
     }
 
     if (isLoading) {
@@ -592,6 +618,16 @@ function TemplatePage() {
                                             </div>
                                         )}
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+
+                                        {/* Delete Button */}
+                                        <button
+                                            onClick={(e) => handleDeleteAsset(asset.id, e)}
+                                            className="absolute top-2 right-2 p-2 bg-red-500 hover:bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-110"
+                                            title="Delete image"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+
                                         <div className="absolute bottom-0 left-0 right-0 p-4 text-white transform translate-y-full group-hover:translate-y-0 transition-transform duration-300">
                                             <p className="text-sm font-medium line-clamp-2">
                                                 {asset.original_prompt}
