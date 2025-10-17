@@ -30,6 +30,7 @@ from models.compliance_model import (
 )
 from services.cobocop_client import CobocopClient
 from utils.logger_config import logger
+from services.storage_service import storage_service
 
 router = APIRouter(prefix="/api")
 os.makedirs(FILES_DIR, exist_ok=True)
@@ -119,11 +120,37 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
             # img.save(file_path, format=save_format)
             await run_in_threadpool(img.save, file_path, format=save_format)
 
-    # End of upload_image
+    # End of upload_image - Now upload to Supabase Storage
     logger.debug(f'🦄upload_image file_path: {file_path}')
+    
+    # Determine content type
+    mime_type = f'image/{extension}' if extension != 'jpg' else 'image/jpeg'
+    
+    # Upload to Supabase Storage (primary storage)
+    storage_url = None
+    try:
+        # Read file content for Supabase upload
+        with open(file_path, 'rb') as f:
+            file_data = f.read()
+        
+        # Upload to Supabase Storage
+        storage_file_path = f"{file_id}.{extension}"
+        storage_url = await storage_service.upload_file(
+            storage_file_path,
+            file_data,
+            content_type=mime_type
+        )
+        logger.info(f"✅ Uploaded to Supabase Storage: {storage_url}")
+    except Exception as e:
+        logger.warning(f"⚠️ Supabase Storage upload failed (fallback to local): {e}")
+        # Continue with local storage as fallback
+    
     return {
         'file_id': f'{file_id}.{extension}',
-        'url': f'http://localhost:{DEFAULT_PORT}/api/file/{file_id}.{extension}',
+        # Return Supabase Storage URL if available, otherwise local
+        'url': storage_url if storage_url else f'http://localhost:{DEFAULT_PORT}/api/file/{file_id}.{extension}',
+        'storage_url': storage_url,  # Include for reference
+        'local_url': f'http://localhost:{DEFAULT_PORT}/api/file/{file_id}.{extension}',
         'width': width,
         'height': height,
     }
