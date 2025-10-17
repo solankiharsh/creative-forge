@@ -6,6 +6,7 @@ export enum SessionEventType {
   Error = 'error',
   Done = 'done',
   Info = 'info',
+  SessionInitialized = 'session_initialized',
   ImageGenerated = 'image_generated',
   VideoGenerated = 'video_generated',
   VideoGenerationStarted = 'video_generation_started',
@@ -34,6 +35,12 @@ export interface SessionDoneEvent extends SessionBaseEvent {
 export interface SessionInfoEvent extends SessionBaseEvent {
   type: SessionEventType.Info
   info: string
+}
+export interface SessionInitializedEvent extends SessionBaseEvent {
+  type: SessionEventType.SessionInitialized
+  session_id: string
+  canvas_id: string
+  message: string
 }
 export interface SessionImageGeneratedEvent extends SessionBaseEvent {
   type: SessionEventType.ImageGenerated
@@ -113,6 +120,7 @@ export type SessionUpdateEvent =
   | SessionDoneEvent
   | SessionErrorEvent
   | SessionInfoEvent
+  | SessionInitializedEvent
   | SessionToolCallResultEvent
   | SessionToolCallPendingConfirmationEvent
   | SessionToolCallConfirmedEvent
