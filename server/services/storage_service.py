@@ -27,14 +27,21 @@ class SupabaseStorageService:
     
     def __init__(self):
         self.supabase_url = os.getenv('VITE_SUPABASE_URL', '').rstrip('/')
-        self.supabase_key = os.getenv('VITE_SUPABASE_ANON_KEY', '')
+        
+        # 🔒 SECURITY: Use service role key for backend uploads (more secure than anon key)
+        # Service role key bypasses RLS policies and has full permissions
+        # Falls back to anon key for backward compatibility (but less secure)
+        self.supabase_key = os.getenv('SUPABASE_SERVICE_ROLE_KEY') or os.getenv('VITE_SUPABASE_ANON_KEY', '')
         self.bucket_name = os.getenv('SUPABASE_STORAGE_BUCKET', 'images')
         
         if not self.supabase_url or not self.supabase_key:
-            raise ValueError("VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY must be set in environment")
+            raise ValueError("VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or VITE_SUPABASE_ANON_KEY) must be set")
         
         self.storage_url = f"{self.supabase_url}/storage/v1"
-        logger.info(f"✅ Supabase Storage Service initialized: bucket={self.bucket_name}")
+        
+        # Log which key type is being used (for debugging)
+        key_type = "service_role" if os.getenv('SUPABASE_SERVICE_ROLE_KEY') else "anon"
+        logger.info(f"✅ Supabase Storage Service initialized: bucket={self.bucket_name}, auth={key_type}")
     
     def get_full_path(self, filename: str, directory: str = 'canvases') -> str:
         """
