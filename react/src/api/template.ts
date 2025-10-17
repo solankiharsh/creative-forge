@@ -28,7 +28,7 @@ export interface ApplyTemplateResponse {
  */
 export async function listTemplates(): Promise<Template[]> {
     try {
-        const response = await fetch('/api/list_templates')
+        const response = await fetch('/api/templates/list_templates')
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`)
         }

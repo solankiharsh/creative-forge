@@ -15,6 +15,7 @@ from services.websocket_service import send_to_websocket
 from services.stream_service import add_stream_task, remove_stream_task
 from models.config_model import ModelInfo
 from services.supabase_logging_service import supabase_logging_service, BotLogData
+from services.utils.message_utils import strip_base64_for_storage, prepare_messages_for_ai
 from loguru import logger
 
 
@@ -62,11 +63,26 @@ async def handle_chat(data: Dict[str, Any]) -> None:
         # TODO: Better way to determin when to create new chat session.
         await db_service.create_chat_session(session_id, text_model.get('model'), text_model.get('provider'), canvas_id, (prompt[:200] if isinstance(prompt, str) else ''))
 
-    await db_service.create_message(session_id, messages[-1].get('role', 'user'), json.dumps(messages[-1])) if len(messages) > 0 else None
+    # ✅ FIX: Strip base64 from messages before storing in database
+    # This dramatically reduces database size and improves performance
+    if len(messages) > 0:
+        last_message = messages[-1]
+        stored_message = strip_base64_for_storage(last_message)
+        await db_service.create_message(
+            session_id, 
+            stored_message.get('role', 'user'), 
+            json.dumps(stored_message)
+        )
+        logger.debug(f"💾 Stored message without base64 (efficient storage)")
+
+    # ✅ FIX: Convert file URLs to base64 for AI providers
+    # AI providers need base64, but we don't store it in DB
+    ai_messages = await prepare_messages_for_ai(messages)
+    logger.debug(f"🤖 Prepared {len(ai_messages)} messages for AI with base64 images")
 
     # Create and start langgraph_agent task for chat processing
     task = asyncio.create_task(langgraph_multi_agent(
-        messages, canvas_id, session_id, text_model, tool_list, system_prompt))
+        ai_messages, canvas_id, session_id, text_model, tool_list, system_prompt))
 
     # Register the task in stream_tasks (for possible cancellation)
     add_stream_task(session_id, task)

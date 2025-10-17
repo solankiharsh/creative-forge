@@ -1,22 +1,25 @@
+"""
+Template Router for Creative Forge
+Manages template creation, listing, and application
+"""
+
 from fastapi import APIRouter, Request, HTTPException
-from typing import Dict, Any, List, Optional
 from pydantic import BaseModel
+from typing import Optional, List, Dict, Any
 from nanoid import generate as nanoid_generate
-import asyncio
-import json
 
 router = APIRouter(prefix="/api/templates")
 
-# Demo templates - in production, these would come from a database
 DEMO_TEMPLATES = [
     {
         "id": "3d_generator",
         "name": "3D Generator",
         "description": "Your friendly 3D asset generator. Simply describe an object, and we'll craft a unique 3D icon for you in our signature red and silver style. Optionally upload up to 3 reference images.",
         "category": "3D Generation",
-        "thumbnail": "/api/serve_file?file_path=3d_icon.png",
+        "thumbnail": "/api/file/3d_icon.png",
         "model": "gemini-2.5-flash-image-preview",
         "provider": "gemini",
+        "is_public": True,
         "workflow": {
             "model": "gemini-2.5-flash-image-preview",
             "provider": "gemini",
@@ -27,6 +30,158 @@ DEMO_TEMPLATES = [
             "max_input_images": 3,
         },
     },
+    {
+        "id": "plush_doll",
+        "name": "Plush Doll",
+        "description": "Transform the person in the photo into an ultra-cute healing-style 3D doll-inspired plush keychain. Perfect for creating adorable character merchandise.",
+        "category": "Character Design",
+        "thumbnail": None,
+        "model": "gemini-2.5-flash-image-preview",
+        "provider": "gemini",
+        "is_public": True,
+        "workflow": {
+            "model": "gemini-2.5-flash-image-preview",
+            "provider": "gemini",
+            "prompt_template": "Transform {prompt} into an ultra-cute healing-style 3D doll-inspired plush keychain. Replicate the body shape, face shape, skin tone, and facial features & expressions. Keep the facial decorations, hairstyle, hair accessories, clothing, accessories, expressions, and gestures consistent. Use a white background and only retain the complete figure.",
+            "negative_prompt": "realistic, photography, low quality",
+            "prompt_placeholder": "Describe the person or character (e.g., 'person wearing blue hoodie', 'anime character')",
+            "supports_input_images": True,
+            "max_input_images": 1,
+        },
+    },
+    {
+        "id": "rednote_poster",
+        "name": "Rednote Style Event Poster",
+        "description": "A flat-style illustration full of fun and surrealism, with graffiti style and cartoonish feel. Perfect for event posters and promotional materials.",
+        "category": "Poster Design",
+        "thumbnail": None,
+        "model": "gemini-2.5-flash-image-preview",
+        "provider": "gemini",
+        "is_public": True,
+        "workflow": {
+            "model": "gemini-2.5-flash-image-preview",
+            "provider": "gemini",
+            "prompt_template": "A flat-style illustration full of fun and surrealism, with an irregular, fine and dense noise texture on the background. The overall composition adopts a graffiti style and cartoonish feel, featuring rough, grainy lines, and the saturated colors create a warm and humorous atmosphere. The main character's image and movements are designed based on {prompt}. The main title \"{prompt}\" uses an irregular white hand-drawn font with rough, grainy lines.",
+            "negative_prompt": "realistic, photography, clean, minimal",
+            "prompt_placeholder": "Describe your event or character (e.g., 'music festival', 'coffee shop opening')",
+            "supports_input_images": False,
+            "max_input_images": 0,
+        },
+    },
+    {
+        "id": "animal_crossing",
+        "name": "Animal Crossing Style",
+        "description": "Transform your ideas into charming Animal Crossing style 3D game artwork with soft, diffused lighting and cool color tones.",
+        "category": "Game Art",
+        "thumbnail": None,
+        "model": "gemini-2.5-flash-image-preview",
+        "provider": "gemini",
+        "is_public": True,
+        "workflow": {
+            "model": "gemini-2.5-flash-image-preview",
+            "provider": "gemini",
+            "prompt_template": "{prompt}, 3D Animal Crossing style, switch game, Soft, diffused light with neutral or cool color tones, ensuring a pure, non-yellowish appearance.",
+            "negative_prompt": "realistic, dark, horror, violent",
+            "prompt_placeholder": "Describe your scene or character (e.g., 'cozy living room', 'cute villager')",
+            "supports_input_images": False,
+            "max_input_images": 0,
+        },
+    },
+    {
+        "id": "pixel_art",
+        "name": "Pixel Art",
+        "description": "Create retro-style pixel art with soft, diffused lighting. Perfect for game assets, avatars, and nostalgic designs.",
+        "category": "Retro Art",
+        "thumbnail": None,
+        "model": "gemini-2.5-flash-image-preview",
+        "provider": "gemini",
+        "is_public": True,
+        "workflow": {
+            "model": "gemini-2.5-flash-image-preview",
+            "provider": "gemini",
+            "prompt_template": "{prompt}, Pixel Art Style, Soft, diffused light with neutral or cool color tones, ensuring a pure, non-yellowish appearance.",
+            "negative_prompt": "3D, realistic, smooth, modern",
+            "prompt_placeholder": "Describe your pixel art (e.g., '8-bit character', 'retro landscape')",
+            "supports_input_images": False,
+            "max_input_images": 0,
+        },
+    },
+    {
+        "id": "cute_3d_icon",
+        "name": "3D Cute Icon",
+        "description": "Transform images into playful chunky 3D aesthetic icons with soft matte plastic finish. Perfect for UI/UX design and app icons.",
+        "category": "Icon Design",
+        "thumbnail": None,
+        "model": "gemini-2.5-flash-image-preview",
+        "provider": "gemini",
+        "is_public": True,
+        "workflow": {
+            "model": "gemini-2.5-flash-image-preview",
+            "provider": "gemini",
+            "prompt_template": "{prompt}, neutral color tones, Playful Chunky 3D Aesthetic with soft matte plastic or rubbery polymer material. Rounded edges and inflated volumes with smooth, toy-like finish. Studio diffused light with medium intensity, soft base shadows, and gentle gloss on curves. Color palette: #f6f6f6, #3a3a3a, #f05423, #ff875d, #b0b0b0. Solid #f9f9f9 background. 3D cartoon realism, UI icon pack aesthetic, inflated minimalism, soft tech look, playful volume modeling.",
+            "negative_prompt": "realistic, flat, 2D, rough texture, dark",
+            "prompt_placeholder": "Describe your icon (e.g., 'smartphone', 'coffee cup', 'music note')",
+            "supports_input_images": True,
+            "max_input_images": 1,
+        },
+    },
+    {
+        "id": "wrestling_toys",
+        "name": "1990s Wrestling Toys",
+        "description": "Product photography of a 1990's style WWF Wrestling Figurine package. Perfect for nostalgic collectible designs and retro toy mockups.",
+        "category": "Product Design",
+        "thumbnail": None,
+        "model": "gemini-2.5-flash-image-preview",
+        "provider": "gemini",
+        "is_public": True,
+        "workflow": {
+            "model": "gemini-2.5-flash-image-preview",
+            "provider": "gemini",
+            "prompt_template": "Product photography, a 1990's style WWF Wrestling Figurine package with the figurine wrestler in the package being {prompt}. The figure features bright colors, a detailed character design, white background with professional studio lighting.",
+            "negative_prompt": "modern, minimalist, realistic person, blurry",
+            "prompt_placeholder": "Describe the wrestler character (e.g., 'muscular hero in red', 'villain in black')",
+            "supports_input_images": False,
+            "max_input_images": 0,
+        },
+    },
+    {
+        "id": "emoji",
+        "name": "iOS Emoji Style",
+        "description": "Create iOS-style 3D emoji with soft, diffused lighting and cool color tones. Perfect for expressive digital communication.",
+        "category": "Emoji Design",
+        "thumbnail": None,
+        "model": "gemini-2.5-flash-image-preview",
+        "provider": "gemini",
+        "is_public": True,
+        "workflow": {
+            "model": "gemini-2.5-flash-image-preview",
+            "provider": "gemini",
+            "prompt_template": "{prompt}, The style of iOS emoji, 3D style, Soft, diffused light with neutral or cool color tones, ensuring a pure, non-yellowish appearance.",
+            "negative_prompt": "realistic, flat, 2D, android style, pixelated",
+            "prompt_placeholder": "Describe the emoji (e.g., 'smiling face', 'heart eyes', 'celebration')",
+            "supports_input_images": False,
+            "max_input_images": 0,
+        },
+    },
+        {
+            "id": "emo_noir",
+            "name": "Emo Noir",
+            "description": "A black-and-white aesthetic portrait of a stylish person as in the image attached (use the image with accurate face 100%) standards on the wall with dramatic lighting.",
+            "category": "Portrait Art",
+            "thumbnail": None,
+            "model": "gemini-2.5-flash-image-preview",
+            "provider": "gemini",
+            "is_public": True,
+            "workflow": {
+                "model": "gemini-2.5-flash-image-preview",
+                "provider": "gemini",
+                "prompt_template": "A black-and-white aesthetic portrait of a stylish person as in the image attached (use the image with accurate face 100%) standing against a wall with dramatic lighting. Wearing an oversized dark coat, with messy, voluminous hair partially covering his face. His pose is emotional and introspective and confident. Shadows from a window fall across the wall behind him, creating a moody and artistic atmosphere. The overall vibe is mysterious, emotional.",
+                "negative_prompt": "",
+                "prompt_placeholder": "Describe the person's features or mood (e.g., 'a thoughtful expression', 'a determined gaze')",
+                "supports_input_images": True,
+                "max_input_images": 1,
+            },
+        },
 ]
 
 
@@ -38,6 +193,7 @@ class GenerateTemplateAssetRequest(BaseModel):
 async def list_templates():
     """Get all available templates (both predefined and user-created)"""
     from services.db_service import db_service
+    from services.storage_service import storage_service
     
     # Get user-created templates with error handling
     user_templates = []
@@ -50,6 +206,28 @@ async def list_templates():
     
     # Combine predefined templates with user templates
     all_templates = DEMO_TEMPLATES + user_templates
+    
+    # 🎯 FIX: Use first gallery image as thumbnail if no thumbnail exists
+    for template in all_templates:
+        if not template.get('thumbnail'):
+            try:
+                # Get first asset from gallery
+                assets = await db_service.get_template_assets(template['id'], limit=1, offset=0)
+                if assets and len(assets) > 0:
+                    first_asset = assets[0]
+                    filename = first_asset.get('file_path', '')
+                    if filename:
+                        # Try Supabase Storage URL first
+                        try:
+                            thumbnail_url = await storage_service.get_public_url(filename, directory='canvases')
+                        except:
+                            # Fallback to local URL
+                            thumbnail_url = f'/api/file/{filename}'
+                        
+                        template['thumbnail'] = thumbnail_url
+                        print(f"📸 Auto-set thumbnail for '{template['name']}': {thumbnail_url[:60]}...")
+            except Exception as e:
+                print(f"⚠️  Could not load thumbnail for template '{template.get('name')}': {e}")
     
     return all_templates
 
@@ -80,10 +258,13 @@ async def get_template(template_id: str):
 
 @router.post("/{template_id}/apply")
 async def apply_template(template_id: str, request: Request):
-    """Apply a template to format a prompt"""
+    """
+    Apply a template to format a prompt
+    Returns the formatted prompt and template configuration
+    """
     from services.db_service import db_service
     
-    # Check predefined templates first
+    # Get template (check both predefined and user templates)
     template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
     
     # If not found in predefined, check user templates
@@ -103,12 +284,10 @@ async def apply_template(template_id: str, request: Request):
     if not user_prompt:
         raise HTTPException(status_code=400, detail="Prompt is required")
     
-    # Get the workflow configuration
+    # Apply template to format prompt
     workflow = template.get("workflow", {})
     prompt_template = workflow.get("prompt_template", "{prompt}")
     
-    # Format the prompt by replacing placeholder
-    # Support both {prompt} and {subject} placeholders
     if "{prompt}" in prompt_template:
         final_prompt = prompt_template.replace("{prompt}", user_prompt)
     elif "{subject}" in prompt_template:
@@ -121,9 +300,6 @@ async def apply_template(template_id: str, request: Request):
         "template_name": template["name"],
         "original_prompt": user_prompt,
         "final_prompt": final_prompt,
-        "model": workflow.get("model", template.get("model")),
-        "provider": workflow.get("provider", template.get("provider")),
-        "negative_prompt": workflow.get("negative_prompt", ""),
         "workflow": workflow,
         "status": "ready",
     }
@@ -249,6 +425,16 @@ async def generate_template_asset(template_id: str, request: Request):
         
         print(f"✅ Generated and saved: {filename}")
         
+        # 🎯 Get proper URL (Supabase Storage if available)
+        from services.storage_service import storage_service
+        try:
+            image_url = await storage_service.get_public_url(filename, directory='canvases')
+            storage_url = image_url
+        except:
+            # Fallback to local URL
+            image_url = f"/api/file/{filename}"
+            storage_url = None
+        
         return {
             "status": "success",
             "template_id": template_id,
@@ -257,7 +443,9 @@ async def generate_template_asset(template_id: str, request: Request):
             "final_prompt": final_prompt,
             "asset_id": asset_id,
             "filename": filename,
-            "url": f"/api/serve_file?file_path={filename}",
+            "url": image_url,  # Use proper URL (Supabase or local)
+            "storage_url": storage_url,  # Supabase URL if available
+            "local_url": f"/api/file/{filename}",  # Local fallback
             "provider": provider,
             "model": model,
             "message": "Image generated and saved to gallery",
@@ -279,19 +467,21 @@ async def save_template_variations(template_id: str, request: Request):
     from services.config_service import FILES_DIR
     import os
     
+    # Get template
     template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
     if not template:
         raise HTTPException(status_code=404, detail="Template not found")
     
+    # Parse request
     data = await request.json()
-    selected_variations = data.get("selected_variations", [])
+    variations = data.get("variations", [])
     
-    if not selected_variations:
-        return {"status": "success", "saved_count": 0, "message": "No variations selected"}
+    if not variations:
+        raise HTTPException(status_code=400, detail="No variations provided")
     
+    # Save each variation
     saved_assets = []
-    
-    for variation in selected_variations:
+    for variation in variations:
         try:
             asset_id = nanoid_generate()
             filename = variation.get("filename")
@@ -342,6 +532,7 @@ async def save_template_variations(template_id: str, request: Request):
 async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 0):
     """Get all assets generated from a specific template"""
     from services.db_service import db_service
+    from services.storage_service import storage_service
     
     # Check predefined templates first
     template = next((t for t in DEMO_TEMPLATES if t["id"] == template_id), None)
@@ -361,6 +552,26 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
     assets = await db_service.get_template_assets(template_id, limit, offset)
     total_count = await db_service.get_template_asset_count(template_id)
     
+    # 🎯 FIX: Convert file_path to proper URLs (Supabase Storage if available)
+    for asset in assets:
+        filename = asset.get('file_path', '')
+        if filename:
+            # Try to construct Supabase Storage URL first
+            try:
+                supabase_url = await storage_service.get_public_url(filename, directory='canvases')
+                asset['url'] = supabase_url
+                asset['storage_url'] = supabase_url
+            except:
+                # Fallback to local /api/file/ endpoint
+                asset['url'] = f'/api/file/{filename}'
+                asset['storage_url'] = None
+            
+            asset['local_url'] = f'/api/file/{filename}'
+        else:
+            asset['url'] = None
+            asset['storage_url'] = None
+            asset['local_url'] = None
+    
     return {
         "template_id": template_id,
         "template_name": template["name"],
@@ -374,76 +585,24 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
 class CreateUserTemplateRequest(BaseModel):
     name: str
     description: Optional[str] = None
-    cover_image: str  # base64 data URL
-    canvas_id: str
-    session_id: str
-    messages: List[Dict[str, Any]]
-    canvas_data: Dict[str, Any]
-
-
-@router.post("/create_user_template")
-async def create_user_template(request_data: CreateUserTemplateRequest):
-    """Create a new user template from a canvas"""
-    from services.db_service import db_service
-    from services.file_service import file_service
-    import base64
-    import os
-    from services.config_service import FILES_DIR
-    
-    try:
-        # Generate template ID
-        template_id = f"user_{nanoid_generate()}"
-        
-        # Save cover image
-        cover_image_data = request_data.cover_image
-        if cover_image_data.startswith('data:image'):
-            # Extract base64 data
-            base64_data = cover_image_data.split(',')[1]
-            image_data = base64.b64decode(base64_data)
-            
-            # Save to file
-            cover_filename = f"{template_id}_cover.png"
-            cover_path = os.path.join(FILES_DIR, cover_filename)
-            with open(cover_path, 'wb') as f:
-                f.write(image_data)
-            
-            thumbnail_url = f"/api/serve_file?file_path={cover_filename}"
-        else:
-            thumbnail_url = cover_image_data
-        
-        # Save template to database
-        await db_service.create_user_template(
-            template_id=template_id,
-            name=request_data.name,
-            description=request_data.description,
-            thumbnail=thumbnail_url,
-            canvas_id=request_data.canvas_id,
-            session_id=request_data.session_id,
-            messages=json.dumps(request_data.messages),
-            canvas_data=json.dumps(request_data.canvas_data),
-        )
-        
-        return {
-            "status": "success",
-            "template_id": template_id,
-            "message": "Template created successfully"
-        }
-    except Exception as e:
-        print(f"❌ Error creating user template: {e}")
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Failed to create template: {str(e)}")
+    category: Optional[str] = None
+    canvas_id: Optional[str] = None
+    session_id: Optional[str] = None
+    messages: Optional[List[Dict[str, Any]]] = None
+    canvas_data: Optional[Dict[str, Any]] = None
+    thumbnail: Optional[str] = None
+    tags: Optional[List[str]] = []
 
 
 class CreateTemplateRequest(BaseModel):
     name: str
     description: Optional[str] = None
-    category: Optional[str] = "Custom"
+    category: Optional[str] = None
     model: str
     provider: str
     thumbnail: Optional[str] = None
     workflow: Dict[str, Any]
-    is_public: bool = True
+    is_public: bool = False
     tags: Optional[List[str]] = []
 
 
@@ -493,23 +652,36 @@ async def create_template(request_data: CreateTemplateRequest):
         }
         
         # Save to database (we'll use create_user_template method)
+        # Convert template_data to format expected by create_user_template
+        canvas_data = {
+            "model": request_data.model,
+            "provider": request_data.provider,
+            "workflow": request_data.workflow,
+            "category": request_data.category or "Custom",
+            "description": request_data.description or "",
+        }
+        
         await db_service.create_user_template(
             template_id=template_id,
             name=request_data.name,
-            description=request_data.description,
-            thumbnail=thumbnail_url,
+            description=request_data.description or "",
+            thumbnail=thumbnail_url or "",
             canvas_id=None,
             session_id=None,
-            messages=json.dumps([]),
-            canvas_data=json.dumps(template_data),
+            messages=[],  # No messages for custom templates
+            canvas_data=canvas_data,
+            category=request_data.category or "Custom",
+            tags=request_data.tags or [],
+            is_public=request_data.is_public
         )
         
         return {
             "status": "success",
             "template_id": template_id,
+            "message": "Template created successfully",
             "template": template_data,
-            "message": "Template created successfully"
         }
+        
     except Exception as e:
         print(f"❌ Error creating template: {e}")
         import traceback
@@ -517,21 +689,64 @@ async def create_template(request_data: CreateTemplateRequest):
         raise HTTPException(status_code=500, detail=f"Failed to create template: {str(e)}")
 
 
+@router.post("/{canvas_id}/save-as-template")
+async def save_canvas_as_template(canvas_id: str, request_data: CreateUserTemplateRequest):
+    """Save a canvas as a reusable template"""
+    from services.db_service import db_service
+    
+    try:
+        # Generate template ID
+        template_id = f"user_{nanoid_generate()}"
+        
+        # Get canvas data if canvas_id provided
+        canvas_data = None
+        if request_data.canvas_id:
+            canvas_info = await db_service.get_canvas_data(request_data.canvas_id)
+            if canvas_info:
+                canvas_data = canvas_info.get('data', {})
+        
+        await db_service.create_user_template(
+            template_id=template_id,
+            name=request_data.name,
+            description=request_data.description or "",
+            thumbnail=request_data.thumbnail or "",
+            canvas_id=request_data.canvas_id,
+            session_id=request_data.session_id,
+            messages=request_data.messages or [],
+            canvas_data=request_data.canvas_data or canvas_data or {},
+            category=request_data.category or "User Created",
+            tags=request_data.tags or [],
+            is_public=False
+        )
+        
+        return {
+            "status": "success",
+            "template_id": template_id,
+            "message": "Canvas saved as template successfully",
+        }
+        
+    except Exception as e:
+        print(f"❌ Error saving canvas as template: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to save template: {str(e)}")
+
+
 @router.delete("/{template_id}")
-async def delete_user_template(template_id: str):
-    """Delete a user template"""
+async def delete_template(template_id: str):
+    """Delete a user-created template"""
     from services.db_service import db_service
     
     # Only allow deleting user templates (not predefined ones)
-    if not template_id.startswith("user_"):
+    if not template_id.startswith('user_'):
         raise HTTPException(status_code=403, detail="Cannot delete predefined templates")
     
     try:
         await db_service.delete_user_template(template_id)
         return {
             "status": "success",
-            "message": "Template deleted successfully"
+            "message": "Template deleted successfully",
         }
     except Exception as e:
-        print(f"❌ Error deleting user template: {e}")
+        print(f"❌ Error deleting template: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to delete template: {str(e)}")
