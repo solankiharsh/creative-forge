@@ -16,7 +16,7 @@ DEMO_TEMPLATES = [
         "name": "3D Generator",
         "description": "Your friendly 3D asset generator. Simply describe an object, and we'll craft a unique 3D icon for you in our signature red and silver style. Optionally upload up to 3 reference images.",
         "category": "3D Generation",
-        "thumbnail": "/api/file/3d_icon.png",
+        "thumbnail": None,  # Will use first generated image as thumbnail
         "model": "gemini-2.5-flash-image-preview",
         "provider": "gemini",
         "is_public": True,

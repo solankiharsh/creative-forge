@@ -230,11 +230,34 @@ def compress_image(img: Image.Image, max_size_mb: float) -> bytes:
 # File download interface
 @router.get("/file/{file_id}")
 async def get_file(file_id: str):
+    """
+    Serve a file. First checks Supabase Storage, then falls back to local storage.
+    In production, should primarily serve from Supabase Storage.
+    """
+    # Try local file first (for development and backward compatibility)
     file_path = os.path.join(FILES_DIR, f'{file_id}')
-    logger.debug(f'🦄get_file file_path: {file_path}')
-    if not os.path.exists(file_path):
+    logger.debug(f'🦄get_file file_id: {file_id}')
+    
+    if os.path.exists(file_path):
+        logger.debug(f"📁 Serving from local disk: {file_path}")
+        return FileResponse(file_path)
+    
+    # ✅ FIX: If not found locally, try to redirect to Supabase Storage
+    # This makes production work where files are only in Supabase
+    try:
+        from services.storage_service import storage_service
+        from fastapi.responses import RedirectResponse
+        
+        # Try to get Supabase Storage URL
+        # Assume file is in 'canvases' directory by default
+        storage_url = storage_service.get_public_url(f"canvases/{file_id}")
+        
+        logger.info(f"🔄 Redirecting to Supabase Storage: {storage_url}")
+        return RedirectResponse(url=storage_url, status_code=307)  # Temporary redirect
+        
+    except Exception as e:
+        logger.warning(f"⚠️ File not found in local storage or Supabase: {file_id} - {e}")
         raise HTTPException(status_code=404, detail="File not found")
-    return FileResponse(file_path)
 
 
 @router.post("/comfyui/object_info")
