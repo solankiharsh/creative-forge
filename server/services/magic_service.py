@@ -34,6 +34,12 @@ async def handle_magic(data: Dict[str, Any]) -> None:
     messages: List[Dict[str, Any]] = data.get('messages', [])
     session_id: str = data.get('session_id', '')
     canvas_id: str = data.get('canvas_id', '')
+    
+    # ✅ FIX: Generate session_id if empty (defensive programming)
+    if not session_id or session_id.strip() == '':
+        from nanoid import generate as nanoid_generate
+        session_id = nanoid_generate()
+        logger.warning(f"⚠️ Empty session_id received, generated new ID: {session_id}")
 
     # If there is only one message, create a new magic session
     if len(messages) == 1:

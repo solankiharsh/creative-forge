@@ -43,6 +43,12 @@ async def handle_chat(data: Dict[str, Any]) -> None:
     messages: List[Dict[str, Any]] = data.get('messages', [])
     session_id: str = data.get('session_id', '')
     canvas_id: str = data.get('canvas_id', '')
+    
+    # ✅ FIX: Generate session_id if empty (defensive programming)
+    if not session_id or session_id.strip() == '':
+        from nanoid import generate as nanoid_generate
+        session_id = nanoid_generate()
+        logger.warning(f"⚠️ Empty session_id received, generated new ID: {session_id}")
     text_model: ModelInfo = data.get('text_model', {})
     tool_list: List[ToolInfoJson] = data.get('tool_list', [])
     user_id: str = data.get('user_id', 'anonymous')
