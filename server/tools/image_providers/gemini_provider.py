@@ -94,6 +94,8 @@ class GeminiImageProvider(ImageProviderBase):
         if input_images and len(input_images) > 0:
             num_images = min(len(input_images), 3)  # Max 3 images
             logger.info(f"🖼️  Using {num_images} input images for Gemini generation")
+            # Log image types without showing full base64 data
+            logger.info(f"📊 Input images: {[('data URL' if img.startswith('data:') else f'file: {img[:30]}...') for img in input_images]}")
             
             for i, image_data in enumerate(input_images[:3]):
                 try:
@@ -105,12 +107,14 @@ class GeminiImageProvider(ImageProviderBase):
                         
                         # Decode base64
                         image_bytes = base64.b64decode(base64_data)
+                        logger.info(f"✅ Image {i+1}: {mime_type}, size: {len(image_bytes)} bytes")
                         
                         # Add to content
                         content_parts.append({
                             "mime_type": mime_type,
                             "data": base64.b64encode(image_bytes).decode('utf-8')
                         })
+                        logger.info(f"✅ Added image {i+1} to content_parts")
                     else:
                         # It's a file path
                         file_path = os.path.join(FILES_DIR, image_data)
@@ -146,13 +150,16 @@ class GeminiImageProvider(ImageProviderBase):
         # Add text prompt
         content_parts.append(prompt)
 
+        num_images_in_content = len([p for p in content_parts if isinstance(p, dict)])
         logger.info(f"🎨 Generating with Gemini 2.5 Flash Image (Nano Banana)")
         logger.info(f"   Prompt: {prompt[:100]}...")
         logger.info(f"   Aspect Ratio: {gemini_aspect_ratio}")
-        logger.info(f"   Input Images: {len([p for p in content_parts if isinstance(p, dict)])}")
+        logger.info(f"   Input Images: {num_images_in_content}")
+        logger.info(f"   Content parts structure: {len(content_parts)} parts total ({num_images_in_content} images + text)")
 
         # Generate image
         try:
+            logger.info(f"📤 Sending to Gemini API with {num_images_in_content} reference image(s)...")
             response = model_instance.generate_content(content_parts)
             
             logger.info(f"✅ Gemini generation complete")
@@ -248,7 +255,7 @@ class GeminiImageProvider(ImageProviderBase):
             filename = f'{image_id}.{extension}'
             file_path = os.path.join(FILES_DIR, filename)
             
-            # Write image bytes directly to file
+            # Write image bytes directly to file (local backup)
             logger.info(f"   Writing {len(image_bytes)} bytes to {file_path}")
             with open(file_path, 'wb') as f:
                 f.write(image_bytes)
@@ -258,7 +265,21 @@ class GeminiImageProvider(ImageProviderBase):
             with Image.open(file_path) as img:
                 width, height = img.size
             
-            logger.info(f"✅ Image saved: {filename} ({width}x{height})")
+            logger.info(f"✅ Image saved locally: {filename} ({width}x{height})")
+            
+            # 🎯 Upload to Supabase Storage (primary storage)
+            try:
+                from services.storage_service import storage_service
+                storage_url = await storage_service.upload_file(
+                    filename,
+                    image_bytes,
+                    content_type=mime_type,
+                    directory='canvases'
+                )
+                logger.info(f"✅ Uploaded to Supabase Storage: {storage_url}")
+            except Exception as e:
+                logger.warning(f"⚠️ Supabase Storage upload failed (using local): {e}")
+                # Continue with local storage as fallback
             
             return mime_type, width, height, filename
 

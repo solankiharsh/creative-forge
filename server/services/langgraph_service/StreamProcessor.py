@@ -9,6 +9,7 @@ from langchain_core.messages import (
 )
 from langgraph.graph import StateGraph
 import json
+from services.utils.message_utils import strip_base64_for_storage
 
 
 class StreamProcessor:
@@ -78,10 +79,12 @@ class StreamProcessor:
         for i in range(self.last_saved_message_index + 1, len(oai_messages)):
             new_message = oai_messages[i]
             if len(oai_messages) > 0:  # ensure there are messages to save
+                # ✅ FIX: Strip base64 before storing to reduce database size
+                stored_message = strip_base64_for_storage(new_message)
                 await self.db_service.create_message(
                     self.session_id,
-                    new_message.get('role', 'user'),
-                    json.dumps(new_message),
+                    stored_message.get('role', 'user'),
+                    json.dumps(stored_message),
                 )
             self.last_saved_message_index = i
 

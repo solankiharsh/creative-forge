@@ -230,28 +230,26 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
       text_content += `\n</input_images>`
     }
 
-    // Fetch images as base64
-    const imagePromises = images.map(async (image) => {
-      const response = await fetch(`/api/file/${image.file_id}`)
-      const blob = await response.blob()
-      return new Promise<string>((resolve) => {
-        const reader = new FileReader()
-        reader.onloadend = () => resolve(reader.result as string)
-        reader.readAsDataURL(blob)
-      })
-    })
-
-    const base64Images = await Promise.all(imagePromises)
-
+    // ✅ FIX: Use file URLs directly instead of converting to base64
+    // Backend will convert to base64 when sending to AI providers
+    // This saves database space and improves performance
     const final_content = [
       {
         type: 'text',
         text: text_content as string,
       },
-      ...images.map((image, index) => ({
+      ...images.map((image) => ({
         type: 'image_url',
         image_url: {
-          url: base64Images[index],
+          // Use storage_url if available (Supabase Storage), otherwise use file_id
+          url: (image as any).storage_url || `/api/file/${image.file_id}`,
+          detail: 'high' as const,
+        },
+        // Store metadata for backend reference
+        _metadata: {
+          file_id: image.file_id,
+          width: image.width,
+          height: image.height,
         },
       })),
     ] as MessageContent[]

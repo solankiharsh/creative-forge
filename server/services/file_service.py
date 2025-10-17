@@ -206,9 +206,13 @@ class FileService:
             )
 
             # Add security and caching headers
+            # ✅ OPTIMIZATION: Aggressive caching for images (24 hours)
+            # Images are immutable (unique file IDs), safe to cache long-term
+            cache_duration = 86400 if content_type.startswith('image/') else 3600
+            
             response.headers.update(
                 {
-                    "Cache-Control": "public, max-age=3600",  # Cache for 1 hour
+                    "Cache-Control": f"public, max-age={cache_duration}, immutable",  # Aggressive caching
                     "ETag": f'"{hashlib.md5(str(file_path.stat().st_mtime).encode()).hexdigest()}"',
                     "Last-Modified": time.strftime(
                         '%a, %d %b %Y %H:%M:%S GMT',

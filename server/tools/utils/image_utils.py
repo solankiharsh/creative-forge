@@ -140,7 +140,7 @@ async def process_input_image(input_image: str | None) -> str | None:
     Process input image and convert to base64 format
 
     Args:
-        input_image: Image file path or ID (with or without extension)
+        input_image: Image file path, ID, or base64 data URL
 
     Returns:
         Base64 encoded image with data URL, or None if no image
@@ -149,7 +149,12 @@ async def process_input_image(input_image: str | None) -> str | None:
         return None
 
     try:
-        # Try the input as-is first
+        # If it's already a data URL, return it as-is
+        if input_image.startswith('data:image/'):
+            logger.info("Input image is already a data URL, using as-is")
+            return input_image
+        
+        # Try the input as-is first (file path)
         full_path = os.path.join(FILES_DIR, input_image)
         
         # If file doesn't exist and has no extension, try adding .png

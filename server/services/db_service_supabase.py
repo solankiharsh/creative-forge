@@ -615,61 +615,80 @@ class SupabaseDatabaseService:
         """Get all user templates"""
         pool = await self._get_pool()
         
-        async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
-                SELECT id, name, description, thumbnail, canvas_id, session_id, 
-                       messages, canvas_data, category, tags, is_public, 
-                       usage_count, created_at, updated_at
-                FROM user_templates 
-                ORDER BY created_at DESC
-                """
-            )
+        try:
+            async with pool.acquire() as conn:
+                # Check if user_templates table exists
+                table_exists = await conn.fetchval(
+                    """
+                    SELECT EXISTS (
+                        SELECT FROM information_schema.tables 
+                        WHERE table_schema = 'public' 
+                        AND table_name = 'user_templates'
+                    )
+                    """
+                )
+                
+                if not table_exists:
+                    print("ℹ️  user_templates table doesn't exist yet - returning empty list")
+                    return []
+                
+                rows = await conn.fetch(
+                    """
+                    SELECT id, name, description, thumbnail, canvas_id, session_id, 
+                           messages, canvas_data, category, tags, is_public, 
+                           usage_count, created_at, updated_at
+                    FROM user_templates 
+                    ORDER BY created_at DESC
+                    """
+                )
+        except Exception as e:
+            print(f"⚠️  Error fetching user templates: {e}")
+            return []
+        
+        # Format for template API
+        templates = []
+        for row in rows:
+            # Parse canvas_data to get template configuration
+            canvas_data = {}
+            if row['canvas_data']:
+                try:
+                    canvas_data = json.loads(row['canvas_data'])
+                except (json.JSONDecodeError, TypeError) as e:
+                    print(f"⚠️ Failed to parse canvas_data: {e}")
+                    canvas_data = {}
             
-            # Format for template API
-            templates = []
-            for row in rows:
-                # Parse canvas_data to get template configuration
-                canvas_data = {}
-                if row['canvas_data']:
-                    try:
-                        canvas_data = json.loads(row['canvas_data'])
-                    except (json.JSONDecodeError, TypeError) as e:
-                        print(f"⚠️ Failed to parse canvas_data: {e}")
-                        canvas_data = {}
-                
-                # Parse tags
-                tags = []
-                if row['tags']:
-                    try:
-                        tags = json.loads(row['tags']) if isinstance(row['tags'], str) else row['tags']
-                    except (json.JSONDecodeError, TypeError) as e:
-                        print(f"⚠️ Failed to parse tags: {e}")
-                        tags = []
-                
-                # Build template object matching the DEMO_TEMPLATES format
-                template = {
-                    'id': row['id'],
-                    'name': row['name'],
-                    'description': row['description'] or canvas_data.get('description', ''),
-                    'thumbnail': row['thumbnail'],
-                    'category': row['category'] or canvas_data.get('category', 'User Created'),
-                    'model': canvas_data.get('model', 'custom'),
-                    'provider': canvas_data.get('provider', 'user'),
-                    'workflow': canvas_data.get('workflow', {
-                        'prompt_template': '{prompt}',
-                        'prompt_placeholder': 'Enter your prompt...',
-                        'model': 'custom',
-                        'provider': 'user'
-                    }),
-                    'is_public': row['is_public'],
-                    'tags': tags,
-                    'creator': 'You',  # Mark as user-created
-                }
-                
-                templates.append(template)
+            # Parse tags
+            tags = []
+            if row['tags']:
+                try:
+                    tags = json.loads(row['tags']) if isinstance(row['tags'], str) else row['tags']
+                except (json.JSONDecodeError, TypeError) as e:
+                    print(f"⚠️ Failed to parse tags: {e}")
+                    tags = []
             
-            return templates
+            # Build template object matching the DEMO_TEMPLATES format
+            template = {
+                'id': row['id'],
+                'name': row['name'],
+                'description': row['description'] or canvas_data.get('description', ''),
+                'thumbnail': row['thumbnail'],
+                'category': row['category'] or canvas_data.get('category', 'User Created'),
+                'model': canvas_data.get('model', 'custom'),
+                'provider': canvas_data.get('provider', 'user'),
+                'workflow': canvas_data.get('workflow', {
+                    'prompt_template': '{prompt}',
+                    'prompt_placeholder': 'Enter your prompt...',
+                    'model': 'custom',
+                    'provider': 'user'
+                }),
+                'is_public': row['is_public'],
+                'tags': tags,
+                'creator': 'You',  # Mark as user-created
+            }
+            
+            templates.append(template)
+        
+        return templates
     
     async def delete_user_template(self, template_id: str):
         """Delete a user template"""
