@@ -6,11 +6,7 @@ Manages template creation, listing, and application
 from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
-import uuid
-
-def nanoid_generate():
-    """Generate a short unique ID"""
-    return str(uuid.uuid4())[:10].replace('-', '')
+from nanoid import generate as nanoid_generate
 
 router = APIRouter(prefix="/api/templates")
 
