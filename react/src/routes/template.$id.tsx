@@ -177,8 +177,9 @@ function TemplatePage() {
     const handleGenerate = async () => {
         const promptToUse = prompt.trim()
 
-        if (!promptToUse) {
-            toast.error('Please enter a prompt')
+        // ✅ FIX: Prompt is optional when reference images are provided
+        if (!promptToUse && inputImages.length === 0) {
+            toast.error('Please enter a prompt or upload a reference image')
             return
         }
 
@@ -524,11 +525,11 @@ function TemplatePage() {
                                 <div className="absolute bottom-3 right-3">
                                     <Button
                                         onClick={handleGenerate}
-                                        disabled={isGenerating || !prompt.trim()}
+                                        disabled={isGenerating || (!prompt.trim() && inputImages.length === 0)}
                                         size="icon"
                                         className={cn(
                                             "h-9 w-9 rounded-lg transition-all",
-                                            prompt.trim() && !isGenerating
+                                            (prompt.trim() || inputImages.length > 0) && !isGenerating
                                                 ? "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 shadow-lg"
                                                 : "bg-gray-200 text-gray-400"
                                         )}
