@@ -2,7 +2,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Template } from '@/api/template'
-import { Sparkles, Loader2, X } from 'lucide-react'
+import { Sparkles, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { motion } from 'motion/react'
@@ -41,16 +41,8 @@ export default function TemplateSelectorDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-4xl max-h-[85vh] p-0 gap-0 overflow-hidden">
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b">
+                <div className="flex items-center p-6 border-b">
                     <DialogTitle className="text-xl font-semibold">Select Template</DialogTitle>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() => onOpenChange(false)}
-                    >
-                        <X className="h-4 w-4" />
-                    </Button>
                 </div>
 
                 {/* Tabs */}
