@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Sparkles, Trash2, FileText, Plus } from 'lucide-react'
+import { Sparkles, Trash2, FileText, Plus, ExternalLink } from 'lucide-react'
 import TopMenu from '@/components/TopMenu'
 import { motion, AnimatePresence } from 'motion/react'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -110,6 +110,9 @@ function TemplatesPage() {
             className="border border-gray-200 rounded-xl cursor-pointer hover:border-gray-300 transition-all duration-200 hover:shadow-2xl relative group overflow-hidden bg-white"
             onClick={() => handleTemplateClick(template.id)}
         >
+            {/* Hover overlay */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+
             {/* Creator badge */}
             {template.creator && (
                 <div className="absolute top-2 right-2 z-10 bg-gray-900 text-white text-xs px-2 py-1 rounded-full font-medium">
@@ -117,17 +120,31 @@ function TemplatesPage() {
                 </div>
             )}
 
-            {/* Delete button for user templates */}
-            {template.id.startsWith('user_') && (
-                <Button
-                    variant="destructive"
-                    size="icon"
-                    className="absolute top-2 left-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity h-7 w-7"
-                    onClick={(e) => handleDeleteTemplate(template.id, e)}
+            {/* Action buttons */}
+            <div className="absolute top-2 left-2 z-10 flex gap-2">
+                {/* Delete button for user templates */}
+                {template.id.startsWith('user_') && (
+                    <button
+                        className="p-2 bg-red-500 hover:bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-lg hover:shadow-xl transform hover:scale-110"
+                        onClick={(e) => handleDeleteTemplate(template.id, e)}
+                        title="Delete template"
+                    >
+                        <Trash2 className="h-3 w-3" />
+                    </button>
+                )}
+
+                {/* View template button */}
+                <button
+                    className="p-2 bg-white hover:bg-gray-100 text-gray-800 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-lg hover:shadow-xl transform hover:scale-110"
+                    onClick={(e) => {
+                        e.stopPropagation()
+                        handleTemplateClick(template.id)
+                    }}
+                    title="View template"
                 >
-                    <Trash2 className="h-3 w-3" />
-                </Button>
-            )}
+                    <ExternalLink className="h-3 w-3" />
+                </button>
+            </div>
 
             {template.thumbnail ? (
                 <img
