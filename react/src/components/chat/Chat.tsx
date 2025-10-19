@@ -141,6 +141,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setPending('text')
       setMessages(
         produce((prev) => {
+          // ✨ Remove thinking message if it exists (first real content)
+          const lastMsg = prev.at(-1)
+          if (lastMsg && (lastMsg as any).isThinking) {
+            prev.pop()
+          }
+          
           const last = prev.at(-1)
           if (
             last?.role === 'assistant' &&
@@ -189,6 +195,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setMessages(
         produce((prev) => {
           console.log('👇tool_call event get', data)
+          
+          // ✨ Remove thinking message if it exists (first real content)
+          const lastMsg = prev.at(-1)
+          if (lastMsg && (lastMsg as any).isThinking) {
+            prev.pop()
+          }
+          
           setPending('tool')
           prev.push({
             role: 'assistant',
@@ -462,12 +475,23 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           '',
           `/canvas/${canvasId}?sessionId=${data.session_id}`
         )
-        toast.info('Chat session initialized', {
-          duration: 3000,
-        })
       }
+      
+      // ✨ Add thinking indicator message
+      setMessages(
+        produce((prev) => {
+          // Add the thinking message
+          prev.push({
+            role: 'assistant',
+            content: '🧠 Analyzing your request and creating execution plan...',
+            isThinking: true, // Custom flag to identify this as a thinking message
+          } as AssistantMessage)
+        })
+      )
+      setPending('text')
+      scrollToBottom()
     },
-    [canvasId]
+    [canvasId, scrollToBottom]
   )
 
   useEffect(() => {
