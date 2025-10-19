@@ -78,15 +78,72 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
       isStreaming = true
 
       // Try to extract partial arguments while streaming
+      // Strategy: manually parse the JSON string character by character
       try {
-        // Match key-value pairs even if JSON is incomplete
-        const keyValueRegex = /"([^"]+)":\s*"([^"]*)"/g
-        let match
-        while ((match = keyValueRegex.exec(trimmedInput)) !== null) {
-          partialArgs[match[1]] = match[2]
+        let currentKey = ''
+        let currentValue = ''
+        let inKey = false
+        let inValue = false
+        let escapeNext = false
+
+        for (let i = 0; i < trimmedInput.length; i++) {
+          const char = trimmedInput[i]
+
+          if (escapeNext) {
+            if (inKey) currentKey += char
+            if (inValue) currentValue += char
+            escapeNext = false
+            continue
+          }
+
+          if (char === '\\') {
+            escapeNext = true
+            if (inKey) currentKey += char
+            if (inValue) currentValue += char
+            continue
+          }
+
+          if (char === '"' && !escapeNext) {
+            if (!inKey && !inValue) {
+              // Starting a key
+              inKey = true
+              currentKey = ''
+            } else if (inKey) {
+              // Ending a key
+              inKey = false
+            } else if (inValue) {
+              // Ending a value
+              inValue = false
+              if (currentKey && currentValue !== undefined) {
+                partialArgs[currentKey] = currentValue
+              }
+              currentKey = ''
+              currentValue = ''
+            }
+          } else if (char === ':' && !inKey && !inValue) {
+            // About to start value
+            // Skip whitespace
+            let j = i + 1
+            while (j < trimmedInput.length && /\s/.test(trimmedInput[j])) j++
+            if (j < trimmedInput.length && trimmedInput[j] === '"') {
+              inValue = true
+              currentValue = ''
+              i = j // Skip to the opening quote
+            }
+          } else if (inKey) {
+            currentKey += char
+          } else if (inValue) {
+            currentValue += char
+          }
+        }
+
+        // If we're still in a value (streaming in progress), save what we have
+        if (inValue && currentKey) {
+          partialArgs[currentKey] = currentValue
         }
       } catch (e) {
         // Ignore parsing errors for partial content
+        console.debug('Partial JSON parsing error:', e)
       }
     } else {
       // This might be a real error, try to clean and parse
