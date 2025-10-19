@@ -24,6 +24,9 @@ import {
   RectangleVertical,
   ChevronDown,
   Component,
+  Image as ImageIcon,
+  Video,
+  Bot,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import Textarea, { TextAreaRef } from 'rc-textarea'
@@ -81,6 +84,7 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
   const [selectedAspectRatio, setSelectedAspectRatio] = useState<string>('auto')
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
   const [showTemplateDialog, setShowTemplateDialog] = useState(false)
+  const [selectedMode, setSelectedMode] = useState<'image' | 'video' | 'agent'>('image')
 
   const imageInputRef = useRef<HTMLInputElement>(null)
 
@@ -206,8 +210,12 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
       return
     }
 
-    // Add aspect ratio and quantity information if not default values
+    // Add mode, aspect ratio and template information
     let additionalInfo = ''
+
+    // Add mode information (image, video, or agent)
+    additionalInfo += `<mode>${selectedMode}</mode>\n`
+
     if (selectedAspectRatio !== 'auto') {
       additionalInfo += `<aspect_ratio>${selectedAspectRatio}</aspect_ratio>\n`
     }
@@ -282,6 +290,7 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
     balance,
     RechargeContent,
     selectedTemplate,
+    selectedMode,
   ])
 
   // Drop Area
@@ -478,6 +487,38 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
           >
             <PlusIcon className="size-4" />
           </Button>
+
+          {/* Mode Selector Buttons */}
+          <div className="flex items-center gap-1 border rounded-lg p-1">
+            <Button
+              variant={selectedMode === 'image' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 w-8 p-0"
+              onClick={() => setSelectedMode('image')}
+              title="Image mode"
+            >
+              <ImageIcon className="size-4" />
+            </Button>
+            <Button
+              variant={selectedMode === 'video' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 w-8 p-0"
+              onClick={() => setSelectedMode('video')}
+              title="Video mode"
+            >
+              <Video className="size-4" />
+            </Button>
+            <Button
+              variant={selectedMode === 'agent' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 w-8 p-0"
+              onClick={() => setSelectedMode('agent')}
+              disabled
+              title="Agent mode (coming soon)"
+            >
+              <Bot className="size-4" />
+            </Button>
+          </div>
 
           <ModelSelectorV3 />
 
