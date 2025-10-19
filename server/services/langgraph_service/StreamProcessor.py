@@ -121,7 +121,10 @@ class StreamProcessor:
 
             # process tool call chunks
             if hasattr(ai_message_chunk, 'tool_call_chunks'):
+                print(f'🔧 Has tool_call_chunks attribute: {len(ai_message_chunk.tool_call_chunks)} chunks')
                 await self._handle_tool_call_chunks(ai_message_chunk.tool_call_chunks)
+            else:
+                print('🔧 NO tool_call_chunks attribute on ai_message_chunk')
         except Exception as e:
             print('🟠error', e)
             traceback.print_stack()
@@ -164,18 +167,23 @@ class StreamProcessor:
 
     async def _handle_tool_call_chunks(self, tool_call_chunks: List[Any]) -> None:
         """Process tool call chunks"""
+        print(f'🔧 Processing {len(tool_call_chunks)} tool call chunks')
         for tool_call_chunk in tool_call_chunks:
+            print(f'🔧 Tool call chunk: {tool_call_chunk}')
             if tool_call_chunk.get('id'):
                 # mark the start of a new streaming tool call chunk
                 self.last_streaming_tool_call_id = tool_call_chunk.get('id')
+                print(f'🔧 Set last_streaming_tool_call_id to: {self.last_streaming_tool_call_id}')
             else:
                 if self.last_streaming_tool_call_id:
+                    args_text = tool_call_chunk.get('args')
+                    print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={args_text}')
                     await self.websocket_service(
                         self.session_id,
                         {
                             'type': 'tool_call_arguments',
                             'id': self.last_streaming_tool_call_id,
-                            'text': tool_call_chunk.get('args'),
+                            'text': args_text,
                         },
                     )
                 else:
