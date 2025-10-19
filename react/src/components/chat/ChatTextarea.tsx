@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import ModelSelectorV2 from './ModelSelectorV2'
 import ModelSelectorV3 from './ModelSelectorV3'
+import TemplateSelectorDialog from './TemplateSelectorDialog'
 import { useBalance } from '@/hooks/use-balance'
 import { BASE_API_URL } from '@/constants'
 import {
@@ -82,6 +83,7 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
   const [quantity, setQuantity] = useState<number>(1)
   const [showQuantitySlider, setShowQuantitySlider] = useState(false)
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
+  const [showTemplateDialog, setShowTemplateDialog] = useState(false)
   const quantitySliderRef = useRef<HTMLDivElement>(null)
   const MAX_QUANTITY = 30
 
@@ -149,8 +151,14 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
     [uploadImageMutation]
   )
 
-  const handleTemplateSelect = useCallback((template: Template) => {
+  const handleTemplateSelect = useCallback((template: Template | null) => {
     setSelectedTemplate(template)
+    
+    // If template is cleared, just return
+    if (!template) {
+      return
+    }
+    
     // Apply the template's prompt template to the current prompt
     if (prompt.trim()) {
       const formattedPrompt = template.workflow.prompt_template.replace('{subject}', prompt)
@@ -501,60 +509,18 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
 
           <ModelSelectorV3 />
 
-          {/* Template Selector */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant={selectedTemplate ? "default" : "outline"}
-                className="flex items-center gap-1"
-                size={'sm'}
-              >
-                <Component className="size-4" />
-                <span className="text-sm">
-                  {selectedTemplate ? selectedTemplate.name : 'Template'}
-                </span>
-                <ChevronDown className="size-3 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
-              {selectedTemplate && (
-                <DropdownMenuItem
-                  onClick={() => setSelectedTemplate(null)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <span>Clear Template</span>
-                </DropdownMenuItem>
-              )}
-              {templatesLoading ? (
-                <DropdownMenuItem disabled>
-                  <Loader2 className="size-4 animate-spin mr-2" />
-                  Loading templates...
-                </DropdownMenuItem>
-              ) : templates.length === 0 ? (
-                <DropdownMenuItem disabled>
-                  No templates available
-                </DropdownMenuItem>
-              ) : (
-                templates.map((template) => (
-                  <DropdownMenuItem
-                    key={template.id}
-                    onClick={() => handleTemplateSelect(template)}
-                    className="flex items-center justify-between"
-                  >
-                    <div className="flex flex-col">
-                      <span className="font-medium">{template.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {template.description}
-                      </span>
-                    </div>
-                    {selectedTemplate?.id === template.id && (
-                      <div className="size-2 rounded-full bg-primary ml-2" />
-                    )}
-                  </DropdownMenuItem>
-                ))
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {/* Template Selector Button */}
+          <Button
+            variant={selectedTemplate ? "default" : "outline"}
+            className="flex items-center gap-1"
+            size={'sm'}
+            onClick={() => setShowTemplateDialog(true)}
+          >
+            <Component className="size-4" />
+            <span className="text-sm">
+              {selectedTemplate ? selectedTemplate.name : 'Template'}
+            </span>
+          </Button>
 
           {/* Aspect Ratio Selector */}
           <DropdownMenu>
@@ -670,6 +636,16 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
           </Button>
         )}
       </div>
+
+      {/* Template Selector Dialog */}
+      <TemplateSelectorDialog
+        open={showTemplateDialog}
+        onOpenChange={setShowTemplateDialog}
+        templates={templates}
+        templatesLoading={templatesLoading}
+        selectedTemplate={selectedTemplate}
+        onSelectTemplate={handleTemplateSelect}
+      />
     </motion.div>
   )
 }
