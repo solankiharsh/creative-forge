@@ -1,11 +1,59 @@
 import { Button } from '@/components/ui/button'
 import { useCanvas } from '@/contexts/canvas'
-import { memo, useState, useEffect } from 'react'
+import { memo, useState, useEffect, FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown, { Components } from 'react-markdown'
 import { PhotoView } from 'react-photo-view'
 import remarkGfm from 'remark-gfm'
 import TextFoldTag from './Message/TextFoldTag'
+
+// Separate component for image rendering with error handling
+const MarkdownImage: FC<{ src?: string; alt?: string; id?: string; onPositionClick?: (id: string) => void; t: any }> = ({ src, alt, id, onPositionClick, t }) => {
+  const [hasError, setHasError] = useState(false)
+
+  // If image failed to load, show a link instead
+  if (hasError) {
+    return (
+      <a
+        href={src}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-2 text-blue-500 hover:underline bg-blue-50 dark:bg-blue-950/30 px-3 py-2 rounded-md border border-blue-200 dark:border-blue-800"
+      >
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        <span>{alt || 'View Image'}</span>
+      </a>
+    )
+  }
+
+  return (
+    <PhotoView src={src}>
+      <span className="group block relative overflow-hidden rounded-md my-2 last:mb-4">
+        <img
+          className="cursor-pointer group-hover:scale-105 transition-transform duration-300"
+          onError={() => setHasError(true)}
+          src={src}
+          alt={alt}
+        />
+
+        {id && onPositionClick && (
+          <Button
+            variant="secondary"
+            className="group-hover:opacity-100 opacity-0 absolute top-2 right-2 z-10"
+            onClick={(e) => {
+              e.stopPropagation()
+              onPositionClick(id)
+            }}
+          >
+            {t('chat:messages:imagePositioning')}
+          </Button>
+        )}
+      </span>
+    </PhotoView>
+  )
+}
 
 type MarkdownProps = {
   children: string
@@ -243,27 +291,13 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
       }
 
       return (
-        <PhotoView src={props.src}>
-          <span className="group block relative overflow-hidden rounded-md my-2 last:mb-4">
-            <img
-              className="cursor-pointer group-hover:scale-105 transition-transform duration-300"
-              {...props}
-            />
-
-            {id && (
-              <Button
-                variant="secondary"
-                className="group-hover:opacity-100 opacity-0 absolute top-2 right-2 z-10"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handleImagePositioning(id)
-                }}
-              >
-                {t('chat:messages:imagePositioning')}
-              </Button>
-            )}
-          </span>
-        </PhotoView>
+        <MarkdownImage
+          src={props.src}
+          alt={props.alt}
+          id={id}
+          onPositionClick={handleImagePositioning}
+          t={t}
+        />
       )
     },
     video: ({ node, children, ...props }) => {

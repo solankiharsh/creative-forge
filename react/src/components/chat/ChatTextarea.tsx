@@ -23,8 +23,10 @@ import {
   XIcon,
   RectangleVertical,
   ChevronDown,
-  Hash,
   Component,
+  Image as ImageIcon,
+  Video,
+  Bot,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import Textarea, { TextAreaRef } from 'rc-textarea'
@@ -33,6 +35,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import ModelSelectorV2 from './ModelSelectorV2'
 import ModelSelectorV3 from './ModelSelectorV3'
+import TemplateSelectorDialog from './TemplateSelectorDialog'
 import { useBalance } from '@/hooks/use-balance'
 import { BASE_API_URL } from '@/constants'
 import {
@@ -79,11 +82,9 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
   >([])
   const [isFocused, setIsFocused] = useState(false)
   const [selectedAspectRatio, setSelectedAspectRatio] = useState<string>('auto')
-  const [quantity, setQuantity] = useState<number>(1)
-  const [showQuantitySlider, setShowQuantitySlider] = useState(false)
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
-  const quantitySliderRef = useRef<HTMLDivElement>(null)
-  const MAX_QUANTITY = 30
+  const [showTemplateDialog, setShowTemplateDialog] = useState(false)
+  const [selectedMode, setSelectedMode] = useState<'image' | 'video' | 'agent'>('image')
 
   const imageInputRef = useRef<HTMLInputElement>(null)
 
@@ -149,8 +150,14 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
     [uploadImageMutation]
   )
 
-  const handleTemplateSelect = useCallback((template: Template) => {
+  const handleTemplateSelect = useCallback((template: Template | null) => {
     setSelectedTemplate(template)
+
+    // If template is cleared, just return
+    if (!template) {
+      return
+    }
+
     // Apply the template's prompt template to the current prompt
     if (prompt.trim()) {
       const formattedPrompt = template.workflow.prompt_template.replace('{subject}', prompt)
@@ -203,13 +210,14 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
       return
     }
 
-    // Add aspect ratio and quantity information if not default values
+    // Add mode, aspect ratio and template information
     let additionalInfo = ''
+
+    // Add mode information (image, video, or agent)
+    additionalInfo += `<mode>${selectedMode}</mode>\n`
+
     if (selectedAspectRatio !== 'auto') {
       additionalInfo += `<aspect_ratio>${selectedAspectRatio}</aspect_ratio>\n`
-    }
-    if (quantity !== 1) {
-      additionalInfo += `<quantity>${quantity}</quantity>\n`
     }
     if (selectedTemplate) {
       additionalInfo += `<template>${selectedTemplate.id}</template>\n`
@@ -279,10 +287,10 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
     messages,
     t,
     selectedAspectRatio,
-    quantity,
     balance,
     RechargeContent,
     selectedTemplate,
+    selectedMode,
   ])
 
   // Drop Area
@@ -365,25 +373,6 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
     }
   }, [uploadImageMutation])
 
-  // Close quantity slider when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        quantitySliderRef.current &&
-        !quantitySliderRef.current.contains(event.target as Node)
-      ) {
-        setShowQuantitySlider(false)
-      }
-    }
-
-    if (showQuantitySlider) {
-      document.addEventListener('mousedown', handleClickOutside)
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [showQuantitySlider])
 
   return (
     <motion.div
@@ -499,62 +488,52 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
             <PlusIcon className="size-4" />
           </Button>
 
+          {/* Mode Selector Buttons */}
+          <div className="flex items-center gap-1 border rounded-lg p-1">
+            <Button
+              variant={selectedMode === 'image' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 w-8 p-0"
+              onClick={() => setSelectedMode('image')}
+              title="Image mode"
+            >
+              <ImageIcon className="size-4" />
+            </Button>
+            <Button
+              variant={selectedMode === 'video' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 w-8 p-0"
+              onClick={() => setSelectedMode('video')}
+              title="Video mode"
+            >
+              <Video className="size-4" />
+            </Button>
+            <Button
+              variant={selectedMode === 'agent' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 w-8 p-0"
+              onClick={() => setSelectedMode('agent')}
+              disabled
+              title="Agent mode (coming soon)"
+            >
+              <Bot className="size-4" />
+            </Button>
+          </div>
+
           <ModelSelectorV3 />
 
-          {/* Template Selector */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant={selectedTemplate ? "default" : "outline"}
-                className="flex items-center gap-1"
-                size={'sm'}
-              >
-                <Component className="size-4" />
-                <span className="text-sm">
-                  {selectedTemplate ? selectedTemplate.name : 'Template'}
-                </span>
-                <ChevronDown className="size-3 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
-              {selectedTemplate && (
-                <DropdownMenuItem
-                  onClick={() => setSelectedTemplate(null)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <span>Clear Template</span>
-                </DropdownMenuItem>
-              )}
-              {templatesLoading ? (
-                <DropdownMenuItem disabled>
-                  <Loader2 className="size-4 animate-spin mr-2" />
-                  Loading templates...
-                </DropdownMenuItem>
-              ) : templates.length === 0 ? (
-                <DropdownMenuItem disabled>
-                  No templates available
-                </DropdownMenuItem>
-              ) : (
-                templates.map((template) => (
-                  <DropdownMenuItem
-                    key={template.id}
-                    onClick={() => handleTemplateSelect(template)}
-                    className="flex items-center justify-between"
-                  >
-                    <div className="flex flex-col">
-                      <span className="font-medium">{template.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {template.description}
-                      </span>
-                    </div>
-                    {selectedTemplate?.id === template.id && (
-                      <div className="size-2 rounded-full bg-primary ml-2" />
-                    )}
-                  </DropdownMenuItem>
-                ))
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {/* Template Selector Button */}
+          <Button
+            variant={selectedTemplate ? "default" : "outline"}
+            className="flex items-center gap-1"
+            size={'sm'}
+            onClick={() => setShowTemplateDialog(true)}
+          >
+            <Component className="size-4" />
+            <span className="text-sm">
+              {selectedTemplate ? selectedTemplate.name : 'Template'}
+            </span>
+          </Button>
 
           {/* Aspect Ratio Selector */}
           <DropdownMenu>
@@ -587,65 +566,6 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Quantity Selector */}
-          <div className="relative" ref={quantitySliderRef}>
-            <Button
-              variant="outline"
-              className="flex items-center gap-1"
-              onClick={() => setShowQuantitySlider(!showQuantitySlider)}
-              size={'sm'}
-            >
-              <Hash className="size-4" />
-              <span className="text-sm">{quantity}</span>
-              <ChevronDown className="size-3 opacity-50" />
-            </Button>
-
-            {/* Quantity Slider */}
-            <AnimatePresence>
-              {showQuantitySlider && (
-                <motion.div
-                  className="absolute bottom-full mb-2 left-0  bg-background border border-border rounded-lg p-4 shadow-lg min-w-48"
-                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                  transition={{ duration: 0.15, ease: 'easeOut' }}
-                >
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium">
-                        {t('chat:textarea.quantity', 'Image Quantity')}
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        {quantity}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-muted-foreground">1</span>
-                      <input
-                        type="range"
-                        min="1"
-                        max={MAX_QUANTITY}
-                        value={quantity}
-                        onChange={(e) => setQuantity(Number(e.target.value))}
-                        className="flex-1 h-2 bg-muted rounded-lg appearance-none cursor-pointer
-                                  [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4
-                                  [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary
-                                  [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:shadow-sm
-                                  [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full
-                                  [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:border-0"
-                      />
-                      <span className="text-xs text-muted-foreground">
-                        {MAX_QUANTITY}
-                      </span>
-                    </div>
-                  </div>
-                  {/* Arrow pointing down */}
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-border"></div>
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-background translate-y-[-1px]"></div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
         </div>
 
         {pending ? (
@@ -670,6 +590,16 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
           </Button>
         )}
       </div>
+
+      {/* Template Selector Dialog */}
+      <TemplateSelectorDialog
+        open={showTemplateDialog}
+        onOpenChange={setShowTemplateDialog}
+        templates={templates}
+        templatesLoading={templatesLoading}
+        selectedTemplate={selectedTemplate}
+        onSelectTemplate={handleTemplateSelect}
+      />
     </motion.div>
   )
 }

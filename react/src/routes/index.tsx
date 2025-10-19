@@ -170,7 +170,7 @@ function Home() {
           </motion.div>
 
           <ChatTextarea
-            className='w-full max-w-xl'
+            className='w-full max-w-3xl'
             messages={[]}
             onSendMessages={(messages, configs) => {
               createCanvasMutation({

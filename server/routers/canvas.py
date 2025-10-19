@@ -23,8 +23,12 @@ async def create_canvas(request: Request):
     name = data.get('name')
     template_metadata = data.get('template_metadata')  # NEW: Extract template metadata
 
-    asyncio.create_task(handle_chat(data))
+    # ✅ FIX: Create canvas FIRST before starting chat processing
+    # This ensures canvas_id exists in DB when chat session tries to reference it
     await db_service.create_canvas(id, name, template_metadata)  # Pass template_metadata
+    
+    # Now start chat processing (async task)
+    asyncio.create_task(handle_chat(data))
     return {"id": id}
 
 
