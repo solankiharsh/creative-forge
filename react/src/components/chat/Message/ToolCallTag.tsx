@@ -76,15 +76,13 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
     if (looksLikeStreamingJSON) {
       // This is likely streaming in progress, don't log errors
       isStreaming = true
-      
+
       // Debug: Log the streaming input
-      console.log('🔄 Streaming tool arguments:', { 
-        toolName: name,
-        inputLength: trimmedInput.length, 
-        input: trimmedInput.substring(0, 200),
-        fullInput: trimmedInput
-      })
-      
+      console.log('🔄 Streaming tool arguments:', name)
+      console.log('   Input length:', trimmedInput.length)
+      console.log('   Input preview:', trimmedInput.substring(0, 200))
+      console.log('   Full input:', trimmedInput)
+
       // Try to extract partial arguments while streaming
       // Strategy: manually parse the JSON string character by character
       try {
@@ -149,13 +147,12 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
         if (inValue && currentKey) {
           partialArgs[currentKey] = currentValue
         }
-        
+
         // Debug: Log what we extracted
-        console.log('✅ Extracted partial args:', {
-          toolName: name,
-          argsCount: Object.keys(partialArgs).length,
-          args: partialArgs
-        })
+        console.log('✅ Extracted partial args for', name)
+        console.log('   Args count:', Object.keys(partialArgs).length)
+        console.log('   Args keys:', Object.keys(partialArgs))
+        console.log('   Args:', JSON.stringify(partialArgs, null, 2))
       } catch (e) {
         // Ignore parsing errors for partial content
         console.debug('Partial JSON parsing error:', e)
