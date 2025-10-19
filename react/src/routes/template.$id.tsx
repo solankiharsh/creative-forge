@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createFileRoute, useParams, useNavigate } from '@tanstack/react-router'
 import {
     Loader2, ArrowLeft, Sparkles,
-    PlusIcon, Hash, Component, ChevronDown, ArrowUp, XIcon, Trash2
+    PlusIcon, Hash, Component, ChevronDown, ArrowUp, XIcon, Trash2, ExternalLink
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -619,14 +619,26 @@ function TemplatePage() {
                                         )}
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
-                                        {/* Delete Button */}
-                                        <button
-                                            onClick={(e) => handleDeleteAsset(asset.id, e)}
-                                            className="absolute top-2 right-2 p-2 bg-red-500 hover:bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-110"
-                                            title="Delete image"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
+                                        {/* Action Buttons */}
+                                        <div className="absolute top-2 right-2 flex gap-2">
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    window.open(asset.url || asset.storage_url, '_blank')
+                                                }}
+                                                className="p-2 bg-white hover:bg-gray-100 text-gray-800 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-lg hover:shadow-xl transform hover:scale-110"
+                                                title="Go to image"
+                                            >
+                                                <ExternalLink className="w-4 h-4" />
+                                            </button>
+                                            <button
+                                                onClick={(e) => handleDeleteAsset(asset.id, e)}
+                                                className="p-2 bg-red-500 hover:bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-lg hover:shadow-xl transform hover:scale-110"
+                                                title="Delete image"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        </div>
 
                                         <div className="absolute bottom-0 left-0 right-0 p-4 text-white transform translate-y-full group-hover:translate-y-0 transition-transform duration-300">
                                             <p className="text-sm font-medium line-clamp-2">
