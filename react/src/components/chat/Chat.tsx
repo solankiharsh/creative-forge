@@ -341,6 +341,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const handleToolCallArguments = useCallback(
     (data: TEvents['Socket::Session::ToolCallArguments']) => {
+      console.log('🔧 ToolCallArguments event received:', {
+        id: data.id,
+        text: data.text,
+        textLength: data.text?.length || 0
+      })
+
       if (data.session_id && data.session_id !== sessionId) {
         return
       }
