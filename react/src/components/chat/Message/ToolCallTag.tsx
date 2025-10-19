@@ -51,6 +51,7 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
 
   let parsedArgs = null
   let isStreaming = false
+  let partialArgs: Record<string, any> = {}
 
   try {
     parsedArgs = JSON.parse(inputs)
@@ -75,6 +76,18 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
     if (looksLikeStreamingJSON) {
       // This is likely streaming in progress, don't log errors
       isStreaming = true
+
+      // Try to extract partial arguments while streaming
+      try {
+        // Match key-value pairs even if JSON is incomplete
+        const keyValueRegex = /"([^"]+)":\s*"([^"]*)"/g
+        let match
+        while ((match = keyValueRegex.exec(trimmedInput)) !== null) {
+          partialArgs[match[1]] = match[2]
+        }
+      } catch (e) {
+        // Ignore parsing errors for partial content
+      }
     } else {
       // This might be a real error, try to clean and parse
       try {
@@ -138,7 +151,9 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
           {isStreaming && (
             <div className="bg-blue-200 dark:bg-blue-800 text-blue-800 dark:text-blue-200 text-xs px-2 py-0.5 rounded-full flex items-center gap-1">
               <div className="animate-pulse">●</div>
-              {t('chat.toolCall.streaming', 'Loading...')}
+              {Object.keys(partialArgs).length > 0
+                ? `${Object.keys(partialArgs).length} ${t('chat.toolCall.streaming', 'Streaming...')}`
+                : t('chat.toolCall.streaming', 'Loading...')}
             </div>
           )}
           {!isStreaming && parsedArgs && Object.keys(parsedArgs).length > 0 && (
@@ -159,14 +174,38 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
         <div className="border-t border-green-200 dark:border-green-950">
           <div className="p-3">
             {isStreaming ? (
-              <div className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-md p-3">
-                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                  <div className="animate-pulse">●</div>
-                  <span className="text-sm">{t('chat.toolCall.streamingArgs', 'Receiving arguments...')}</span>
-                </div>
-                <div className="mt-2 text-xs text-gray-500 dark:text-gray-400 font-mono break-all">
-                  {inputs}
-                </div>
+              <div className="space-y-2">
+                {/* Show partial arguments as they stream */}
+                {Object.keys(partialArgs).length > 0 ? (
+                  Object.entries(partialArgs).map(([key, value]) => (
+                    <div
+                      key={key}
+                      className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-md p-3"
+                    >
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-blue-900 dark:text-blue-100">
+                            {key}:
+                          </span>
+                          <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
+                            <div className="animate-pulse text-xs">●</div>
+                            <span className="text-xs">{t('chat.toolCall.streaming', 'Streaming...')}</span>
+                          </div>
+                        </div>
+                        <div className="text-gray-700 dark:text-gray-300 leading-relaxed break-words whitespace-pre-wrap">
+                          {String(value)}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-md p-3">
+                    <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                      <div className="animate-pulse">●</div>
+                      <span className="text-sm">{t('chat.toolCall.streamingArgs', 'Receiving arguments...')}</span>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : parsedArgs && Object.keys(parsedArgs).length > 0 ? (
               <div className="space-y-2">
