@@ -100,6 +100,87 @@ class GoogleService:
                     error_text = await response.text()
                     raise Exception(f"Failed to generate Google Veo3 video: HTTP {response.status} - {error_text}")
 
+    async def generate_image_gemini(
+        self,
+        prompt: str,
+        reference_images: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Generate image using Google's Gemini 2.5 Flash Image Preview
+        
+        Args:
+            prompt: Text prompt for image generation
+            reference_images: Optional list of reference images (base64 or URLs)
+            
+        Returns:
+            Dict containing result_url with the generated image URL
+            
+        Raises:
+            ValueError: If API not configured
+            Exception: If generation fails
+        """
+        if not self._is_configured():
+            raise ValueError("Google API key is not configured. Please add your API key in settings.")
+
+        # Gemini 2.5 Flash Image Preview endpoint
+        gemini_url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:predict"
+        
+        # Build payload following Google's API format
+        instance = {"prompt": prompt}
+        
+        # Add reference images if provided
+        if reference_images and len(reference_images) > 0:
+            instance["reference_images"] = reference_images
+        
+        payload = {
+            "instances": [instance],
+            "parameters": {
+                "sampleCount": 1,
+            }
+        }
+
+        print(f"🎨 Generating image with Google Gemini 2.5 Flash: {prompt[:100]}...")
+        if reference_images:
+            print(f"   With {len(reference_images)} reference image(s)")
+
+        async with HttpClient.create_aiohttp() as session:
+            async with session.post(
+                f"{gemini_url}?key={self.api_key}",
+                headers=self._build_headers(),
+                json=payload,
+                timeout=aiohttp.ClientTimeout(total=120.0)  # 2 minutes timeout
+            ) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    # Google's response structure for Gemini
+                    if 'predictions' in data and len(data['predictions']) > 0:
+                        prediction = data['predictions'][0]
+                        
+                        # Try different possible response fields
+                        image_url = None
+                        if 'image_url' in prediction:
+                            image_url = prediction['image_url']
+                        elif 'content' in prediction:
+                            content = prediction['content']
+                            if isinstance(content, str) and content.startswith('http'):
+                                image_url = content
+                        elif 'imageUrl' in prediction:
+                            image_url = prediction['imageUrl']
+                        
+                        if image_url:
+                            print(f"✅ Google Gemini 2.5 Flash image generated successfully")
+                            return {"result_url": image_url}
+                    
+                    # If we get here, the response structure is unexpected
+                    print(f"⚠️ Unexpected response structure: {data}")
+                    raise Exception(f"Unexpected response structure from Google Gemini: {data}")
+                    
+                else:
+                    error_text = await response.text()
+                    print(f"❌ Google Gemini image generation failed: HTTP {response.status}")
+                    raise Exception(f"Failed to generate Google Gemini image: HTTP {response.status} - {error_text}")
+
     def is_configured(self) -> bool:
         """
         Check if the service is correctly configured
