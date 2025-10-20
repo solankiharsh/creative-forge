@@ -6,6 +6,7 @@ from tools.comfy_dynamic import build_tool
 from tools.write_plan import write_plan_tool
 from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 from tools.enhanced_image_generation_tool import enhanced_image_generation_tool
+from tools.overlay_text_on_image import overlay_text_on_image
 from loguru import logger
 from tools.generate_image_by_gpt_image_1_jaaz import generate_image_by_gpt_image_1_jaaz
 from tools.generate_image_by_imagen_4_jaaz import generate_image_by_imagen_4_jaaz
@@ -173,6 +174,20 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "video",
         "provider": "freepik",
         "tool_function": generate_video_by_freepik_minimax_hailuo_1080p,
+    },
+    # System utility tools
+    "overlay_text_on_image": {
+        "display_name": "Overlay Text on Image",
+        "type": "image",
+        "provider": "system",
+        "tool_function": overlay_text_on_image,
+    },
+    # Alias so orchestrator calls of enhanced_image_generation_tool succeed
+    "enhanced_image_generation_tool": {
+        "display_name": "Enhanced Image Generation (Overlay)",
+        "type": "image",
+        "provider": "system",
+        "tool_function": overlay_text_on_image,
     },
     # Gemini 2.5 Flash Image
     "generate_image_by_freepik_gemini_2_5_flash": {

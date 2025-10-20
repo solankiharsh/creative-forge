@@ -5,6 +5,7 @@ import { memo } from 'react'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import CanvasMagicGenerator from './CanvasMagicGenerator'
 import CanvasPopbar from './CanvasPopbar'
+import ImageManipulationToolbar from './ImageManipulationToolbar'
 
 // Alias: Excalidraw does not export OrderedExcalidrawElement,
 // so we define it ourselves.
@@ -16,6 +17,7 @@ type CanvasPopbarContainerProps = {
     selectedElements: OrderedExcalidrawElement[]
     showAddToChat: boolean
     showMagicGenerate: boolean
+    showImageManipulation: boolean
 }
 
 const CanvasPopbarContainer = ({
@@ -24,6 +26,7 @@ const CanvasPopbarContainer = ({
     selectedElements,
     showAddToChat,
     showMagicGenerate,
+    showImageManipulation,
 }: CanvasPopbarContainerProps) => {
     return (
         <motion.div
@@ -38,6 +41,9 @@ const CanvasPopbarContainer = ({
             }}
         >
             <div className="flex items-center gap-1 bg-primary-foreground/75 backdrop-blur-lg rounded-lg p-1 shadow-[0_5px_10px_rgba(0,0,0,0.08)] border border-primary/10 pointer-events-auto">
+                {showImageManipulation && (
+                    <ImageManipulationToolbar selectedImages={selectedImages} />
+                )}
                 {showAddToChat && (
                     <CanvasPopbar selectedImages={selectedImages} />
                 )}

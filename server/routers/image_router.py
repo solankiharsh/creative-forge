@@ -1,3 +1,4 @@
+import os
 from fastapi.responses import FileResponse
 from fastapi.concurrency import run_in_threadpool
 from common import DEFAULT_PORT
@@ -6,7 +7,6 @@ from services.config_service import FILES_DIR
 
 from PIL import Image
 from io import BytesIO
-import os
 from fastapi import APIRouter, HTTPException, UploadFile, File
 import httpx
 import aiofiles
