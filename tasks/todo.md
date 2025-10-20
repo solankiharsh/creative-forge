@@ -311,3 +311,63 @@ All core functionality is implemented. The image manipulation toolbar should now
 1. Set up a CDN service (AWS S3, Cloudinary, etc.)
 2. Upload base64 images to get public URLs
 3. Use those URLs for Freepik API calls
+
+---
+
+# Agent Mode (General-Purpose) – Integration Plan
+
+## Goal
+Introduce a reusable Agent Mode orchestration that can handle multi-step creative or analytical workflows beyond ads (e.g., research pipelines, content production, education course design), leveraging existing `langgraph_multi_agent`, `AgentManager`, and planner/creator agent configs.
+
+## Non-Goals
+- No big refactors; reuse current `langgraph` agents and streaming infra
+- No UI overhaul; add minimal surfaces to trigger and track workflows
+
+## Implementation Tasks (Small, Reviewable Steps)
+
+### Phase 1: Planning & Abstractions
+- [ ] Add `agent_workflow` data model (Python) for generic multi-step workflows (name, steps, dependencies, outputs)
+- [ ] Define `AgentStepSpec` type (id, agent_name, tool_ids, inputs, produces, depends_on)
+- [ ] Add serializer/validator for workflow specs (Pydantic)
+
+### Phase 2: Backend Orchestration
+- [ ] Create `agent_workflow_service.py` with APIs: `run_workflow(spec)`, `run_step(step, ctx)`, dependency resolution, error propagation
+- [ ] Integrate with `langgraph_multi_agent` for per-step execution and agent handoffs
+- [ ] Add status tracking (queued/running/success/failure) and step outputs in DB via `db_service`
+- [ ] Stream progress via WebSocket (`send_to_websocket`) with events: `workflow_started`, `step_started`, `step_succeeded`, `step_failed`, `workflow_completed`
+
+### Phase 3: API Surface
+- [ ] Add POST `/api/agent-workflows/run` accepting a `workflow_spec`
+- [ ] Validate spec, persist `workflow_run_id`, kick off async execution, stream updates
+- [ ] Guardrails: size limits, allowed tools, rate limiting hooks
+
+### Phase 4: Reusable Built-in Templates
+- [ ] Add `workflows/examples/` with JSON/YAML templates (e.g., Research Pipeline, Content Production, Education Course Builder)
+- [ ] Add lightweight loader to validate and submit a template
+
+### Phase 5: Frontend Minimal UI
+- [ ] Add simple trigger form and viewer (e.g., under canvas utilities): upload/choose template, start run
+- [ ] Reuse existing stream handling to display step-by-step status and final outputs
+
+### Phase 6: Security & Ops
+- [ ] Validate tool access per step (no unapproved tools)
+- [ ] Ensure no secrets leak in streamed messages/logs
+- [ ] Add basic rate limiting (reuse existing if present)
+
+### Phase 7: Testing
+- [ ] Unit tests for spec validation and dependency resolution
+- [ ] Integration test for a 3-step sample workflow
+- [ ] Manual test with example template end-to-end
+
+## Deliverables
+- Backend: `agent_workflow_service.py`, model/types, router endpoint, stream events
+- Templates: example workflow specs in `server/workflows/examples/`
+- Frontend: minimal trigger UI and live status feed using existing streaming
+
+## Review Section (ELI16)
+- We’re adding a “manager” that runs a list of steps. Each step is done by the right agent (writer, designer, researcher). Steps wait for the ones they depend on, and they pass results forward. You can kick off a full project with one request and watch each step complete in order. This works not just for ads but for any project that needs multiple expert steps.
+
+## Sign-Off Needed
+- Confirm scope and endpoints naming
+- Confirm minimal UI placement
+- Confirm initial example templates list
