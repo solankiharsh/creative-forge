@@ -1,3 +1,134 @@
+from typing import Annotated, Dict, Any, Optional
+from pydantic import BaseModel, Field
+from langchain_core.tools import tool, InjectedToolCallId  # type: ignore
+from langchain_core.runnables import RunnableConfig
+from loguru import logger
+
+import base64
+import io
+from PIL import Image, ImageDraw, ImageFont
+
+
+class OverlayTextOnImageInputSchema(BaseModel):
+    image_base64: str = Field(description="Required. PNG/JPEG image as base64 or data URL")
+    headline: str = Field(description="Headline text to overlay on the image")
+    subheadline: Optional[str] = Field(default=None, description="Optional subheadline text")
+    disclaimer: Optional[str] = Field(default=None, description="Optional small disclaimer text at bottom")
+    aspect_ratio: Optional[str] = Field(default="16:9", description="Image aspect ratio (for future layout tweaks)")
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+def _base64_to_image(b64: str) -> Image.Image:
+    if b64.startswith("data:image"):
+        b64 = b64.split(",", 1)[1]
+    img_bytes = base64.b64decode(b64)
+    return Image.open(io.BytesIO(img_bytes))
+
+
+def _image_to_base64(img: Image.Image) -> str:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode("utf-8")
+
+
+def _get_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+    try:
+        # Prefer bundled Inter fonts if present; fall back to default
+        if bold:
+            return ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", size)
+        return ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", size)
+    except Exception:
+        return ImageFont.load_default()
+
+
+@tool(
+    "overlay_text_on_image",
+    description="Overlay headline (and optional subheadline/disclaimer) onto a base64 image with high-contrast semi-transparent background.",
+    args_schema=OverlayTextOnImageInputSchema,
+)
+def overlay_text_on_image(
+    image_base64: str,
+    headline: str,
+    subheadline: Optional[str],
+    disclaimer: Optional[str],
+    aspect_ratio: str,
+    config: RunnableConfig,
+    tool_call_id: Annotated[str, InjectedToolCallId],
+) -> Dict[str, Any]:
+    try:
+        base = _base64_to_image(image_base64).convert("RGBA")
+        W, H = base.size
+
+        overlay = Image.new("RGBA", base.size, (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+
+        # Layout constants (responsive)
+        padding = max(16, int(min(W, H) * 0.02))
+        corner = max(8, int(min(W, H) * 0.015))
+        headline_size = max(24, int(W * 0.05))
+        sub_size = max(18, int(W * 0.035))
+        disc_size = max(12, int(W * 0.025))
+
+        font_head = _get_font(headline_size, bold=True)
+        font_sub = _get_font(sub_size, bold=False)
+        font_disc = _get_font(disc_size, bold=False)
+
+        # Compute headline bbox
+        head_w, head_h = draw.textbbox((0, 0), headline, font=font_head)[2:4]
+
+        # Bottom band container
+        band_height = head_h + (padding * 2) + (sub_size + padding if subheadline else 0)
+        band_y1 = H - band_height - (disc_size + padding if disclaimer else 0) - padding
+        band_y2 = band_y1 + band_height
+        band_x1 = padding
+        band_x2 = W - padding
+
+        # Draw semi-transparent band
+        draw.rounded_rectangle(
+            (band_x1, band_y1, band_x2, band_y2),
+            radius=corner,
+            fill=(0, 0, 0, 140),
+        )
+
+        # Headline
+        text_x = band_x1 + padding
+        text_y = band_y1 + padding
+        draw.text((text_x, text_y), headline, font=font_head, fill=(255, 255, 255, 255))
+
+        # Subheadline
+        if subheadline:
+            sub_y = text_y + head_h + padding // 2
+            draw.text((text_x, sub_y), subheadline, font=font_sub, fill=(230, 230, 230, 255))
+
+        # Disclaimer centered at the very bottom
+        if disclaimer:
+            disc_w, disc_h = draw.textbbox((0, 0), disclaimer, font=font_disc)[2:4]
+            disc_y = H - disc_h - padding
+            disc_x = max(padding, (W - disc_w) // 2)
+            # faint backing
+            draw.rounded_rectangle(
+                (disc_x - padding // 2, disc_y - padding // 4, disc_x + disc_w + padding // 2, disc_y + disc_h + padding // 4),
+                radius=max(4, corner // 2),
+                fill=(0, 0, 0, 110),
+            )
+            draw.text((disc_x, disc_y), disclaimer, font=font_disc, fill=(240, 240, 240, 255))
+
+        result_img = Image.alpha_composite(base, overlay).convert("RGB")
+        out_b64 = _image_to_base64(result_img)
+
+        return {
+            "success": True,
+            "image_base64": out_b64,
+            "width": W,
+            "height": H,
+        }
+    except Exception as e:
+        logger.error(f"overlay_text_on_image failed: {e}")
+        return {"success": False, "error": str(e)}
+
+
+__all__ = ["overlay_text_on_image"]
+
 import base64
 import io
 import os

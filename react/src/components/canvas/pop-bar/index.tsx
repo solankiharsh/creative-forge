@@ -14,6 +14,7 @@ const CanvasPopbarWrapper = () => {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   const [showAddToChat, setShowAddToChat] = useState(false)
   const [showMagicGenerate, setShowMagicGenerate] = useState(false)
+  const [showImageManipulation, setShowImageManipulation] = useState(false)
 
   const selectedImagesRef = useRef<TCanvasAddImagesToChatEvent>([])
   const selectedElementsRef = useRef<OrderedExcalidrawElement[]>([])
@@ -24,6 +25,7 @@ const CanvasPopbarWrapper = () => {
       setPos(null)
       setShowAddToChat(false)
       setShowMagicGenerate(false)
+      setShowImageManipulation(false)
       return
     }
 
@@ -40,8 +42,11 @@ const CanvasPopbarWrapper = () => {
     // Check if the selected count is greater than 2
     setShowMagicGenerate(selectedCount >= 2)
 
+    // Show image manipulation toolbar for single image selection
+    setShowImageManipulation(selectedImages.length === 1 && selectedCount === 1)
+
     // If there are no selected images and the selected count is less than 2, hide the pop-up
-    if (!hasSelectedImages && selectedCount < 2) {
+    if (!hasSelectedImages && selectedCount < 2 && !showImageManipulation) {
       setPos(null)
       return
     }
@@ -55,7 +60,7 @@ const CanvasPopbarWrapper = () => {
         const id = isBase64 ? file.id : file.dataURL.split('/').at(-1)!
         return {
           fileId: id,
-          base64: isBase64 ? file.dataURL : undefined,
+          base64: file.dataURL.startsWith('data:') ? file.dataURL : `${window.location.origin}${file.dataURL}`, // Convert relative URLs to full URLs
           width: image.width,
           height: image.height,
         }
@@ -108,13 +113,14 @@ const CanvasPopbarWrapper = () => {
   return (
     <div className='absolute left-0 bottom-0 w-full h-full z-20 pointer-events-none'>
       <AnimatePresence>
-        {pos && (showAddToChat || showMagicGenerate) && (
+        {pos && (showAddToChat || showMagicGenerate || showImageManipulation) && (
           <CanvasPopbarContainer
             pos={pos}
             selectedImages={selectedImagesRef.current}
             selectedElements={selectedElementsRef.current}
             showAddToChat={showAddToChat}
             showMagicGenerate={showMagicGenerate}
+            showImageManipulation={showImageManipulation}
           />
         )}
       </AnimatePresence>
