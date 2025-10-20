@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { useCanvas } from '@/contexts/canvas'
 import { TCanvasAddImagesToChatEvent } from '@/lib/event'
 import { motion } from 'motion/react'
-import { memo, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
     Eraser,
@@ -23,6 +23,29 @@ const ImageManipulationToolbar = ({ selectedImages }: ImageManipulationToolbarPr
     const { t } = useTranslation()
     const { excalidrawAPI } = useCanvas()
     const [loading, setLoading] = useState<ManipulationType | null>(null)
+    const [progressSeconds, setProgressSeconds] = useState(0)
+    const progressTimerRef = useRef<number | null>(null)
+    const ESTIMATED_SECONDS = 10
+    // Expand UI state
+    const [showExpand, setShowExpand] = useState(false)
+    const [expandPrompt, setExpandPrompt] = useState('')
+    const [expandPixels, setExpandPixels] = useState({ left: 0, right: 0, top: 0, bottom: 0 })
+    const first = selectedImages?.[0]
+
+    const broadcastProgress = (payload: any) => {
+        try {
+            window.dispatchEvent(new CustomEvent('Canvas::ImageEditProgress', { detail: payload }))
+        } catch { }
+    }
+
+    useEffect(() => {
+        return () => {
+            if (progressTimerRef.current) {
+                window.clearInterval(progressTimerRef.current)
+                progressTimerRef.current = null
+            }
+        }
+    }, [])
 
     const updateCanvasWithProcessedImage = async (resultUrl: string, originalImage: any) => {
         if (!excalidrawAPI) return
@@ -148,6 +171,17 @@ const ImageManipulationToolbar = ({ selectedImages }: ImageManipulationToolbarPr
             console.log('Selected image base64 starts with:', selectedImage.base64?.substring(0, 50) || 'undefined')
 
             let resultUrl: string
+            // start progress timer broadcast (used by chat area to render progress bar)
+            setProgressSeconds(0)
+            broadcastProgress({ type, status: 'started' })
+            if (progressTimerRef.current) window.clearInterval(progressTimerRef.current)
+            progressTimerRef.current = window.setInterval(() => {
+                setProgressSeconds((s) => {
+                    const next = s + 1
+                    broadcastProgress({ type, status: 'progress', elapsed: next, total: ESTIMATED_SECONDS })
+                    return next
+                })
+            }, 1000)
 
             switch (type) {
                 case 'remove-bg':
@@ -165,6 +199,7 @@ const ImageManipulationToolbar = ({ selectedImages }: ImageManipulationToolbarPr
             }
 
             toast.success(`${type} completed successfully!`)
+            broadcastProgress({ type, status: 'completed' })
 
             // Update canvas with processed image
             console.log('About to update canvas with result URL:', resultUrl)
@@ -173,14 +208,59 @@ const ImageManipulationToolbar = ({ selectedImages }: ImageManipulationToolbarPr
         } catch (error) {
             console.error(`Error during ${type}:`, error)
             toast.error(`Failed to ${type} image. Please try again.`)
+            broadcastProgress({ type, status: 'failed', error: (error as Error)?.message })
         } finally {
             setLoading(null)
+            if (progressTimerRef.current) {
+                window.clearInterval(progressTimerRef.current)
+                progressTimerRef.current = null
+            }
         }
     }
 
     const handleRemoveBackground = () => handleManipulation('remove-bg')
     const handleUpscale = () => handleManipulation('upscale')
-    const handleExpand = () => handleManipulation('expand')
+    const handleExpandClick = () => setShowExpand((s) => !s)
+    const handleRunExpand = async () => {
+        if (selectedImages.length === 0) return
+        setLoading('expand')
+        try {
+            setProgressSeconds(0)
+            broadcastProgress({ type: 'expand', status: 'started' })
+            if (progressTimerRef.current) window.clearInterval(progressTimerRef.current)
+            progressTimerRef.current = window.setInterval(() => {
+                setProgressSeconds((s) => {
+                    const next = s + 1
+                    broadcastProgress({ type: 'expand', status: 'progress', elapsed: next, total: ESTIMATED_SECONDS })
+                    return next
+                })
+            }, 1000)
+
+            const selectedImage = selectedImages[0]
+            const resultUrl = await imageManipulationService.expandImage(selectedImage.base64 || '', {
+                left: Math.max(0, Math.min(2048, expandPixels.left || 0)),
+                right: Math.max(0, Math.min(2048, expandPixels.right || 0)),
+                top: Math.max(0, Math.min(2048, expandPixels.top || 0)),
+                bottom: Math.max(0, Math.min(2048, expandPixels.bottom || 0)),
+                prompt: expandPrompt || ''
+            })
+
+            toast.success('expand completed successfully!')
+            broadcastProgress({ type: 'expand', status: 'completed' })
+            await updateCanvasWithProcessedImage(resultUrl, selectedImage)
+            setShowExpand(false)
+        } catch (error) {
+            console.error('Error during expand:', error)
+            toast.error('Failed to expand image. Please try again.')
+            broadcastProgress({ type: 'expand', status: 'failed', error: (error as Error)?.message })
+        } finally {
+            setLoading(null)
+            if (progressTimerRef.current) {
+                window.clearInterval(progressTimerRef.current)
+                progressTimerRef.current = null
+            }
+        }
+    }
 
     return (
         <motion.div
@@ -188,7 +268,7 @@ const ImageManipulationToolbar = ({ selectedImages }: ImageManipulationToolbarPr
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.2, ease: 'easeInOut' }}
-            className="flex items-center gap-1"
+            className="flex items-center gap-2"
         >
             {/* Remove Background Button */}
             <Button
@@ -228,7 +308,7 @@ const ImageManipulationToolbar = ({ selectedImages }: ImageManipulationToolbarPr
             <Button
                 variant="ghost"
                 size="sm"
-                onClick={handleExpand}
+                onClick={handleExpandClick}
                 disabled={loading !== null}
                 className="flex items-center gap-1.5 px-3 py-2 text-xs hover:bg-primary/10 transition-colors"
                 title="Expand Image"
@@ -240,6 +320,73 @@ const ImageManipulationToolbar = ({ selectedImages }: ImageManipulationToolbarPr
                 )}
                 <span className="hidden sm:inline">Expand</span>
             </Button>
+
+            {showExpand && (
+                <div className="absolute mt-10 left-0 z-50 bg-white text-black rounded-md shadow-lg border p-3 min-w-[340px]">
+                    <div className="flex items-center justify-between mb-2">
+                        <div className="font-medium text-sm flex items-center gap-2">
+                            <span>Expand</span>
+                            <span className="text-xs text-muted-foreground">W: {first?.width ?? 0}  H: {first?.height ?? 0}</span>
+                        </div>
+                        <div className="text-xs bg-black text-white rounded px-2 py-0.5">5 tokens</div>
+                    </div>
+                    <label className="text-xs text-muted-foreground">Description (optional)</label>
+                    <textarea
+                        placeholder="Describe the expand area..."
+                        className="mt-1 w-full border rounded px-2 py-1 text-sm outline-none focus:ring-1 focus:ring-black/20"
+                        rows={3}
+                        value={expandPrompt}
+                        onChange={(e) => setExpandPrompt(e.target.value)}
+                    />
+                    <div className="mt-2 grid grid-cols-4 gap-2 text-xs">
+                        <div className="col-span-1">
+                            <label className="block mb-1">Left</label>
+                            <input type="number" min={0} max={2048} className="w-full border rounded px-2 py-1"
+                                value={expandPixels.left}
+                                onChange={(e) => setExpandPixels(prev => ({ ...prev, left: parseInt(e.target.value || '0', 10) }))}
+                            />
+                        </div>
+                        <div className="col-span-1">
+                            <label className="block mb-1">Right</label>
+                            <input type="number" min={0} max={2048} className="w-full border rounded px-2 py-1"
+                                value={expandPixels.right}
+                                onChange={(e) => setExpandPixels(prev => ({ ...prev, right: parseInt(e.target.value || '0', 10) }))}
+                            />
+                        </div>
+                        <div className="col-span-1">
+                            <label className="block mb-1">Top</label>
+                            <input type="number" min={0} max={2048} className="w-full border rounded px-2 py-1"
+                                value={expandPixels.top}
+                                onChange={(e) => setExpandPixels(prev => ({ ...prev, top: parseInt(e.target.value || '0', 10) }))}
+                            />
+                        </div>
+                        <div className="col-span-1">
+                            <label className="block mb-1">Bottom</label>
+                            <input type="number" min={0} max={2048} className="w-full border rounded px-2 py-1"
+                                value={expandPixels.bottom}
+                                onChange={(e) => setExpandPixels(prev => ({ ...prev, bottom: parseInt(e.target.value || '0', 10) }))}
+                            />
+                        </div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-end gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => setShowExpand(false)}>Cancel</Button>
+                        <Button size="sm" onClick={handleRunExpand} disabled={loading === 'expand'}>
+                            {loading === 'expand' ? 'Expanding…' : 'Run Expand'}
+                        </Button>
+                    </div>
+                </div>
+            )}
+
+            {loading === 'remove-bg' && (
+                <div className="ml-2 px-2 py-1 rounded bg-black/60 text-white text-[11px] flex items-center gap-2">
+                    <span>🎨 Remove Background</span>
+                    <span className="opacity-80">Processing your image edit request...</span>
+                    <div className="w-24 h-1 bg-white/20 rounded overflow-hidden">
+                        <div className="h-full bg-white/80" style={{ width: `${Math.min(100, (progressSeconds / ESTIMATED_SECONDS) * 100)}%` }} />
+                    </div>
+                    <span className="tabular-nums">{progressSeconds}s / {ESTIMATED_SECONDS}s</span>
+                </div>
+            )}
         </motion.div>
     )
 }
