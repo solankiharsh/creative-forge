@@ -21,11 +21,15 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 interface ModelSelectorV3Props {
   onModelToggle?: (modelId: string, checked: boolean) => void
   onAutoToggle?: (enabled: boolean) => void
+  selectedMode?: 'image' | 'video' | 'text' | 'agent'
+  onModeChange?: (mode: 'image' | 'video' | 'text' | 'agent') => void
 }
 
 const ModelSelectorV3: React.FC<ModelSelectorV3Props> = ({
   onModelToggle,
-  onAutoToggle
+  onAutoToggle,
+  selectedMode,
+  onModeChange
 }) => {
   const {
     textModel,
@@ -36,7 +40,10 @@ const ModelSelectorV3: React.FC<ModelSelectorV3Props> = ({
     allTools,
   } = useConfigs()
 
-  const [activeTab, setActiveTab] = useState<'image' | 'video' | 'text'>('image')
+  // Use selectedMode prop if provided, otherwise fall back to internal state
+  const [internalActiveTab, setInternalActiveTab] = useState<'image' | 'video' | 'text'>('image')
+  // Map 'agent' mode to 'text' mode for internal use
+  const activeTab = selectedMode === 'agent' ? 'text' : (selectedMode || internalActiveTab)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const { t } = useTranslation()
 
@@ -279,7 +286,15 @@ const ModelSelectorV3: React.FC<ModelSelectorV3Props> = ({
           {tabs.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                if (onModeChange) {
+                  // Map 'text' back to 'agent' if that's what the parent expects
+                  const modeToSend = tab.id === 'text' && selectedMode === 'agent' ? 'agent' : tab.id
+                  onModeChange(modeToSend as 'image' | 'video' | 'text' | 'agent')
+                } else {
+                  setInternalActiveTab(tab.id)
+                }
+              }}
               className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer ${activeTab === tab.id
                 ? 'bg-background text-foreground shadow-sm border'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
