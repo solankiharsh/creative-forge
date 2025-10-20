@@ -40,6 +40,10 @@ interface Template {
         negative_prompt?: string
         supports_input_images?: boolean
         max_input_images?: number
+        preloaded_images?: Array<{
+            url: string
+            description: string
+        }>
     }
 }
 
@@ -327,6 +331,19 @@ function TemplatePage() {
                             <p className="text-lg text-gray-600 leading-relaxed">
                                 {template.description}
                             </p>
+
+                            {/* Preloaded Images Info */}
+                            {template.workflow?.preloaded_images && template.workflow.preloaded_images.length > 0 && (
+                                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <span className="text-blue-600 font-semibold text-sm">🎨 Pre-loaded Assets</span>
+                                    </div>
+                                    <p className="text-sm text-blue-700">
+                                        This template uses pre-loaded reference images to maintain style consistency.
+                                        No need to upload your own images - just describe what you want to create!
+                                    </p>
+                                </div>
+                            )}
                         </div>
 
                         <div className="flex gap-3 flex-wrap pt-2">
