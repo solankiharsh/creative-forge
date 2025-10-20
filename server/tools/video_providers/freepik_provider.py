@@ -11,6 +11,7 @@ import aiohttp
 from typing import Optional, Any, Dict
 from .video_base_provider import VideoProviderBase
 from services.freepik_video_service import FreepikVideoService
+from services.freepik_wan_service import FreepikWanService
 from services.config_service import FILES_DIR
 from tools.utils.image_utils import generate_image_id
 
@@ -23,11 +24,15 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
     - freepik-kling-v2-5-pro: Image-to-video with motion control (5s)
     - freepik-minimax-hailuo-02-768p: Text/image-to-video with keyframes (6s, 768p)
     - freepik-minimax-hailuo-02-1080p: Text/image-to-video with keyframes (6s, 1080p)
+    - freepik-wan-v2-2-720p: Image-to-video with camera control (5-10s, 720p)
+    - freepik-wan-v2-2-580p: Image-to-video with camera control (5-10s, 580p)
+    - freepik-wan-v2-2-480p: Image-to-video with camera control (5-10s, 480p)
     """
 
     def __init__(self):
         """Initialize Freepik video provider"""
         self.service = FreepikVideoService()
+        self.wan_service = FreepikWanService()
         
         if not self.service.is_configured():
             print("⚠️  Freepik video provider initialized but API key not configured")
@@ -84,7 +89,19 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
         tool_call_id = kwargs.pop('tool_call_id', None)
 
         # Route to appropriate model
-        if "kling" in model.lower():
+        if "wan" in model.lower():
+            return await self._generate_with_wan(
+                prompt=prompt,
+                model=model,
+                input_images=input_images,
+                duration=duration,
+                aspect_ratio=aspect_ratio,
+                resolution=resolution,
+                session_id=session_id,
+                tool_call_id=tool_call_id,
+                **kwargs
+            )
+        elif "kling" in model.lower():
             return await self._generate_with_kling(
                 prompt=prompt,
                 input_images=input_images,
@@ -337,4 +354,80 @@ class FreepikVideoProvider(VideoProviderBase, provider_name="freepik"):
                     raise Exception(
                         f"Failed to download video: HTTP {response.status} - {error_text}"
                     )
+
+    async def _generate_with_wan(
+        self,
+        prompt: str,
+        model: str,
+        input_images: Optional[list[str]],
+        duration: int,
+        aspect_ratio: str,
+        resolution: str,
+        session_id: Optional[str],
+        tool_call_id: Optional[str],
+        **kwargs: Any,
+    ) -> str:
+        """
+        Generate video using Wan v2.2 (image-to-video with camera control)
+        
+        Wan v2.2 supports:
+        - Image-to-video with motion/camera control prompts
+        - Multiple resolutions: 720p, 580p, 480p
+        - Configurable duration: 5s or 10s
+        - Multiple aspect ratios: auto, 16:9, 9:16, 1:1
+        """
+        # Extract resolution from model name
+        if "720p" in model.lower():
+            wan_resolution = "720p"
+        elif "580p" in model.lower():
+            wan_resolution = "580p"
+        elif "480p" in model.lower():
+            wan_resolution = "480p"
+        else:
+            wan_resolution = resolution  # Fallback to resolution param
+        
+        print(f"\n🎨 Using Wan v2.2 {wan_resolution}")
+
+        # Wan requires at least one input image
+        if not input_images or len(input_images) == 0:
+            raise ValueError("Wan v2.2 requires at least one input image for video generation")
+        
+        input_image = input_images[0]
+        print(f"   📷 Input image: {input_image}")
+
+        # Get optional seed parameter
+        seed = kwargs.get('seed', None)
+
+        print(f"   💬 Prompt: {prompt}")
+        print(f"   ⏱️  Duration: {duration}s")
+        print(f"   📐 Aspect ratio: {aspect_ratio}")
+        if seed:
+            print(f"   🌱 Seed: {seed}")
+
+        # Generate video
+        try:
+            result = await self.wan_service.generate_video(
+                image=input_image,
+                prompt=prompt,
+                duration=str(duration),
+                aspect_ratio=aspect_ratio,
+                resolution=wan_resolution,
+                seed=seed,
+            )
+
+            video_url = result.get('result_url')
+            if not video_url:
+                raise Exception("No video URL in Wan v2.2 response")
+            
+            print(f"   ✅ Video generated: {video_url}")
+
+            # Download and save video
+            local_path = await self._download_and_save_video(video_url)
+            print(f"   💾 Saved to: {local_path}")
+
+            return local_path
+
+        except Exception as e:
+            print(f"   ❌ Wan v2.2 generation failed: {e}")
+            raise
 

@@ -16,12 +16,14 @@ from services.config_service import FILES_DIR
 
 
 class FreepikImageProvider(ImageProviderBase):
-    """Freepik image generation provider - supports Imagen3 and Seedream v4"""
+    """Freepik image generation provider - supports Imagen3, Seedream v4, and Gemini 2.5 Flash"""
 
     def __init__(self):
         super().__init__()
         self.imagen_service = FreepikImageService()
         self.seedream_service = FreepikSeedreamService()
+        from services.freepik_gemini_service import FreepikGeminiService
+        self.gemini_service = FreepikGeminiService()
 
     async def generate(
         self,
@@ -32,9 +34,10 @@ class FreepikImageProvider(ImageProviderBase):
         metadata: Optional[Dict[str, Any]] = None,
     ) -> Tuple[str, int, int, str]:
         """
-        Generate image using Freepik API (Imagen3 or Seedream v4)
+        Generate image using Freepik API (Imagen3, Seedream v4, or Gemini 2.5 Flash)
         
         Routes to appropriate service based on model:
+        - 'freepik-gemini' -> Gemini 2.5 Flash service
         - 'freepik-seedream-v4' -> Seedream v4 service
         - 'freepik-imagen3' -> Imagen3 service
         
@@ -42,7 +45,9 @@ class FreepikImageProvider(ImageProviderBase):
             Tuple of (mime_type, width, height, filename)
         """
         # Route to appropriate service based on model
-        if 'seedream' in model.lower():
+        if 'gemini' in model.lower():
+            return await self._generate_with_gemini(prompt, aspect_ratio, input_images, metadata)
+        elif 'seedream' in model.lower():
             return await self._generate_with_seedream(prompt, aspect_ratio, input_images, metadata)
         else:
             return await self._generate_with_imagen3(prompt, aspect_ratio, metadata)
@@ -192,6 +197,44 @@ class FreepikImageProvider(ImageProviderBase):
                 except Exception as fallback_error:
                     raise Exception(f"Failed to download image: {e}. Fallback also failed: {fallback_error}")
 
+    async def _generate_with_gemini(
+        self,
+        prompt: str,
+        aspect_ratio: str,
+        input_images: Optional[list[str]],
+        metadata: Optional[Dict[str, Any]],
+    ) -> Tuple[str, int, int, str]:
+        """Generate image using Freepik Gemini 2.5 Flash"""
+        if not self.gemini_service.is_configured():
+            raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
+
+        print(f"🎨 Generating image with Freepik Gemini 2.5 Flash: {prompt[:100]}...")
+
+        # Map aspect ratio to Freepik format (Gemini uses same format as Seedream)
+        freepik_aspect_ratio = self._map_aspect_ratio(aspect_ratio)
+
+        # Generate image using Gemini service
+        result = await self.gemini_service.generate_image(
+            prompt=prompt,
+            reference_images=input_images if input_images else None,
+        )
+
+        result_urls = result.get('result_urls', [])
+        if not result_urls:
+            raise Exception("No image URLs returned from Freepik Gemini 2.5 Flash")
+
+        image_url = result_urls[0]
+        print(f"✅ Freepik Gemini 2.5 Flash image generated: {image_url}")
+
+        # Download and save the image
+        image_id = generate_image_id()
+        mime_type, width, height, extension = await get_image_info_and_save(
+            image_url, os.path.join(FILES_DIR, f'{image_id}'), metadata=metadata
+        )
+
+        filename = f'{image_id}.{extension}'
+        return mime_type, width, height, filename
+
     def _get_dimensions_from_aspect_ratio(self, aspect_ratio: str) -> Tuple[int, int]:
         """Get width and height from aspect ratio"""
         ratio_map = {
@@ -205,7 +248,7 @@ class FreepikImageProvider(ImageProviderBase):
 
     def get_supported_models(self) -> list[str]:
         """Get list of supported models"""
-        return ["imagen3"]
+        return ["imagen3", "gemini-2-5-flash"]
 
     def get_supported_aspect_ratios(self) -> list[str]:
         """Get list of supported aspect ratios"""

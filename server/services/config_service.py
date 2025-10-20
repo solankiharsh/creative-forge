@@ -31,10 +31,13 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
             'gpt-5-chat-latest': {'type': 'text'},
             'gpt-5': {'type': 'text'},
             'gpt-5-mini': {'type': 'text'},
+            'gpt-5-2025-08-07': {'type': 'text'},
+            'gpt-4.1': {'type': 'text'},
             'gpt-4o': {'type': 'text'},
             'gpt-4o-mini': {'type': 'text'},
             'deepseek/deepseek-chat-v3-0324': {'type': 'text'},
             'anthropic/claude-sonnet-4': {'type': 'text'},
+            'anthropic/claude-sonnet-4.5': {'type': 'text'},
             'anthropic/claude-3.7-sonnet': {'type': 'text'},
             # image models (powered by Freepik Seedream v4)
             'doubao/doubao-seedream-3-0-t2i-250415': {'type': 'image'},
@@ -61,6 +64,8 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
             'gpt-5-chat-latest': {'type': 'text'},
             'gpt-5': {'type': 'text'},
             'gpt-5-mini': {'type': 'text'},
+            'gpt-5-2025-08-07': {'type': 'text'},
+            'gpt-4.1': {'type': 'text'},
             'gpt-4o': {'type': 'text'},
             'gpt-4o-mini': {'type': 'text'},
             'gpt-image-1': {'type': 'image'},
@@ -72,6 +77,7 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     'google': {
         'models': {
             'imagen-4.0-generate-preview-06-06': {'type': 'image'},
+            'gemini-2-5-flash-image-preview': {'type': 'image'},
             'veo-3.0-generate-preview': {'type': 'video'},
         },
         'url': 'https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-preview-06-06:predict',
@@ -88,6 +94,7 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     'anthropic': {
         'models': {
             'claude-3-5-sonnet-20241022': {'type': 'text'},
+            'claude-sonnet-4.5': {'type': 'text'},
             'claude-3-5-haiku-20241022': {'type': 'text'},
             'claude-3-opus-20240229': {'type': 'text'},
         },
@@ -102,9 +109,13 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
             'freepik-kling-v2-5-pro': {'type': 'video'},
             'freepik-minimax-hailuo-02-768p': {'type': 'video'},
             'freepik-minimax-hailuo-02-1080p': {'type': 'video'},
+            'freepik-wan-v2-2-720p': {'type': 'video'},
+            'freepik-wan-v2-2-580p': {'type': 'video'},
+            'freepik-wan-v2-2-480p': {'type': 'video'},
             # Image models
             'freepik-seedream-v4': {'type': 'image'},
             'freepik-imagen3': {'type': 'image'},
+            'freepik-gemini-2-5-flash': {'type': 'image'},
         },
         'url': 'https://api.freepik.com',
         'api_key': os.getenv('FREEPIK_API_KEY', ''),
