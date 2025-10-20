@@ -8,6 +8,12 @@ export interface Template {
         model: string
         prompt_template: string
         negative_prompt: string
+        supports_input_images?: boolean
+        max_input_images?: number
+        preloaded_images?: Array<{
+            url: string
+            description: string
+        }>
     }
 }
 
