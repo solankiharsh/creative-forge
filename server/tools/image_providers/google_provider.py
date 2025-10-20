@@ -11,7 +11,7 @@ from utils.logger_config import logger
 
 
 class GoogleImageProvider(ImageProviderBase):
-    """Google Imagen 4 image generation provider implementation"""
+    """Google image generation provider - supports Imagen 4 and Gemini 2.5 Flash"""
 
     async def generate(
         self,
@@ -20,6 +20,30 @@ class GoogleImageProvider(ImageProviderBase):
         aspect_ratio: str = "1:1",
         input_images: Optional[list[str]] = None,
         **kwargs: Any,
+    ) -> tuple[str, int, int, str]:
+        """
+        Generate image using Google API (Imagen 4 or Gemini 2.5 Flash)
+        
+        Routes to appropriate method based on model:
+        - 'gemini-2-5-flash-image-preview' -> Gemini 2.5 Flash
+        - other models -> Imagen 4
+
+        Returns:
+            tuple[str, int, int, str]: (mime_type, width, height, filename)
+        """
+        # Route to appropriate generation method
+        if 'gemini' in model.lower():
+            return await self._generate_with_gemini(prompt, aspect_ratio, input_images, kwargs)
+        else:
+            return await self._generate_with_imagen4(prompt, model, aspect_ratio, input_images, kwargs)
+
+    async def _generate_with_imagen4(
+        self,
+        prompt: str,
+        model: str,
+        aspect_ratio: str,
+        input_images: Optional[list[str]],
+        kwargs: Dict[str, Any],
     ) -> tuple[str, int, int, str]:
         """
         Generate image using Google Imagen 4 API
@@ -134,5 +158,50 @@ class GoogleImageProvider(ImageProviderBase):
 
         except Exception as e:
             logger.error(f'Error generating image with Google Imagen 4: {e}')
+            logger.exception("Full exception details:")
+            raise e
+
+    async def _generate_with_gemini(
+        self,
+        prompt: str,
+        aspect_ratio: str,
+        input_images: Optional[list[str]],
+        kwargs: Dict[str, Any],
+    ) -> tuple[str, int, int, str]:
+        """
+        Generate image using Google Gemini 2.5 Flash API
+        
+        Returns:
+            tuple[str, int, int, str]: (mime_type, width, height, filename)
+        """
+        from services.google_service import GoogleService
+        
+        try:
+            google_service = GoogleService()
+            
+            # Generate image using Gemini
+            result = await google_service.generate_image_gemini(
+                prompt=prompt,
+                reference_images=input_images,
+            )
+            
+            image_url = result.get('result_url')
+            if not image_url:
+                raise Exception("No image URL returned from Google Gemini 2.5 Flash")
+            
+            logger.info(f"✅ Google Gemini 2.5 Flash image generated: {image_url[:100]}...")
+            
+            # Download and save the image
+            image_id = generate_image_id()
+            metadata = kwargs.get('metadata', {})
+            mime_type, width, height, extension = await get_image_info_and_save(
+                image_url, os.path.join(FILES_DIR, f'{image_id}'), metadata=metadata
+            )
+            
+            filename = f'{image_id}.{extension}'
+            return mime_type, width, height, filename
+            
+        except Exception as e:
+            logger.error(f'Error generating image with Google Gemini 2.5 Flash: {e}')
             logger.exception("Full exception details:")
             raise e
