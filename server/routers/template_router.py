@@ -14,7 +14,7 @@ DEMO_TEMPLATES = [
     {
         "id": "3d_generator",
         "name": "3D Generator",
-        "description": "Your friendly 3D asset generator. Simply describe an object, and we'll craft a unique 3D icon for you in our signature red and silver style. Optionally upload up to 3 reference images.",
+        "description": "Your friendly 3D asset generator. Simply describe an object, and we'll craft a unique 3D icon for you in our signature red and silver style. Uses our curated 3D assets collection as reference, with option to upload up to 3 additional reference images.",
         "category": "3D Generation",
         "thumbnail": None,  # Will use first generated image as thumbnail
         "model": "gemini-2.5-flash-image-preview",
@@ -23,11 +23,17 @@ DEMO_TEMPLATES = [
         "workflow": {
             "model": "gemini-2.5-flash-image-preview",
             "provider": "gemini",
-            "prompt_template": "A minimal, orthographic 3D icon of {prompt}, in a sleek, modern style. Use a palette of vibrant red and polished metallic silver. The object should be isolated on a clean, white background with soft shadows, viewed from an angled perspective.",
+            "prompt_template": "Using the provided 3D assets reference image as style guide, create a minimal, orthographic 3D icon of {prompt}, in a sleek, modern style. Use a palette of vibrant red and polished metallic silver. The object should be isolated on a clean, white background with soft shadows, viewed from an angled perspective.",
             "negative_prompt": "",
             "prompt_placeholder": "Enter object name or concept (e.g., dollar sign, bitcoin symbol, shield, trophy)",
             "supports_input_images": True,
             "max_input_images": 3,
+            "preloaded_images": [
+                {
+                    "url": "https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/assets/3d_assets.png",
+                    "description": "Reference 3D assets collection for style consistency"
+                }
+            ],
         },
     },
     {
@@ -335,12 +341,23 @@ async def generate_template_asset(template_id: str, request: Request):
     user_prompt = data.get("prompt", "").strip()
     input_images = data.get("input_images", [])  # List of image file paths or base64
     
+    # Handle preloaded images from template workflow
+    workflow = template.get("workflow", {})
+    preloaded_images = workflow.get("preloaded_images", [])
+    
+    # Combine user input images with preloaded images
+    all_input_images = input_images.copy()
+    if preloaded_images:
+        for preloaded_img in preloaded_images:
+            if preloaded_img.get("url"):
+                all_input_images.append(preloaded_img["url"])
+    
     # ✅ FIX: Prompt is optional when reference images are provided
-    if not user_prompt and not input_images:
+    if not user_prompt and not all_input_images:
         raise HTTPException(status_code=400, detail="Prompt or reference image is required")
     
     # Validate input images (max 3 for Gemini)
-    if input_images and len(input_images) > 3:
+    if all_input_images and len(all_input_images) > 3:
         raise HTTPException(status_code=400, detail="Maximum 3 input images allowed")
     
     # Apply template to format prompt
@@ -388,8 +405,8 @@ async def generate_template_asset(template_id: str, request: Request):
         
         # Trigger image generation
         print(f"🎨 Generating: {user_prompt}")
-        if input_images:
-            print(f"   📷 Using {len(input_images)} input images")
+        if all_input_images:
+            print(f"   📷 Using {len(all_input_images)} input images (including preloaded)")
         result_message = await generate_image_with_provider(
             canvas_id=canvas_id,
             session_id=session_id,
@@ -397,7 +414,7 @@ async def generate_template_asset(template_id: str, request: Request):
             model=model,
             prompt=final_prompt,
             aspect_ratio=aspect_ratio,
-            input_images=input_images if input_images else None,
+            input_images=all_input_images if all_input_images else None,
         )
         
         # Extract filename
