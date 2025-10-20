@@ -39,6 +39,11 @@ from tools.generate_image_by_freepik_imagen3 import generate_image_by_freepik_im
 from tools.generate_video_by_freepik_kling_v2_5_pro import generate_video_by_freepik_kling_v2_5_pro
 from tools.generate_video_by_freepik_minimax_hailuo_768p import generate_video_by_freepik_minimax_hailuo_768p
 from tools.generate_video_by_freepik_minimax_hailuo_1080p import generate_video_by_freepik_minimax_hailuo_1080p
+from tools.generate_image_by_freepik_gemini_2_5_flash import generate_image_by_freepik_gemini_2_5_flash
+from tools.generate_image_by_google_gemini_2_5_flash import generate_image_by_google_gemini_2_5_flash
+from tools.generate_video_by_freepik_wan_v2_2_720p import generate_video_by_freepik_wan_v2_2_720p
+from tools.generate_video_by_freepik_wan_v2_2_580p import generate_video_by_freepik_wan_v2_2_580p
+from tools.generate_video_by_freepik_wan_v2_2_480p import generate_video_by_freepik_wan_v2_2_480p
 from services.config_service import config_service
 from services.db_service import db_service
 
@@ -168,6 +173,38 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "video",
         "provider": "freepik",
         "tool_function": generate_video_by_freepik_minimax_hailuo_1080p,
+    },
+    # Gemini 2.5 Flash Image
+    "generate_image_by_freepik_gemini_2_5_flash": {
+        "display_name": "Gemini 2.5 Flash (Freepik)",
+        "type": "image",
+        "provider": "freepik",
+        "tool_function": generate_image_by_freepik_gemini_2_5_flash,
+    },
+    "generate_image_by_google_gemini_2_5_flash": {
+        "display_name": "Gemini 2.5 Flash (Google)",
+        "type": "image",
+        "provider": "google",
+        "tool_function": generate_image_by_google_gemini_2_5_flash,
+    },
+    # Wan v2.2 Video
+    "generate_video_by_freepik_wan_v2_2_720p": {
+        "display_name": "Wan v2.2 720p",
+        "type": "video",
+        "provider": "freepik",
+        "tool_function": generate_video_by_freepik_wan_v2_2_720p,
+    },
+    "generate_video_by_freepik_wan_v2_2_580p": {
+        "display_name": "Wan v2.2 580p",
+        "type": "video",
+        "provider": "freepik",
+        "tool_function": generate_video_by_freepik_wan_v2_2_580p,
+    },
+    "generate_video_by_freepik_wan_v2_2_480p": {
+        "display_name": "Wan v2.2 480p",
+        "type": "video",
+        "provider": "freepik",
+        "tool_function": generate_video_by_freepik_wan_v2_2_480p,
     },
 }
 
