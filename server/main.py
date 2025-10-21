@@ -190,8 +190,32 @@ async def lifespan(app: FastAPI):
     # TODO: Check if will be racing conditions when user send chat request but tools and models are not initialized yet.
     await initialize()
     await tool_service.initialize()
+    
+    # Start background task for database cleanup
+    import asyncio
+    from services.db_service import db_service
+    
+    async def cleanup_task():
+        """Periodic database connection cleanup"""
+        while True:
+            try:
+                await asyncio.sleep(60)  # Cleanup every 60 seconds (psycopg3 is more efficient)
+                if hasattr(db_service, 'cleanup_connections'):
+                    await db_service.cleanup_connections()
+            except Exception as e:
+                logger.error(f"Database cleanup error: {e}")
+    
+    # Start the cleanup task
+    cleanup_task_handle = asyncio.create_task(cleanup_task())
+    
     yield
+    
     # onshutdown
+    cleanup_task_handle.cancel()
+    try:
+        await cleanup_task_handle
+    except asyncio.CancelledError:
+        pass
 
 
 logger.info('Creating FastAPI app')
@@ -256,7 +280,16 @@ async def serve_file_compatibility(file_path: str, request: Request):
 @app.get("/health")
 async def health_check():
     """Health check endpoint for ECS"""
-    return {"status": "healthy", "timestamp": "2025-09-11T17:30:00Z"}
+    from services.db_service import db_service
+    
+    # Check database health
+    db_health = await db_service.health_check()
+    
+    return {
+        "status": "healthy" if db_health["status"] == "healthy" else "unhealthy",
+        "database": db_health,
+        "timestamp": "2025-09-11T17:30:00Z"
+    }
 
 
 # Mount the React build directory

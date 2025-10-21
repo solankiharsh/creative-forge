@@ -36,11 +36,12 @@ class SupabaseDatabaseService:
             self._pool = await asyncpg.create_pool(
                 self.database_url,
                 min_size=1,
-                max_size=20,  # Increased from 10 to 20
+                max_size=5,  # Reduced to avoid Supabase session mode limits
                 command_timeout=60,
                 ssl=ssl_context,
                 max_queries=50000,  # Add query limit
-                max_inactive_connection_lifetime=300.0  # Close idle connections after 5 minutes
+                max_inactive_connection_lifetime=60.0,  # Close idle connections after 1 minute
+                # max_connection_lifetime=300.0  # Close connections after 5 minutes
             )
         return self._pool
     
@@ -53,8 +54,22 @@ class SupabaseDatabaseService:
     async def cleanup_connections(self):
         """Cleanup idle connections to prevent pool exhaustion"""
         if self._pool:
-            # Force cleanup of idle connections
-            await self._pool.expire_connections()
+            try:
+                # Force cleanup of idle connections
+                await self._pool.expire_connections()
+                print("🧹 Database connections cleaned up")
+            except Exception as e:
+                print(f"⚠️ Error cleaning up connections: {e}")
+    
+    async def get_connection_info(self):
+        """Get current connection pool info for debugging"""
+        if self._pool:
+            return {
+                "size": self._pool.get_size(),
+                "idle_size": self._pool.get_idle_size(),
+                "closed": self._pool.is_closed()
+            }
+        return None
     
     # =========================================================================
     # Canvas Operations

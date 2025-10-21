@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { User, Session } from '@supabase/supabase-js'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { getUser, getSession } from '../api/auth'
+import { logger } from '../lib/logger'
 
 interface AuthContextType {
     user: User | null
@@ -21,15 +22,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const refreshAuth = async () => {
         try {
             setLoading(true)
+            console.log('🔄 AuthContext: Starting auth refresh...')
+
             const { user: currentUser } = await getUser()
             const { session: currentSession } = await getSession()
+
+            console.log('🔄 AuthContext: Auth refresh completed', {
+                user: currentUser ? { id: currentUser.id, email: currentUser.email } : null,
+                session: currentSession ? 'present' : 'null'
+            })
+
             setUser(currentUser)
             setSession(currentSession)
+
+            // Update logger with user info
+            if (currentUser) {
+                logger.setUser(currentUser.id)
+                logger.logSessionStart()
+            }
         } catch (error) {
-            console.error('Error refreshing auth:', error)
+            console.error('❌ AuthContext: Error refreshing auth:', error)
             setUser(null)
             setSession(null)
+            logger.setUser(null)
         } finally {
+            console.log('🔄 AuthContext: Setting loading to false')
             setLoading(false)
         }
     }
@@ -85,39 +102,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 }
             })
             console.log('✅ [8] State and storage cleared successfully')
+
+            // Log logout event
+            logger.logLogout()
+            logger.setUser(null)
         }
     }
 
     useEffect(() => {
+        console.log('🔄 AuthContext: Initializing auth...')
+        console.log('🔄 AuthContext: Supabase configured:', isSupabaseConfigured)
+
         // Only initialize auth if Supabase is configured
         if (!isSupabaseConfigured) {
-            console.warn('Supabase not configured - skipping auth initialization')
+            console.warn('⚠️ Supabase not configured - skipping auth initialization')
             setLoading(false)
             setUser(null)
             setSession(null)
             return
         }
 
+        // Add timeout to prevent infinite loading
+        const timeoutId = setTimeout(() => {
+            console.warn('⚠️ AuthContext: Auth initialization timeout - forcing loading to false')
+            setLoading(false)
+        }, 10000) // 10 second timeout
+
         // Check active session on mount
-        refreshAuth()
+        refreshAuth().finally(() => {
+            clearTimeout(timeoutId)
+        })
 
         // Listen for auth state changes
         const { data: authListener } = supabase.auth.onAuthStateChange(
             async (event, currentSession) => {
-                console.log('Auth state changed:', event)
+                console.log('🔄 AuthContext: Auth state changed:', event)
                 setSession(currentSession)
                 setUser(currentSession?.user ?? null)
                 setLoading(false)
+
+                // Log authentication events
+                if (event === 'SIGNED_IN') {
+                    logger.logLogin('email') // Default to email, could be enhanced to detect OAuth
+                    logger.setUser(currentSession?.user?.id || null)
+                } else if (event === 'SIGNED_OUT') {
+                    logger.logLogout()
+                    logger.setUser(null)
+                }
 
                 // Refresh user data when session changes
                 if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
                     const { user: currentUser } = await getUser()
                     setUser(currentUser)
+                    if (currentUser) {
+                        logger.setUser(currentUser.id)
+                    }
                 }
             }
         )
 
         return () => {
+            clearTimeout(timeoutId)
             authListener?.subscription.unsubscribe()
         }
     }, [])

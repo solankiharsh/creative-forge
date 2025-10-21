@@ -1,5 +1,5 @@
 import { Message, MessageContent } from '@/types/types'
-import { Markdown } from '../Markdown'
+import Markdown from '../Markdown'
 import MessageImage from './Image'
 
 type MixedContentProps = {
@@ -16,7 +16,7 @@ type MixedContentTextProps = {
   contents: MessageContent[]
 }
 
-// Image component in chat box
+// 图片组件 - 独立显示在聊天框外
 export const MixedContentImages: React.FC<MixedContentImagesProps> = ({ contents }) => {
   const images = contents.filter((content) => content.type === 'image_url')
 
@@ -25,12 +25,12 @@ export const MixedContentImages: React.FC<MixedContentImagesProps> = ({ contents
   return (
     <div className="px-4">
       {images.length === 1 ? (
-        // Single image: keep aspect ratio, max width limit
+        // 单张图片：保持长宽比，最大宽度限制
         <div className="max-h-[512px] flex justify-end">
           <MessageImage content={images[0]} />
         </div>
       ) : (
-        // Multiple images: horizontal layout, first image on right
+        // 多张图片：横向排布，第一张图靠右
         <div className="flex gap-2 max-h-[512px] justify-end flex-row-reverse">
           {images.map((image, index) => (
             <div key={index} className="max-h-[512px]">
@@ -43,17 +43,17 @@ export const MixedContentImages: React.FC<MixedContentImagesProps> = ({ contents
   )
 }
 
-// Text component in chat box
+// 文本组件 - 显示在聊天框内
 export const MixedContentText: React.FC<MixedContentTextProps> = ({ message, contents }) => {
   const textContents = contents.filter((content) => content.type === 'text')
 
-  // Filter out image references from text, only keep pure text
+  // 过滤掉文本中的图片引用，只保留纯文本
   const combinedText = textContents
     .map((content) => content.text)
     .join('\n')
-    .replace(/!\[.*?\]\(.*?\)/g, '') // Remove markdown image syntax
-    .replace(/!\[.*?\]\[.*?\]/g, '') // Remove reference image syntax
-    .replace(/^\s*$/gm, '') // Remove empty lines
+    .replace(/!\[.*?\]\(.*?\)/g, '') // 移除markdown图片语法
+    .replace(/!\[.*?\]\[.*?\]/g, '') // 移除引用式图片语法
+    .replace(/^\s*$/gm, '') // 移除空行
     .trim()
 
   if (!combinedText) return null
@@ -79,7 +79,7 @@ export const MixedContentText: React.FC<MixedContentTextProps> = ({ message, con
   )
 }
 
-// Keep the original MixedContent component for backward compatibility (if needed)
+// 保持原有的MixedContent组件作为向后兼容（如果需要的话）
 const MixedContent: React.FC<MixedContentProps> = ({ message, contents }) => {
   return (
     <>

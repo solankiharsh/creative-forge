@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { SparkleIcon } from 'lucide-react'
-import { Markdown } from './Markdown'
+import Markdown from './Markdown'
 
 export default function MultiChoicePrompt() {
   const data = [

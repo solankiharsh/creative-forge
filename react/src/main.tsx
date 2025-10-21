@@ -1,5 +1,6 @@
 import { SocketProvider } from '@/contexts/socket'
 import { AuthProvider } from '@/contexts/AuthContext'
+import { ImageInteractionProvider } from '@/contexts/ImageInteractionContext'
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
@@ -12,7 +13,9 @@ if (!rootElement.innerHTML) {
     <StrictMode>
       <AuthProvider>
         <SocketProvider>
-          <App />
+          <ImageInteractionProvider>
+            <App />
+          </ImageInteractionProvider>
         </SocketProvider>
       </AuthProvider>
     </StrictMode>

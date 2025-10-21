@@ -1,10 +1,5 @@
 import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Share2 } from 'lucide-react'
-import { useState } from 'react'
-import CanvasExport from './CanvasExport'
 import TopMenu from '../TopMenu'
-import ShareCanvasDialog from './ShareCanvasDialog'
 
 type CanvasHeaderProps = {
   canvasName: string
@@ -19,7 +14,6 @@ const CanvasHeader: React.FC<CanvasHeaderProps> = ({
   onNameChange,
   onNameSave,
 }) => {
-  const [showShareDialog, setShowShareDialog] = useState(false)
 
   return (
     <>
@@ -34,26 +28,12 @@ const CanvasHeader: React.FC<CanvasHeaderProps> = ({
         }
         right={
           <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-white hover:text-blue-300 hover:bg-slate-800/50 px-3 py-2"
-              onClick={() => setShowShareDialog(true)}
-            >
-              <Share2 className="size-4" />
-              Share
-            </Button>
-            <CanvasExport />
+            {/* Share and Export buttons moved to CanvasViewMenu */}
           </div>
         }
       />
 
-      <ShareCanvasDialog
-        open={showShareDialog}
-        onOpenChange={setShowShareDialog}
-        canvasId={canvasId}
-        canvasName={canvasName}
-      />
+      {/* ShareCanvasDialog moved to CanvasViewMenu */}
     </>
   )
 }

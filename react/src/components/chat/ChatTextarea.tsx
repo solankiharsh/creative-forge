@@ -520,7 +520,7 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
             </Button>
           </div>
 
-          <ModelSelectorV3 
+          <ModelSelectorV3
             selectedMode={selectedMode}
             onModeChange={(mode) => {
               // Map 'text' to 'agent' for ChatTextarea compatibility

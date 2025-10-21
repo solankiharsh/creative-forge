@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { LoginDialog } from '@/components/auth/LoginDialog'
 import { SignupDialog } from '@/components/auth/SignupDialog'
 import { useState } from 'react'
+import { logger } from '@/lib/logger'
 
 export const Route = createFileRoute('/')({
   component: Home,
@@ -43,6 +44,7 @@ function Home() {
     mutationFn: createCanvas,
     onSuccess: (data, variables) => {
       setInitCanvas(true)
+      logger.logCanvasCreate(data.id)
       navigate({
         to: '/canvas/$id',
         params: { id: data.id },
@@ -52,6 +54,7 @@ function Home() {
       })
     },
     onError: (error) => {
+      logger.logError('Failed to create canvas', { error: error.message })
       toast.error(t('common:messages.error'), {
         description: error.message,
       })
