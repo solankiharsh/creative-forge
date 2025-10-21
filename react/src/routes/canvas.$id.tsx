@@ -12,6 +12,8 @@ import { Session } from '@/types/types'
 import { createFileRoute, useParams, useSearch } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import AuthGuard from '@/components/auth/AuthGuard'
+import { logger } from '@/lib/logger'
 
 export const Route = createFileRoute('/canvas/$id')({
   component: Canvas,
@@ -37,16 +39,23 @@ function Canvas() {
         setIsLoading(true)
         setError(null)
         const data = await getCanvas(id)
+        console.log('🔍 Canvas: Fetched canvas data:', data)
+        console.log('🔍 Canvas: Sessions in data:', data.sessions)
         if (mounted) {
           setCanvas(data)
           setCanvasName(data.name || 'Untitled Canvas')
           setSessionList(data.sessions || [])
+          console.log('🔍 Canvas: Set session list to:', data.sessions || [])
           // Video elements now handled by native Excalidraw embeddable elements
+
+          // Log canvas opening
+          logger.logCanvasOpen(id)
         }
       } catch (err) {
         if (mounted) {
           setError(err instanceof Error ? err : new Error('Failed to fetch canvas data'))
           console.error('Failed to fetch canvas data:', err)
+          logger.logError('Failed to fetch canvas data', { canvasId: id, error: err })
         }
       } finally {
         if (mounted) {
@@ -64,55 +73,58 @@ function Canvas() {
 
   const handleNameSave = async () => {
     await renameCanvas(id, canvasName)
+    logger.logCanvasSave(id)
   }
 
   return (
-    <CanvasProvider>
-      <div className='flex flex-col w-screen h-screen'>
-        <CanvasHeader
-          canvasName={canvasName}
-          canvasId={id}
-          onNameChange={setCanvasName}
-          onNameSave={handleNameSave}
-        />
-        <ResizablePanelGroup
-          direction='horizontal'
-          className='w-screen h-screen'
-          autoSaveId='creative-forge-chat-panel'
-        >
-          <ResizablePanel className='relative' defaultSize={75}>
-            <div className='w-full h-full'>
-              {isLoading ? (
-                <div className='flex-1 flex-grow px-4 bg-accent w-[24%] absolute right-0'>
-                  <div className='flex items-center justify-center h-full'>
-                    <Loader2 className='w-4 h-4 animate-spin' />
+    <AuthGuard requireAuth={true}>
+      <CanvasProvider>
+        <div className='flex flex-col w-screen h-screen'>
+          <CanvasHeader
+            canvasName={canvasName}
+            canvasId={id}
+            onNameChange={setCanvasName}
+            onNameSave={handleNameSave}
+          />
+          <ResizablePanelGroup
+            direction='horizontal'
+            className='w-screen h-screen'
+            autoSaveId='creative-forge-chat-panel'
+          >
+            <ResizablePanel className='relative' defaultSize={75}>
+              <div className='w-full h-full'>
+                {isLoading ? (
+                  <div className='flex-1 flex-grow px-4 bg-accent w-[24%] absolute right-0'>
+                    <div className='flex items-center justify-center h-full'>
+                      <Loader2 className='w-4 h-4 animate-spin' />
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div className='relative w-full h-full'>
-                  <CanvasExcali canvasId={id} initialData={canvas?.data} />
-                  <CanvasMenu />
-                  <CanvasPopbarWrapper />
-                  <FrameControlsOverlay canvasId={id} />
-                </div>
-              )}
-            </div>
-          </ResizablePanel>
+                ) : (
+                  <div className='relative w-full h-full'>
+                    <CanvasExcali canvasId={id} initialData={canvas?.data} />
+                    <CanvasMenu />
+                    <CanvasPopbarWrapper />
+                    <FrameControlsOverlay canvasId={id} />
+                  </div>
+                )}
+              </div>
+            </ResizablePanel>
 
-          <ResizableHandle />
+            <ResizableHandle />
 
-          <ResizablePanel defaultSize={25}>
-            <div className='flex-1 flex-grow bg-accent/50 w-full'>
-              <ChatInterface
-                canvasId={id}
-                sessionList={sessionList}
-                setSessionList={setSessionList}
-                sessionId={searchSessionId}
-              />
-            </div>
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      </div>
-    </CanvasProvider>
+            <ResizablePanel defaultSize={25}>
+              <div className='flex-1 flex-grow bg-accent/50 w-full'>
+                <ChatInterface
+                  canvasId={id}
+                  sessionList={sessionList}
+                  setSessionList={setSessionList}
+                  sessionId={searchSessionId}
+                />
+              </div>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </div>
+      </CanvasProvider>
+    </AuthGuard>
   )
 }

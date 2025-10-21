@@ -1,117 +1,18 @@
 import { Button } from '@/components/ui/button'
 import { useCanvas } from '@/contexts/canvas'
-import { memo, useState, useEffect, FC } from 'react'
+import { memo, useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown, { Components } from 'react-markdown'
 import { PhotoView } from 'react-photo-view'
 import remarkGfm from 'remark-gfm'
 import TextFoldTag from './Message/TextFoldTag'
-import ImageInteractionBox from './ImageInteractionBox'
-
-// Separate component for image rendering with error handling
-const MarkdownImage: FC<{ src?: string; alt?: string; id?: string; onPositionClick?: (id: string) => void; t: any }> = ({ src, alt, id, onPositionClick, t }) => {
-  const [hasError, setHasError] = useState(false)
-  const [showInteractionBox, setShowInteractionBox] = useState(false)
-  const [interactionPosition, setInteractionPosition] = useState<{ x: number; y: number } | undefined>()
-
-  const handleImageClick = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    const rect = e.currentTarget.getBoundingClientRect()
-    setInteractionPosition({
-      x: rect.left,
-      y: rect.bottom + 10
-    })
-    setShowInteractionBox(true)
-  }
-
-  // If image failed to load, show a link instead
-  if (hasError) {
-    return (
-      <a
-        href={src}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-2 text-blue-500 hover:underline bg-blue-50 dark:bg-blue-950/30 px-3 py-2 rounded-md border border-blue-200 dark:border-blue-800"
-      >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-        </svg>
-        <span>{alt || 'View Image'}</span>
-      </a>
-    )
-  }
-
-  return (
-    <>
-      <PhotoView src={src}>
-        <span className="group block relative overflow-hidden rounded-md my-2 last:mb-4">
-          <img
-            className="cursor-pointer group-hover:scale-105 transition-transform duration-300"
-            onError={() => setHasError(true)}
-            src={src}
-            alt={alt}
-            onClick={handleImageClick}
-          />
-
-          {id && onPositionClick && (
-            <Button
-              variant="secondary"
-              className="group-hover:opacity-100 opacity-0 absolute top-2 right-2 z-10"
-              onClick={(e) => {
-                e.stopPropagation()
-                onPositionClick(id)
-              }}
-            >
-              {t('chat:messages:imagePositioning')}
-            </Button>
-          )}
-        </span>
-      </PhotoView>
-
-      {/* Image Interaction Box */}
-      {showInteractionBox && (
-        <ImageInteractionBox
-          imageUrl={src || ''}
-          imageId={id}
-          onClose={() => setShowInteractionBox(false)}
-          position={interactionPosition}
-          showImageControls={true}
-          onSendMessage={(message, images) => {
-            // Handle sending message with image context
-            console.log('Send message:', message, images)
-            setShowInteractionBox(false)
-          }}
-          onMagicImage={(imageUrl) => {
-            // Handle magic image generation
-            console.log('Magic image for:', imageUrl)
-            setShowInteractionBox(false)
-          }}
-          onRemoveBg={() => {
-            console.log('Remove background for:', src)
-          }}
-          onUpscale={() => {
-            console.log('Upscale image:', src)
-          }}
-          onExpand={() => {
-            console.log('Expand image:', src)
-          }}
-          onShare={() => {
-            console.log('Share image:', src)
-          }}
-          onExport={() => {
-            console.log('Export image:', src)
-          }}
-        />
-      )}
-    </>
-  )
-}
 
 type MarkdownProps = {
   children: string
 }
 
 const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
+  console.log('🔍 Markdown: RENDERED! children:', children, 'type:', typeof children)
   const { excalidrawAPI } = useCanvas()
   const files = excalidrawAPI?.getFiles()
   const filesArray = Object.keys(files || {}).map((key) => ({
@@ -308,9 +209,27 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
       )
     },
     img: ({ node, children, ...props }) => {
-      const id = filesArray.find((file) => props.src?.includes(file.url))?.id
+      console.log('🔍 Markdown: Rendering image with src:', props.src)
 
-      // Check if alt text contains video_id identifier, which means this is a video file in Electron environment
+      // Fix malformed URLs that are missing the domain
+      let imageSrc = props.src
+      if (imageSrc && imageSrc.startsWith('/api/file/')) {
+        // This is a relative URL, we need to make it absolute
+        imageSrc = `${window.location.origin}${imageSrc}`
+        console.log('🔍 Markdown: Fixed relative URL to:', imageSrc)
+      } else if (imageSrc && imageSrc.startsWith('api.file/')) {
+        // This is a malformed URL missing the protocol and domain
+        imageSrc = `${window.location.origin}/api/file/${imageSrc.replace('api.file/', '')}`
+        console.log('🔍 Markdown: Fixed malformed URL to:', imageSrc)
+      } else if (imageSrc && imageSrc.startsWith('https://api.file/')) {
+        // This is a malformed URL with https but missing the domain
+        imageSrc = `${window.location.origin}/api/file/${imageSrc.replace('https://api.file/', '')}`
+        console.log('🔍 Markdown: Fixed https://api.file/ URL to:', imageSrc)
+      }
+
+      const id = filesArray.find((file) => imageSrc?.includes(file.url))?.id
+
+      // check if the image is a video
       const isVideo = props.alt && props.alt.includes('video_id:')
 
       if (isVideo) {
@@ -320,7 +239,7 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
               className="w-full max-w-full h-auto rounded-md cursor-pointer group-hover:scale-105 transition-transform duration-300"
               controls
               preload="metadata"
-              src={props.src}
+              src={imageSrc}
               {...(props.alt && { title: props.alt })}
             >
               Your browser does not support the video tag.
@@ -343,13 +262,28 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
       }
 
       return (
-        <MarkdownImage
-          src={props.src}
-          alt={props.alt}
-          id={id}
-          onPositionClick={handleImagePositioning}
-          t={t}
-        />
+        <PhotoView src={imageSrc}>
+          <span className="group block relative overflow-hidden rounded-md my-2 last:mb-4">
+            <img
+              className="cursor-pointer group-hover:scale-105 transition-transform duration-300"
+              {...props}
+              src={imageSrc}
+            />
+
+            {id && (
+              <Button
+                variant="secondary"
+                className="group-hover:opacity-100 opacity-0 absolute top-2 right-2 z-10"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleImagePositioning(id)
+                }}
+              >
+                {t('chat:messages:imagePositioning')}
+              </Button>
+            )}
+          </span>
+        </PhotoView>
       )
     },
     video: ({ node, children, ...props }) => {
@@ -423,7 +357,9 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
   )
 }
 
-export const Markdown = memo(
+const Markdown = memo(
   NonMemoizedMarkdown,
   (prevProps, nextProps) => prevProps.children === nextProps.children
 )
+
+export default Markdown

@@ -60,6 +60,8 @@ logging = "^0.4.9.6"
 langfuse = "^3.5.2"
 google-generativeai = "*"
 asyncpg = "^0.30.0"
+psycopg = {version = "^3.2.11", extras = ["binary", "pool"]}
+sqlalchemy = {version = "^2.0.0", extras = ["asyncio"]}
 
 [tool.poetry.group.dev.dependencies]
 pyinstaller = "^6.15.0"

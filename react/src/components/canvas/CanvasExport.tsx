@@ -5,11 +5,16 @@ import { ImageDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '../ui/button'
+import { logger } from '@/lib/logger'
+import { useParams } from '@tanstack/react-router'
+import { useImageInteraction } from '@/contexts/ImageInteractionContext'
 
 
 const CanvasExport = () => {
   const { excalidrawAPI } = useCanvas()
   const { t } = useTranslation()
+  const { id: canvasId } = useParams({ from: '/canvas/$id' })
+  const { selectedImage } = useImageInteraction()
 
   const downloadImage = async (imageUrl: string): Promise<string> => {
     const image = new Image()
@@ -34,6 +39,16 @@ const CanvasExport = () => {
     if (!excalidrawAPI) return
     const toastId = toast.loading(t('canvas:messages.exportingAssets'))
     try {
+      // If a specific image is selected, export just that image
+      if (selectedImage) {
+        const dataURL = await downloadImage(selectedImage.url)
+        const randomId = Math.random().toString(36).substring(2, 15)
+        saveAs(dataURL, `Image-${randomId}.png`)
+        logger.logCanvasExport(canvasId, 'single_image')
+        return
+      }
+
+      // Otherwise, export the entire canvas
       const appState = excalidrawAPI.getAppState()
       const elements = excalidrawAPI.getSceneElements()
 
@@ -43,7 +58,7 @@ const CanvasExport = () => {
 
       const images = elements.filter(
         (element) =>
-          selectedIds.includes(element.id) && 
+          selectedIds.includes(element.id) &&
           (element.type === 'image' || element.type === 'embeddable')
       )
 
@@ -83,7 +98,7 @@ const CanvasExport = () => {
         toast.error(t('canvas:messages.nothingSelected'))
         return
       }
-      
+
       // Generate random ID for the asset package
       const randomId = Math.random().toString(36).substring(2, 15)
       const packageName = `Asset-${randomId}.zip`
@@ -107,7 +122,7 @@ const CanvasExport = () => {
 
       // Create a zip package for multiple assets or mixed types
       const zip = new JSZip()
-      
+
       // Add videos to zip
       await Promise.all(
         videoUrls.map(async (videoUrl, index) => {
@@ -133,6 +148,9 @@ const CanvasExport = () => {
 
       const content = await zip.generateAsync({ type: 'blob' })
       saveAs(content, packageName)
+
+      // Log export event
+      logger.logCanvasExport(canvasId, 'zip')
     } catch (error) {
       toast.error(t('canvas:messages.failedToExportImages'), {
         id: toastId,
@@ -148,9 +166,10 @@ const CanvasExport = () => {
         className="rounded-none shadow-none first:rounded-s-md last:rounded-e-md h-8"
         variant="outline"
         onClick={handleExportImages}
+        title={selectedImage ? 'Export Selected Image' : 'Export Canvas'}
       >
         <ImageDown />
-        {t('canvas:exportImages')}
+        {selectedImage ? 'Export Image' : t('canvas:exportImages')}
       </Button>
     </div>
   )

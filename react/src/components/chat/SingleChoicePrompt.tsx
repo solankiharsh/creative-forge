@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { InfoIcon } from 'lucide-react'
-import { Markdown } from './Markdown'
+import Markdown from './Markdown'
 
 export default function SingleChoicePrompt() {
   return (

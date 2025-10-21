@@ -1,6 +1,6 @@
 import { ToolResultMessage } from '@/types/types'
 import { AnimatePresence, motion } from 'motion/react'
-import { Markdown } from '../Markdown'
+import Markdown from '../Markdown'
 
 type ToolCallContentProps = {
   expandingToolCalls: string[]
@@ -11,9 +11,14 @@ export const ToolCallContent: React.FC<ToolCallContentProps> = ({
   expandingToolCalls,
   message,
 }) => {
+  console.log('🔍 ToolCallContent: Rendering with message:', message)
+  console.log('🔍 ToolCallContent: message.content type:', typeof message.content)
+  console.log('🔍 ToolCallContent: message.content:', message.content)
+
   const isExpanded = expandingToolCalls.includes(message.tool_call_id)
 
-  if (message.content.includes('<hide_in_user_ui>')) {
+  // Safety check for content type
+  if (typeof message.content === 'string' && message.content.includes('<hide_in_user_ui>')) {
     return null
   }
 
@@ -28,7 +33,7 @@ export const ToolCallContent: React.FC<ToolCallContentProps> = ({
           transition={{ duration: 0.2, ease: 'easeOut' }}
           className="p-3 bg-muted rounded-lg"
         >
-          <Markdown>{message.content}</Markdown>
+          <Markdown>{typeof message.content === 'string' ? message.content : JSON.stringify(message.content)}</Markdown>
         </motion.div>
       )}
     </AnimatePresence>
@@ -36,7 +41,7 @@ export const ToolCallContent: React.FC<ToolCallContentProps> = ({
 }
 
 const ToolCallContentV2: React.FC<{ content: string }> = ({ content }) => {
-  if (content.includes('<hide_in_user_ui>')) {
+  if (typeof content === 'string' && content.includes('<hide_in_user_ui>')) {
     return null
   }
 
