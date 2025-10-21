@@ -137,6 +137,10 @@ module "prod_service" {
         {
           name = "DATABASE_TYPE"
           value = "supabase"
+        },
+        {
+          name = "DATABASE_ORM"
+          value = "raw"
         }
       ]
 

@@ -50,7 +50,8 @@ RUN pip install poetry
 RUN poetry config virtualenvs.create false
 
 # Install Python dependencies (Poetry 2.x uses --only=main instead of --no-dev)
-RUN poetry install --only=main
+# Install with all extras to ensure psycopg[binary,pool] and sqlalchemy[asyncio] are available
+RUN poetry install --only=main --extras="binary pool asyncio"
 
 # Copy server source code
 COPY server/ ./
