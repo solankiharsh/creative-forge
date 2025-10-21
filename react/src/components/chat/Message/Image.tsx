@@ -29,7 +29,7 @@ const MessageImage = ({ content }: MessageImageProps) => {
   const handleImagePositioning = (id: string) => {
     excalidrawAPI?.scrollToContent(id, { animate: true })
   }
-  
+
   const handleImageClick = (e: React.MouseEvent) => {
     e.stopPropagation()
     const rect = e.currentTarget.getBoundingClientRect()
@@ -80,6 +80,7 @@ const MessageImage = ({ content }: MessageImageProps) => {
           imageId={id}
           onClose={() => setShowInteractionBox(false)}
           position={interactionPosition}
+          showImageControls={true}
           onSendMessage={(message, images) => {
             // Handle sending message with image context
             console.log('Send message:', message, images)
@@ -89,6 +90,21 @@ const MessageImage = ({ content }: MessageImageProps) => {
             // Handle magic image generation
             console.log('Magic image for:', imageUrl)
             setShowInteractionBox(false)
+          }}
+          onRemoveBg={() => {
+            console.log('Remove background for:', content.image_url.url)
+          }}
+          onUpscale={() => {
+            console.log('Upscale image:', content.image_url.url)
+          }}
+          onExpand={() => {
+            console.log('Expand image:', content.image_url.url)
+          }}
+          onShare={() => {
+            console.log('Share image:', content.image_url.url)
+          }}
+          onExport={() => {
+            console.log('Export image:', content.image_url.url)
           }}
         />
       )}

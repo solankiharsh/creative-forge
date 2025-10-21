@@ -75,6 +75,7 @@ const MarkdownImage: FC<{ src?: string; alt?: string; id?: string; onPositionCli
           imageId={id}
           onClose={() => setShowInteractionBox(false)}
           position={interactionPosition}
+          showImageControls={true}
           onSendMessage={(message, images) => {
             // Handle sending message with image context
             console.log('Send message:', message, images)
@@ -84,6 +85,21 @@ const MarkdownImage: FC<{ src?: string; alt?: string; id?: string; onPositionCli
             // Handle magic image generation
             console.log('Magic image for:', imageUrl)
             setShowInteractionBox(false)
+          }}
+          onRemoveBg={() => {
+            console.log('Remove background for:', src)
+          }}
+          onUpscale={() => {
+            console.log('Upscale image:', src)
+          }}
+          onExpand={() => {
+            console.log('Expand image:', src)
+          }}
+          onShare={() => {
+            console.log('Share image:', src)
+          }}
+          onExport={() => {
+            console.log('Export image:', src)
           }}
         />
       )}
