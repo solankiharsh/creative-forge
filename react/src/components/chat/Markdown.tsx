@@ -6,10 +6,23 @@ import ReactMarkdown, { Components } from 'react-markdown'
 import { PhotoView } from 'react-photo-view'
 import remarkGfm from 'remark-gfm'
 import TextFoldTag from './Message/TextFoldTag'
+import ImageInteractionBox from './ImageInteractionBox'
 
 // Separate component for image rendering with error handling
 const MarkdownImage: FC<{ src?: string; alt?: string; id?: string; onPositionClick?: (id: string) => void; t: any }> = ({ src, alt, id, onPositionClick, t }) => {
   const [hasError, setHasError] = useState(false)
+  const [showInteractionBox, setShowInteractionBox] = useState(false)
+  const [interactionPosition, setInteractionPosition] = useState<{ x: number; y: number } | undefined>()
+
+  const handleImageClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const rect = e.currentTarget.getBoundingClientRect()
+    setInteractionPosition({
+      x: rect.left,
+      y: rect.bottom + 10
+    })
+    setShowInteractionBox(true)
+  }
 
   // If image failed to load, show a link instead
   if (hasError) {
@@ -29,29 +42,52 @@ const MarkdownImage: FC<{ src?: string; alt?: string; id?: string; onPositionCli
   }
 
   return (
-    <PhotoView src={src}>
-      <span className="group block relative overflow-hidden rounded-md my-2 last:mb-4">
-        <img
-          className="cursor-pointer group-hover:scale-105 transition-transform duration-300"
-          onError={() => setHasError(true)}
-          src={src}
-          alt={alt}
-        />
+    <>
+      <PhotoView src={src}>
+        <span className="group block relative overflow-hidden rounded-md my-2 last:mb-4">
+          <img
+            className="cursor-pointer group-hover:scale-105 transition-transform duration-300"
+            onError={() => setHasError(true)}
+            src={src}
+            alt={alt}
+            onClick={handleImageClick}
+          />
 
-        {id && onPositionClick && (
-          <Button
-            variant="secondary"
-            className="group-hover:opacity-100 opacity-0 absolute top-2 right-2 z-10"
-            onClick={(e) => {
-              e.stopPropagation()
-              onPositionClick(id)
-            }}
-          >
-            {t('chat:messages:imagePositioning')}
-          </Button>
-        )}
-      </span>
-    </PhotoView>
+          {id && onPositionClick && (
+            <Button
+              variant="secondary"
+              className="group-hover:opacity-100 opacity-0 absolute top-2 right-2 z-10"
+              onClick={(e) => {
+                e.stopPropagation()
+                onPositionClick(id)
+              }}
+            >
+              {t('chat:messages:imagePositioning')}
+            </Button>
+          )}
+        </span>
+      </PhotoView>
+
+      {/* Image Interaction Box */}
+      {showInteractionBox && (
+        <ImageInteractionBox
+          imageUrl={src || ''}
+          imageId={id}
+          onClose={() => setShowInteractionBox(false)}
+          position={interactionPosition}
+          onSendMessage={(message, images) => {
+            // Handle sending message with image context
+            console.log('Send message:', message, images)
+            setShowInteractionBox(false)
+          }}
+          onMagicImage={(imageUrl) => {
+            // Handle magic image generation
+            console.log('Magic image for:', imageUrl)
+            setShowInteractionBox(false)
+          }}
+        />
+      )}
+    </>
   )
 }
 

@@ -1,7 +1,9 @@
+import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useCanvas } from '@/contexts/canvas'
 import { useTranslation } from 'react-i18next'
 import { PhotoView } from 'react-photo-view'
+import ImageInteractionBox from '../ImageInteractionBox'
 
 type MessageImageProps = {
   content: {
@@ -21,40 +23,76 @@ const MessageImage = ({ content }: MessageImageProps) => {
   }))
 
   const { t } = useTranslation()
+  const [showInteractionBox, setShowInteractionBox] = useState(false)
+  const [interactionPosition, setInteractionPosition] = useState<{ x: number; y: number } | undefined>()
 
   const handleImagePositioning = (id: string) => {
     excalidrawAPI?.scrollToContent(id, { animate: true })
   }
+  
+  const handleImageClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const rect = e.currentTarget.getBoundingClientRect()
+    setInteractionPosition({
+      x: rect.left,
+      y: rect.bottom + 10
+    })
+    setShowInteractionBox(true)
+  }
+
   const id = filesArray.find((file) =>
     content.image_url.url?.includes(file.url)
   )?.id
 
   return (
-    <div className="w-full max-w-[140px]">
-      <PhotoView src={content.image_url.url}>
-        <div className="relative group cursor-pointer">
-          <img
-            className="w-full h-auto max-h-[140px] object-cover rounded-md border border-border hover:scale-105 transition-transform duration-300"
-            src={content.image_url.url}
-            alt="Image"
-          />
+    <>
+      <div className="w-full max-w-[140px]">
+        <PhotoView src={content.image_url.url}>
+          <div className="relative group cursor-pointer">
+            <img
+              className="w-full h-auto max-h-[140px] object-cover rounded-md border border-border hover:scale-105 transition-transform duration-300"
+              src={content.image_url.url}
+              alt="Image"
+              onClick={handleImageClick}
+            />
 
-          {id && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="group-hover:opacity-100 opacity-0 absolute top-2 right-2 z-10 text-xs"
-              onClick={(e) => {
-                e.stopPropagation()
-                handleImagePositioning(id)
-              }}
-            >
-              {t('chat:messages:imagePositioning')}
-            </Button>
-          )}
-        </div>
-      </PhotoView>
-    </div>
+            {id && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="group-hover:opacity-100 opacity-0 absolute top-2 right-2 z-10 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleImagePositioning(id)
+                }}
+              >
+                {t('chat:messages:imagePositioning')}
+              </Button>
+            )}
+          </div>
+        </PhotoView>
+      </div>
+
+      {/* Image Interaction Box */}
+      {showInteractionBox && (
+        <ImageInteractionBox
+          imageUrl={content.image_url.url}
+          imageId={id}
+          onClose={() => setShowInteractionBox(false)}
+          position={interactionPosition}
+          onSendMessage={(message, images) => {
+            // Handle sending message with image context
+            console.log('Send message:', message, images)
+            setShowInteractionBox(false)
+          }}
+          onMagicImage={(imageUrl) => {
+            // Handle magic image generation
+            console.log('Magic image for:', imageUrl)
+            setShowInteractionBox(false)
+          }}
+        />
+      )}
+    </>
   )
 }
 
