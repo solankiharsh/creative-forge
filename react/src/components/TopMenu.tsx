@@ -1,7 +1,7 @@
 import { useConfigs } from '@/contexts/configs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ChevronLeft, ImageIcon, ChevronDown, Settings, Sparkles } from 'lucide-react'
+import { ChevronLeft, ImageIcon, ChevronDown, Settings, Sparkles, Palette } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from '@tanstack/react-router'
@@ -70,6 +70,18 @@ export default function TopMenu({
           >
             <ImageIcon className="size-4" />
             {t('canvas:assets', 'Library')}
+          </Button>
+          <Button
+            variant={window.location.pathname === '/composer' ? 'default' : 'ghost'}
+            size="sm"
+            className={cn(
+              'flex items-center gap-2 font-medium text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2',
+              window.location.pathname === '/composer' && 'bg-blue-600 text-white hover:bg-blue-700'
+            )}
+            onClick={() => navigate({ to: '/composer' })}
+          >
+            <Palette className="size-4" />
+            Composer
           </Button>
         </div>
       </div>
