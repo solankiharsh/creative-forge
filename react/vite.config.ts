@@ -53,7 +53,7 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: true,
     rollupOptions: {
-      external: [],
+      external: ['onnxruntime-web', 'onnxruntime-web/webgpu'],
       output: {
         manualChunks: {
           'excalidraw': ['@excalidraw/excalidraw']
@@ -65,6 +65,7 @@ export default defineConfig({
     }
   },
   optimizeDeps: {
-    include: ['@excalidraw/excalidraw']
+    include: ['@excalidraw/excalidraw'],
+    exclude: ['onnxruntime-web', 'onnxruntime-web/webgpu']
   }
 })

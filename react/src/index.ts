@@ -8,6 +8,10 @@ export { default as ModelSelectorV3 } from './components/chat/ModelSelectorV3'
 export { default as SessionSelector } from './components/chat/SessionSelector'
 export { default as ChatSpinner } from './components/chat/Spinner'
 
+// Composer Components
+export { ComposerChatEditor, ImageLoadingOverlay, CanvaStyleCreativeCanvas } from './components/composer'
+export { default as ComposerExample } from './components/composer/ComposerExample'
+
 // UI Components
 export { Button, buttonVariants } from './components/ui/button'
 export { Input } from './components/ui/input'
@@ -27,6 +31,11 @@ export { default as ShinyText } from './components/ui/shiny-text'
 export { ScrollArea } from './components/ui/scroll-area'
 export { Separator } from './components/ui/separator'
 export { Switch } from './components/ui/switch'
+export { Toggle, toggleVariants } from './components/ui/toggle'
+export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group'
+export { ComplianceWarning } from './components/ui/compliance-warning'
+export { InteractiveHoverButton } from './components/ui/interactive-hover-button'
+export { LockIcon } from './components/ui/lock-icon'
 export {
   Tooltip,
   TooltipContent,
@@ -170,6 +179,7 @@ export type {
 // Contexts
 export { ConfigsProvider, useConfigs } from './contexts/configs'
 export { CanvasProvider, useCanvas } from './contexts/canvas'
+export { LayoutProvider, useLayout } from './contexts/layout-context'
 
 // Hooks
 export { useBalance } from './hooks/use-balance'
@@ -183,6 +193,7 @@ export { eventBus } from './lib/event'
 export { formatDate } from './utils/formatDate'
 export { compressImageFile, processImageFiles } from './utils/imageUtils'
 export { readPNGMetadata, isPNGFile } from './utils/pngMetadata'
+export { calculateLogoConfig, getCanvasDimensions, LOGO_GUIDELINES } from './utils/logoUtils'
 
 // API
 export { sendMessages } from './api/chat'
