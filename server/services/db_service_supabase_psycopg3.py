@@ -531,7 +531,8 @@ class SupabaseDatabaseService:
                     await cur.execute(
                         """
                         SELECT id, template_id, template_name, file_path, file_type, 
-                               original_prompt, final_prompt, model, provider, width, height, created_at
+                               original_prompt, final_prompt, model, provider, width, height, 
+                               storage_url, storage_bucket, storage_path, created_at
                         FROM template_assets
                         WHERE template_id = %s
                         ORDER BY created_at DESC
@@ -553,7 +554,10 @@ class SupabaseDatabaseService:
                             "provider": row[8],
                             "width": row[9],
                             "height": row[10],
-                            "created_at": row[11]
+                            "storage_url": row[11],
+                            "storage_bucket": row[12],
+                            "storage_path": row[13],
+                            "created_at": row[14]
                         }
                         for row in rows
                     ]
@@ -581,8 +585,10 @@ class SupabaseDatabaseService:
                                  file_path: str, original_prompt: str, final_prompt: str, 
                                  model: str, provider: str, canvas_id: str = None, 
                                  session_id: str = None, file_type: str = 'image', 
-                                 thumbnail_path: str = None, width: int = None, height: int = None):
-        """Save a template asset to the database"""
+                                 thumbnail_path: str = None, width: int = None, height: int = None,
+                                 storage_url: str = None, storage_bucket: str = 'images', 
+                                 storage_path: str = None):
+        """Save a template asset to the database with Supabase Storage support"""
         pool = await self._get_pool()
         async with pool.connection() as conn:
             async with conn.cursor() as cur:
@@ -592,8 +598,9 @@ class SupabaseDatabaseService:
                         id, template_id, template_name, file_path, file_type,
                         original_prompt, final_prompt, model, provider,
                         canvas_id, session_id, thumbnail_path, width, height,
+                        storage_url, storage_bucket, storage_path,
                         created_at, updated_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())
                     ON CONFLICT (id) DO UPDATE SET
                         template_name = EXCLUDED.template_name,
                         file_path = EXCLUDED.file_path,
@@ -607,11 +614,15 @@ class SupabaseDatabaseService:
                         thumbnail_path = EXCLUDED.thumbnail_path,
                         width = EXCLUDED.width,
                         height = EXCLUDED.height,
+                        storage_url = EXCLUDED.storage_url,
+                        storage_bucket = EXCLUDED.storage_bucket,
+                        storage_path = EXCLUDED.storage_path,
                         updated_at = NOW()
                     """,
                     (asset_id, template_id, template_name, file_path, file_type,
                      original_prompt, final_prompt, model, provider,
-                     canvas_id, session_id, thumbnail_path, width, height)
+                     canvas_id, session_id, thumbnail_path, width, height,
+                     storage_url, storage_bucket, storage_path)
                 )
                 await conn.commit()
     

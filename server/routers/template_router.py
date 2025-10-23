@@ -581,23 +581,50 @@ async def generate_template_asset(template_id: str, request: Request):
         file_path = os.path.join(FILES_DIR, filename)
         width, height = 1024, 1024  # Default
         
-        # Auto-save to gallery
-        await db_service.save_template_asset(
-            asset_id=asset_id,
-            template_id=template_id,
-            template_name=template["name"],
-            file_path=filename,
-            original_prompt=user_prompt,
-            final_prompt=final_prompt,
-            model=model,
-            provider=provider,
-            canvas_id=canvas_id,
-            session_id=session_id,
-            file_type='image',
-            thumbnail_path=None,
-            width=width,
-            height=height
-        )
+        # Auto-save to gallery with environment-based storage
+        import os
+        environment = os.getenv('ENVIRONMENT', 'dev')
+        is_local = environment in ['local', 'development']
+        
+        if is_local:
+            # LOCAL: Save without storage URL (original behavior)
+            await db_service.save_template_asset(
+                asset_id=asset_id,
+                template_id=template_id,
+                template_name=template["name"],
+                file_path=filename,
+                original_prompt=user_prompt,
+                final_prompt=final_prompt,
+                model=model,
+                provider=provider,
+                canvas_id=canvas_id,
+                session_id=session_id,
+                file_type='image',
+                thumbnail_path=None,
+                width=width,
+                height=height
+            )
+        else:
+            # DEV/PROD: Save with Supabase Storage URL (enhanced behavior)
+            await db_service.save_template_asset(
+                asset_id=asset_id,
+                template_id=template_id,
+                template_name=template["name"],
+                file_path=filename,
+                original_prompt=user_prompt,
+                final_prompt=final_prompt,
+                model=model,
+                provider=provider,
+                canvas_id=canvas_id,
+                session_id=session_id,
+                file_type='image',
+                thumbnail_path=None,
+                width=width,
+                height=height,
+                storage_url=storage_url,  # Supabase Storage URL
+                storage_bucket='images',
+                storage_path=f"canvases/{filename}"
+            )
         
         print(f"✅ Generated and saved: {filename}")
         
@@ -622,7 +649,7 @@ async def generate_template_asset(template_id: str, request: Request):
             "final_prompt": final_prompt,
             "asset_id": asset_id,
             "filename": filename,
-            "url": image_url,  # Use proper URL (Supabase or local)
+            "url": storage_url if storage_url else image_url,  # Prioritize Supabase URL
             "storage_url": storage_url,  # Supabase URL if available
             "local_url": f"/api/file/{filename}",  # Local fallback
             "provider": provider,

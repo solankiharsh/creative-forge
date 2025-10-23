@@ -11,6 +11,7 @@ react/.env
 react/.env.local
 server/.env
 server/.env.local
+server/migration_env/
 
 # Sensitive files that might contain secrets
 **/secrets.*
