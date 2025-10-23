@@ -106,7 +106,7 @@ export default function CanvaStyleEditor() {
     const [logoScale, setLogoScale] = useState(2.5);
 
     // Logo position state - make it draggable
-    const [logoPosition, setLogoPosition] = useState({ x: 24, y: 25 }); // 6% of 400px = 24px, 5% of 500px = 25px
+    const [logoPosition, setLogoPosition] = useState({ x: 65, y: 54 }); // 6% of 1080px = 65px, 5% of 1080px = 54px
     const [showWrapperOverlay, setShowWrapperOverlay] = useState(true);
 
     // Canvas and layout
@@ -158,11 +158,11 @@ export default function CanvaStyleEditor() {
     });
     const [showCustomGradient, setShowCustomGradient] = useState(false);
 
-    // Canvas dimensions state - match ad-generator base dimensions
+    // Canvas dimensions state
     const [canvasDimensions, setCanvasDimensions] = useState({
-        width: 400,
-        height: 500,
-        aspectRatio: '4:5'
+        width: 1080,
+        height: 1080,
+        aspectRatio: '1:1'
     });
 
     // Function to resize canvas
@@ -1248,7 +1248,7 @@ export default function CanvaStyleEditor() {
                                     type="number"
                                     value={canvasDimensions.width}
                                     onChange={(e) => {
-                                        const width = parseInt(e.target.value) || 400;
+                                        const width = parseInt(e.target.value) || 1080;
                                         resizeCanvas(width, canvasDimensions.height);
                                     }}
                                     className="mt-1"
@@ -1262,7 +1262,7 @@ export default function CanvaStyleEditor() {
                                     type="number"
                                     value={canvasDimensions.height}
                                     onChange={(e) => {
-                                        const height = parseInt(e.target.value) || 500;
+                                        const height = parseInt(e.target.value) || 1080;
                                         resizeCanvas(canvasDimensions.width, height);
                                     }}
                                     className="mt-1"
@@ -1274,28 +1274,21 @@ export default function CanvaStyleEditor() {
                         <div className="mt-3 flex gap-2">
                             <Button
                                 size="sm"
-                                onClick={() => resizeCanvas(400, 400)}
+                                onClick={() => resizeCanvas(1080, 1080)}
                                 className="flex-1"
                             >
-                                1:1
+                                Square
                             </Button>
                             <Button
                                 size="sm"
-                                onClick={() => resizeCanvas(400, 500)}
-                                className="flex-1"
-                            >
-                                4:5
-                            </Button>
-                            <Button
-                                size="sm"
-                                onClick={() => resizeCanvas(400, 225)}
+                                onClick={() => resizeCanvas(1920, 1080)}
                                 className="flex-1"
                             >
                                 16:9
                             </Button>
                             <Button
                                 size="sm"
-                                onClick={() => resizeCanvas(400, 711)}
+                                onClick={() => resizeCanvas(1080, 1920)}
                                 className="flex-1"
                             >
                                 9:16
