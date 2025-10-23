@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,7 +32,8 @@ import {
     Maximize,
     Download,
     RefreshCw,
-    AlertTriangle
+    AlertTriangle,
+    Layers
 } from 'lucide-react';
 
 // Types
@@ -101,7 +102,11 @@ export default function CanvaStyleEditor() {
     const [bgBaseScale, setBgBaseScale] = useState(1);
     const [iconScale, setIconScale] = useState(1);
     const [iconOffsetY, setIconOffsetY] = useState(0);
+    // Logo scale state - make it controllable
     const [logoScale, setLogoScale] = useState(2.5);
+
+    // Logo position state - make it draggable
+    const [logoPosition, setLogoPosition] = useState({ x: 24, y: 25 }); // 6% of 400px = 24px, 5% of 500px = 25px
     const [showWrapperOverlay, setShowWrapperOverlay] = useState(true);
 
     // Canvas and layout
@@ -111,7 +116,6 @@ export default function CanvaStyleEditor() {
     // Position states
     const [headlinePosition, setHeadlinePosition] = useState({ x: 20, y: 100 });
     const [highlightPosition, setHighlightPosition] = useState({ x: 20, y: 140 });
-    const [logoPosition, setLogoPosition] = useState({ x: 80, y: 56 });
     const [imageDragOffset, setImageDragOffset] = useState({ x: 0, y: 0 });
 
     // Lock states
@@ -136,8 +140,12 @@ export default function CanvaStyleEditor() {
     const [isDragging, setIsDragging] = useState(false);
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
-    // Logo selection state
-    const [selectedLogo, setSelectedLogo] = useState<string | null>(null);
+    // Logo drag state
+    const [isLogoDragging, setIsLogoDragging] = useState(false);
+    const [logoDragStart, setLogoDragStart] = useState({ x: 0, y: 0 });
+
+    // Logo selection state - set default logo
+    const [selectedLogo, setSelectedLogo] = useState<string | null>("deriv-black");
 
     // Gradient overlay state
     const [selectedGradientOverlay, setSelectedGradientOverlay] = useState<string | null>(null);
@@ -150,11 +158,11 @@ export default function CanvaStyleEditor() {
     });
     const [showCustomGradient, setShowCustomGradient] = useState(false);
 
-    // Canvas dimensions state
+    // Canvas dimensions state - match ad-generator base dimensions
     const [canvasDimensions, setCanvasDimensions] = useState({
-        width: 1080,
-        height: 1080,
-        aspectRatio: '1:1'
+        width: 400,
+        height: 500,
+        aspectRatio: '4:5'
     });
 
     // Function to resize canvas
@@ -182,6 +190,13 @@ export default function CanvaStyleEditor() {
             width,
             height,
             aspectRatio: aspectRatioText
+        });
+
+        // Update logo position to maintain proper margins
+        const margins = { x: 0.06, y: 0.05 };
+        setLogoPosition({
+            x: width * margins.x,
+            y: height * margins.y
         });
 
         console.log('Canvas dimensions updated:', { width, height, aspectRatio: aspectRatioText });
@@ -354,6 +369,7 @@ export default function CanvaStyleEditor() {
         { id: "images", icon: ImageIcon, label: "Images", panel: "images" },
         { id: "vault", icon: Archive, label: "Vault", panel: "vault" },
         { id: "logos", icon: FileText, label: "Logos", panel: "logos" },
+        { id: "layers", icon: Layers, label: "Layers", panel: "layers" },
         { id: "size", icon: Maximize, label: "Size", panel: "size" },
         { id: "gradients", icon: Palette, label: "Gradient\nOverlays", panel: "gradients" },
     ];
@@ -517,28 +533,56 @@ export default function CanvaStyleEditor() {
         setSelectedTextElement(element);
     };
 
+    // Logo drag handlers
+    const startLogoDrag = (startX: number, startY: number) => {
+        setIsLogoDragging(true);
+        setLogoDragStart({ x: startX, y: startY });
+    };
+
+    const handleLogoMouseDown = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = canvasRef.current?.getBoundingClientRect();
+        if (rect) {
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            startLogoDrag(x, y);
+        }
+    };
+
     const handleMouseMove = (e: MouseEvent) => {
-        if (!isDragging || !selectedTextElement) return;
+        if (isDragging && selectedTextElement) {
+            const deltaX = e.clientX - dragStart.x;
+            const deltaY = e.clientY - dragStart.y;
 
-        const deltaX = e.clientX - dragStart.x;
-        const deltaY = e.clientY - dragStart.y;
+            updateTextElement({
+                ...selectedTextElement,
+                x: selectedTextElement.x + deltaX,
+                y: selectedTextElement.y + deltaY
+            });
 
-        updateTextElement({
-            ...selectedTextElement,
-            x: selectedTextElement.x + deltaX,
-            y: selectedTextElement.y + deltaY
-        });
+            setDragStart({ x: e.clientX, y: e.clientY });
+        } else if (isLogoDragging) {
+            const deltaX = e.clientX - logoDragStart.x;
+            const deltaY = e.clientY - logoDragStart.y;
 
-        setDragStart({ x: e.clientX, y: e.clientY });
+            setLogoPosition(prev => ({
+                x: Math.max(0, Math.min(canvasDimensions.width - 80, prev.x + deltaX)),
+                y: Math.max(0, Math.min(canvasDimensions.height - 32, prev.y + deltaY))
+            }));
+
+            setLogoDragStart({ x: e.clientX, y: e.clientY });
+        }
     };
 
     const handleMouseUp = () => {
         setIsDragging(false);
+        setIsLogoDragging(false);
     };
 
     // Add event listeners for dragging
     useEffect(() => {
-        if (isDragging) {
+        if (isDragging || isLogoDragging) {
             document.addEventListener('mousemove', handleMouseMove);
             document.addEventListener('mouseup', handleMouseUp);
 
@@ -547,7 +591,7 @@ export default function CanvaStyleEditor() {
                 document.removeEventListener('mouseup', handleMouseUp);
             };
         }
-    }, [isDragging, selectedTextElement, dragStart]);
+    }, [isDragging, isLogoDragging, selectedTextElement, dragStart, logoDragStart]);
 
     const handleCanvasClick = (e: React.MouseEvent) => {
         if (e.target === e.currentTarget) {
@@ -750,27 +794,128 @@ export default function CanvaStyleEditor() {
 
             logos: (
                 <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-2">
-                        <Button
-                            variant={selectedLogo === "deriv-black" ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => setSelectedLogo("deriv-black")}
-                            className="aspect-square"
-                        >
-                            <FileText className="w-4 h-4" />
-                        </Button>
-                        <Button
-                            variant={selectedLogo === "deriv-white" ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => setSelectedLogo("deriv-white")}
-                            className="aspect-square"
-                        >
-                            <FileText className="w-4 h-4" />
-                        </Button>
+                    <div className="space-y-3">
+                        <Label className="text-sm font-medium">Logo Selection</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <Button
+                                variant={selectedLogo === "deriv-black" ? "default" : "outline"}
+                                size="sm"
+                                onClick={() => setSelectedLogo("deriv-black")}
+                                className="aspect-square"
+                            >
+                                <FileText className="w-4 h-4" />
+                            </Button>
+                            <Button
+                                variant={selectedLogo === "deriv-white" ? "default" : "outline"}
+                                size="sm"
+                                onClick={() => setSelectedLogo("deriv-white")}
+                                className="aspect-square"
+                            >
+                                <FileText className="w-4 h-4" />
+                            </Button>
+                            <Button
+                                variant={selectedLogo === "deriv-red-teal" ? "default" : "outline"}
+                                size="sm"
+                                onClick={() => setSelectedLogo("deriv-red-teal")}
+                                className="aspect-square"
+                            >
+                                <FileText className="w-4 h-4" />
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div className="space-y-3">
+                        <Label className="text-sm font-medium">Logo Size</Label>
+                        <div className="space-y-2">
+                            <Label className="text-xs text-gray-600">Scale: {logoScale.toFixed(1)}x</Label>
+                            <Slider
+                                value={[logoScale]}
+                                onValueChange={(value) => setLogoScale(value[0])}
+                                min={0.5}
+                                max={5}
+                                step={0.1}
+                                className="w-full"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="space-y-3">
+                        <Label className="text-sm font-medium">Logo Position</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <div>
+                                <Label className="text-xs text-gray-600">X Position</Label>
+                                <Input
+                                    type="number"
+                                    value={Math.round(logoPosition.x)}
+                                    onChange={(e) => setLogoPosition(prev => ({ ...prev, x: parseInt(e.target.value) || 0 }))}
+                                    className="text-xs"
+                                />
+                            </div>
+                            <div>
+                                <Label className="text-xs text-gray-600">Y Position</Label>
+                                <Input
+                                    type="number"
+                                    value={Math.round(logoPosition.y)}
+                                    onChange={(e) => setLogoPosition(prev => ({ ...prev, y: parseInt(e.target.value) || 0 }))}
+                                    className="text-xs"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="space-y-3">
+                        <div className="flex items-center space-x-2">
+                            <input
+                                type="checkbox"
+                                id="logo-lock"
+                                checked={isLogoLocked}
+                                onChange={(e) => setIsLogoLocked(e.target.checked)}
+                                className="rounded"
+                            />
+                            <Label htmlFor="logo-lock" className="text-sm">Lock Logo Position</Label>
+                        </div>
                     </div>
                 </div>
             ),
 
+            layers: (
+                <div className="space-y-4">
+                    <div className="space-y-3">
+                        <Label className="text-sm font-medium">Layer Controls</Label>
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="text-behind-image" className="text-sm">Text Behind Image</Label>
+                                <Switch
+                                    id="text-behind-image"
+                                    checked={textBehindImage}
+                                    onCheckedChange={setTextBehindImage}
+                                />
+                            </div>
+                            <p className="text-xs text-gray-500">
+                                When enabled, text elements will appear behind the background image
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="space-y-3">
+                        <Label className="text-sm font-medium">Z-Index Order</Label>
+                        <div className="space-y-2">
+                            <div className="flex items-center justify-between text-xs">
+                                <span>Background Image</span>
+                                <span className="text-gray-500">z-10</span>
+                            </div>
+                            <div className="flex items-center justify-between text-xs">
+                                <span>Text Elements</span>
+                                <span className="text-gray-500">{textBehindImage ? 'z-5' : 'z-30'}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-xs">
+                                <span>Logo</span>
+                                <span className="text-gray-500">z-30</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            ),
 
             style: (
                 <div className="space-y-4">
@@ -1103,7 +1248,7 @@ export default function CanvaStyleEditor() {
                                     type="number"
                                     value={canvasDimensions.width}
                                     onChange={(e) => {
-                                        const width = parseInt(e.target.value) || 1080;
+                                        const width = parseInt(e.target.value) || 400;
                                         resizeCanvas(width, canvasDimensions.height);
                                     }}
                                     className="mt-1"
@@ -1117,7 +1262,7 @@ export default function CanvaStyleEditor() {
                                     type="number"
                                     value={canvasDimensions.height}
                                     onChange={(e) => {
-                                        const height = parseInt(e.target.value) || 1080;
+                                        const height = parseInt(e.target.value) || 500;
                                         resizeCanvas(canvasDimensions.width, height);
                                     }}
                                     className="mt-1"
@@ -1129,21 +1274,28 @@ export default function CanvaStyleEditor() {
                         <div className="mt-3 flex gap-2">
                             <Button
                                 size="sm"
-                                onClick={() => resizeCanvas(1080, 1080)}
+                                onClick={() => resizeCanvas(400, 400)}
                                 className="flex-1"
                             >
-                                Square
+                                1:1
                             </Button>
                             <Button
                                 size="sm"
-                                onClick={() => resizeCanvas(1920, 1080)}
+                                onClick={() => resizeCanvas(400, 500)}
+                                className="flex-1"
+                            >
+                                4:5
+                            </Button>
+                            <Button
+                                size="sm"
+                                onClick={() => resizeCanvas(400, 225)}
                                 className="flex-1"
                             >
                                 16:9
                             </Button>
                             <Button
                                 size="sm"
-                                onClick={() => resizeCanvas(1080, 1920)}
+                                onClick={() => resizeCanvas(400, 711)}
                                 className="flex-1"
                             >
                                 9:16
@@ -1270,10 +1422,8 @@ export default function CanvaStyleEditor() {
                             className="bg-white rounded-lg shadow-lg flex items-center justify-center border-2 border-dashed border-gray-300 relative overflow-hidden"
                             style={{
                                 backgroundColor: backgroundColor === "slate" ? "#181C25" : "#ffffff",
-                                width: `${Math.min(canvasDimensions.width * 0.5, 600)}px`,
-                                height: `${Math.min(canvasDimensions.height * 0.5, 600)}px`,
-                                maxWidth: '600px',
-                                maxHeight: '600px',
+                                width: `${canvasDimensions.width}px`,
+                                height: `${canvasDimensions.height}px`,
                                 aspectRatio: `${canvasDimensions.width} / ${canvasDimensions.height}`
                             }}
                             onClick={handleCanvasClick}
@@ -1283,6 +1433,7 @@ export default function CanvaStyleEditor() {
                                     src={aiGeneratedImage || uploadedImage}
                                     alt="Canvas content"
                                     className="max-w-full max-h-full object-contain rounded-lg"
+                                    style={{ zIndex: 10 }}
                                 />
                             )}
 
@@ -1316,16 +1467,48 @@ export default function CanvaStyleEditor() {
                                 />
                             )}
 
+                            {/* Logo */}
+                            {selectedLogo && (
+                                <div
+                                    className={`absolute z-30 select-none group ${isLogoLocked ? 'cursor-not-allowed' : 'cursor-move'}`}
+                                    style={{
+                                        top: `${logoPosition.y}px`,
+                                        left: `${logoPosition.x}px`
+                                    }}
+                                    onMouseDown={handleLogoMouseDown}
+                                >
+                                    <img
+                                        src={`https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/brand-assets/${selectedLogo}.png`}
+                                        alt="Company Logo"
+                                        className="object-contain"
+                                        style={{
+                                            maxWidth: `${80 * logoScale}px`,
+                                            maxHeight: `${32 * logoScale}px`,
+                                            width: 'auto',
+                                            height: 'auto',
+                                            imageRendering: 'auto'
+                                        }}
+                                        crossOrigin="anonymous"
+                                    />
+                                </div>
+                            )}
+
                             {/* Text Elements */}
                             {textElements.map((element) => (
-                                <TextElement
+                                <div
                                     key={element.id}
-                                    element={element}
-                                    isSelected={selectedTextElement?.id === element.id}
-                                    onSelect={setSelectedTextElement}
-                                    onUpdate={updateTextElement}
-                                    onStartDrag={startTextDrag}
-                                />
+                                    style={{
+                                        zIndex: textBehindImage ? 5 : 30
+                                    }}
+                                >
+                                    <TextElement
+                                        element={element}
+                                        isSelected={selectedTextElement?.id === element.id}
+                                        onSelect={setSelectedTextElement}
+                                        onUpdate={updateTextElement}
+                                        onStartDrag={startTextDrag}
+                                    />
+                                </div>
                             ))}
                         </div>
                     </div>
