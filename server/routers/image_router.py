@@ -231,33 +231,38 @@ def compress_image(img: Image.Image, max_size_mb: float) -> bytes:
 @router.get("/file/{file_id}")
 async def get_file(file_id: str):
     """
-    Serve a file. First checks Supabase Storage, then falls back to local storage.
-    In production, should primarily serve from Supabase Storage.
+    Serve a file with environment-based logic.
+    Uses enhanced file service only in LOCAL environment.
     """
-    # Try local file first (for development and backward compatibility)
-    file_path = os.path.join(FILES_DIR, f'{file_id}')
-    logger.debug(f'🦄get_file file_id: {file_id}')
+    import os
     
-    if os.path.exists(file_path):
-        logger.debug(f"📁 Serving from local disk: {file_path}")
-        return FileResponse(file_path)
+    # Check environment
+    environment = os.getenv('ENVIRONMENT', 'dev')
+    is_local = environment in ['local', 'development']
     
-    # ✅ FIX: If not found locally, try to redirect to Supabase Storage
-    # This makes production work where files are only in Supabase
-    try:
-        from services.storage_service import storage_service
-        from fastapi.responses import RedirectResponse
+    if is_local:
+        # LOCAL: Use original behavior (local files only)
+        file_path = os.path.join(FILES_DIR, f'{file_id}')
+        logger.debug(f'🦄get_file file_id: {file_id} (LOCAL - Local Only)')
         
-        # Try to get Supabase Storage URL
-        # Assume file is in 'canvases' directory by default
-        storage_url = storage_service.get_public_url(f"canvases/{file_id}")
+        if os.path.exists(file_path):
+            logger.debug(f"📁 Serving from local disk: {file_path}")
+            return FileResponse(file_path)
+        else:
+            logger.warning(f"⚠️ File not found: {file_id}")
+            raise HTTPException(status_code=404, detail="File not found")
+    else:
+        # DEV/PROD: Use enhanced file service with Supabase Storage support
+        from services.enhanced_file_service import enhanced_file_service
+        logger.debug(f'🦄get_file file_id: {file_id} (DEV/PROD - Enhanced)')
         
-        logger.info(f"🔄 Redirecting to Supabase Storage: {storage_url}")
-        return RedirectResponse(url=storage_url, status_code=307)  # Temporary redirect
-        
-    except Exception as e:
-        logger.warning(f"⚠️ File not found in local storage or Supabase: {file_id} - {e}")
-        raise HTTPException(status_code=404, detail="File not found")
+        try:
+            return enhanced_file_service.serve_file(file_id)
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"❌ Error serving file {file_id}: {e}")
+            raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/comfyui/object_info")
