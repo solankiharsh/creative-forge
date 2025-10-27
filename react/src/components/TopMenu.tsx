@@ -72,16 +72,13 @@ export default function TopMenu({
             {t('canvas:assets', 'Library')}
           </Button>
           <Button
-            variant={window.location.pathname === '/composer' ? 'default' : 'ghost'}
+            variant="ghost"
             size="sm"
-            className={cn(
-              'flex items-center gap-2 font-medium text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2',
-              window.location.pathname === '/composer' && 'bg-blue-600 text-white hover:bg-blue-700'
-            )}
-            onClick={() => navigate({ to: '/composer' })}
+            className="flex items-center gap-2 font-medium text-white hover:text-blue-300 hover:bg-slate-800/50 px-4 py-2"
+            onClick={() => window.open('https://ad-studio-dev.deriv.ai/', '_blank')}
           >
             <Palette className="size-4" />
-            Composer
+            Ad Studio
           </Button>
         </div>
       </div>

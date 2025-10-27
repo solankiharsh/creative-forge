@@ -99,11 +99,6 @@ export declare const useConfigs: () => any
 export declare const useDebounce: (callback: any, delay: number) => any
 export declare const useTheme: () => any
 
-// Composer Components
-export declare const ComposerChatEditor: React.FC<any>
-export declare const ImageLoadingOverlay: React.FC<any>
-export declare const CanvaStyleCreativeCanvas: React.FC<any>
-export declare const ComposerExample: React.FC<any>
 
 // Utils
 export declare const cn: (...classes: any[]) => string
