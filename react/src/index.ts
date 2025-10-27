@@ -8,9 +8,6 @@ export { default as ModelSelectorV3 } from './components/chat/ModelSelectorV3'
 export { default as SessionSelector } from './components/chat/SessionSelector'
 export { default as ChatSpinner } from './components/chat/Spinner'
 
-// Composer Components
-export { ComposerChatEditor, ImageLoadingOverlay, CanvaStyleCreativeCanvas } from './components/composer'
-export { default as ComposerExample } from './components/composer/ComposerExample'
 
 // UI Components
 export { Button, buttonVariants } from './components/ui/button'

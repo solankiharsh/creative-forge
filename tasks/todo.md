@@ -1,164 +1,593 @@
-# Image Manipulation Toolbar - Implementation Plan
+# Layer System & Ad Design Templates - Implementation Plan
 
 ## Overview
-Add an image manipulation toolbar that appears when clicking on images in the canvas, with options for "Remove BG", "Upscale", and "Expand" using the Freepik API.
+Implement a comprehensive layer management system for the creative composer and create ad design templates with various creative styles and hooks to allow users to start creating advertisements from pre-designed layouts.
 
-## Architecture
-**Approach:** Extend existing popbar system to include image manipulation options when a single image is selected.
+## Current State Analysis
+
+### ✅ Existing Layer-like Elements
+- Text elements with individual state management (`textElements`, `selectedTextElement`)
+- Individual element positioning (`headlinePosition`, `highlightPosition`, `logoPosition`)
+- Element locking states (`isHeadlineLocked`, `isHighlightLocked`, etc.)
+- Drag and drop functionality for elements
+- Element selection and editing capabilities
+
+### ✅ Existing Ad Styles & Layouts
+- **Style Modes**: "3D Style" and "Creative Style" (`PosterMode`)
+- **Visual Styles**: Professional, Modern, Minimalist, Bold, Elegant, Playful
+- **Platform Sizes**: Instagram, Facebook, YouTube, LinkedIn with specific dimensions
+- **Ad Generation**: Visual ad generator with sophisticated creative methods
+- **Brand Colors**: Coral red (#FF444F) accent system
+- **Layout Elements**: Headlines, highlights, images, logos, text positioning
+
+### ❌ Missing Layer Management
+- No unified layer panel/sidebar
+- No layer visibility controls
+- No layer reordering
+- No layer grouping
+- No layer search/filtering
+- No layer properties panel
+
+### ❌ Missing Ad Design Templates
+- No pre-designed ad layouts for different industries
+- No creative hooks and styles for different ad types
+- No template selection in composer
+- No template application to canvas
+- No template customization after selection
 
 ---
 
 ## Implementation Tasks
 
-### ✅ Phase 1: Analysis and Planning
-- [x] Analyzed current image selection and popbar system
-- [x] Identified integration points with existing Excalidraw canvas
-- [x] Reviewed Freepik API endpoints for image manipulation
+### Phase 1: Layer System Architecture
 
-### ✅ Phase 2: Frontend Components
+#### Task 1: Design Layer Data Structure
+- [ ] Create `Layer` interface with properties: `id`, `type`, `name`, `visible`, `locked`, `opacity`, `zIndex`, `data`
+- [ ] Create `LayerGroup` interface for grouping layers
+- [ ] Design layer state management with React Context
+- [ ] Add layer persistence to canvas data
 
-#### Task 1: Create Image Manipulation Toolbar Component
-- [x] Create `ImageManipulationToolbar.tsx` component
-- [x] Add Remove BG, Upscale, Expand buttons with icons
-- [x] Implement loading states and progress indicators
-- [x] Add error handling and user feedback
+#### Task 2: Create Layer Management Components
+- [ ] Create `LayerPanel.tsx` - main layer sidebar component
+- [ ] Create `LayerItem.tsx` - individual layer row component
+- [ ] Create `LayerControls.tsx` - visibility, lock, delete controls
+- [ ] Create `LayerSearch.tsx` - search and filter functionality
+- [ ] Create `LayerProperties.tsx` - layer properties panel
 
-#### Task 2: Integrate with Existing Popbar System
-- [x] Modify `CanvasPopbarWrapper.tsx` to detect single image selection
-- [x] Add new `showImageManipulation` state for single image selection
-- [x] Update `CanvasPopbarContainer.tsx` to include image manipulation toolbar
-- [x] Ensure proper positioning and styling
+#### Task 3: Implement Layer State Management
+- [ ] Create `LayerContext.tsx` with layer operations
+- [ ] Add layer CRUD operations (create, update, delete, reorder)
+- [ ] Implement layer selection and multi-selection
+- [ ] Add layer visibility and locking controls
+- [ ] Implement layer grouping and ungrouping
 
-#### Task 3: Image Selection Detection
-- [x] Enhance image selection logic to detect single image clicks
-- [x] Add image element validation (ensure it's a valid image)
-- [x] Implement toolbar positioning relative to selected image
+### Phase 2: Ad Design Templates
 
-### ✅ Phase 3: Backend API Integration
+#### Task 4: Create Canvas-Based Ad Template System
+- [ ] Design canvas template data structure with complete JSON format
+- [ ] Create pre-built canvas template library (CANVAS_AD_TEMPLATES constant)
+- [ ] Define creative hooks for each template (headlines, CTAs, visual styles)
+- [ ] Create canvas template preview system with live preview
+- [ ] Add AI-powered template generation from uploaded images
+- [ ] Implement user-created canvas template saving functionality
 
-#### Task 4: Create Freepik API Service
-- [x] Create `freepik_image_service.py` for image manipulation
-- [x] Implement remove background functionality
-- [x] Implement image upscaling functionality  
-- [x] Implement image expansion functionality
-- [x] Add proper error handling and response parsing
+#### Task 5: Implement Canvas Template Selection
+- [ ] Add "Canvas Templates" button to composer toolbar
+- [ ] Create `CanvasTemplateSelector.tsx` component with industry categories
+- [ ] Add canvas template preview with live preview functionality
+- [ ] Implement template filtering by industry and style
+- [ ] Add template upload functionality for AI generation
 
-#### Task 5: Create Backend API Endpoints
-- [x] Add `/api/image-manipulation/remove-background` endpoint
-- [x] Add `/api/image-manipulation/upscale` endpoint
-- [x] Add `/api/image-manipulation/expand` endpoint
-- [x] Implement proper request/response models
-- [x] Add API key validation and security
+#### Task 6: Canvas Template Application & Customization
+- [ ] Create canvas template-to-elements conversion logic
+- [ ] Implement template application with complete canvas JSON
+- [ ] Add template customization for all canvas elements
+- [ ] Handle template element positioning, styling, and effects
+- [ ] Add template element editing and modification capabilities
 
-#### Task 6: Image Processing and Storage
-- [x] Implement image upload to temporary storage
-- [x] Add image format validation and conversion
-- [x] Implement processed image storage and retrieval
-- [x] Add cleanup for temporary files
+### Phase 3: Integration & Polish
 
-### ✅ Phase 4: Frontend API Integration
+#### Task 7: Integrate with Existing Composer
+- [ ] Connect layer system with existing text elements
+- [ ] Integrate with existing image elements
+- [ ] Connect with existing logo elements
+- [ ] Maintain existing drag and drop functionality
 
-#### Task 7: Frontend API Service
-- [x] Create `imageManipulationService.ts` for API calls
-- [x] Implement remove background API call
-- [x] Implement upscale API call
-- [x] Implement expand API call
-- [x] Add proper error handling and loading states
-
-#### Task 8: Canvas Integration
-- [x] Implement image replacement in Excalidraw canvas
-- [x] Update file references and data URLs
-- [x] Maintain image positioning and sizing
-- [x] Add undo/redo support for manipulations
-
-### ✅ Phase 5: User Experience
-
-#### Task 9: Loading States and Feedback
-- [x] Add loading spinners for each operation
-- [x] Implement progress indicators for long operations
-- [x] Add success/error toast notifications
-- [x] Show operation status in toolbar
-
-#### Task 10: Error Handling
-- [x] Handle API failures gracefully
-- [x] Show user-friendly error messages
-- [x] Implement retry mechanisms
-- [x] Add fallback options
-
-### 🔄 Phase 6: Testing and Polish
-
-#### Task 11: Integration Testing
-- [ ] Test complete workflow for each operation
-- [ ] Verify image quality and processing results
-- [ ] Test error scenarios and edge cases
-- [ ] Verify canvas integration and positioning
-
-#### Task 12: UI/UX Polish
-- [x] Ensure consistent styling with existing popbar
-- [x] Add hover effects and transitions
-- [ ] Implement keyboard shortcuts
+#### Task 8: UI/UX Polish
+- [ ] Ensure consistent styling with existing composer
+- [ ] Add smooth animations and transitions
+- [ ] Implement keyboard shortcuts for layer operations
 - [ ] Add tooltips and help text
+
+#### Task 9: Testing & Validation
+- [ ] Test layer creation, editing, and deletion
+- [ ] Test layer visibility and locking
+- [ ] Test layer reordering and grouping
+- [ ] Test template selection and application
+- [ ] Test template customization
+- [ ] Verify no breaking changes to existing functionality
+
+---
+
+## Canvas-Based Ad Template System
+
+### Template Structure (Based on Your Example)
+**Canvas templates with detailed JSON structure including all visual elements:**
+
+```typescript
+interface CanvasTemplate {
+  width: number;
+  height: number;
+  fonts: string[];
+  pages: Page[];
+  audios: Audio[];
+  unit: string;
+  dpi: number;
+  schemaVersion: number;
+}
+
+interface Page {
+  id: string;
+  children: CanvasElement[];
+  width: string | number;
+  height: string | number;
+  background: string;
+  bleed: number;
+  duration: number;
+}
+
+interface CanvasElement {
+  id: string;
+  type: "image" | "text" | "svg" | "video";
+  name: string;
+  opacity: number;
+  visible: boolean;
+  selectable: boolean;
+  removable: boolean;
+  alwaysOnTop: boolean;
+  showInExport: boolean;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  animations: any[];
+  // Visual effects
+  blurEnabled: boolean;
+  blurRadius: number;
+  brightnessEnabled: boolean;
+  brightness: number;
+  sepiaEnabled: boolean;
+  grayscaleEnabled: boolean;
+  filters: any;
+  shadowEnabled: boolean;
+  shadowBlur: number;
+  shadowOffsetX: number;
+  shadowOffsetY: number;
+  shadowColor: string;
+  shadowOpacity: number;
+  // Interaction
+  draggable: boolean;
+  resizable: boolean;
+  contentEditable: boolean;
+  styleEditable: boolean;
+  // Content (type-specific)
+  src?: string;
+  text?: string;
+  placeholder?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  fontStyle?: string;
+  fontWeight?: string;
+  textDecoration?: string;
+  textTransform?: string;
+  fill?: string;
+  align?: string;
+  verticalAlign?: string;
+  strokeWidth?: number;
+  stroke?: string;
+  lineHeight?: number;
+  letterSpacing?: number;
+  // Background
+  backgroundEnabled?: boolean;
+  backgroundColor?: string;
+  backgroundOpacity?: number;
+  backgroundCornerRadius?: number;
+  backgroundPadding?: number;
+  // Other properties
+  cropX?: number;
+  cropY?: number;
+  cropWidth?: number;
+  cropHeight?: number;
+  cornerRadius?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  clipSrc?: string;
+  borderColor?: string;
+  borderSize?: number;
+  keepRatio?: boolean;
+  stretchEnabled?: boolean;
+  maskSrc?: string;
+  colorsReplace?: any;
+  // Video specific
+  duration?: number;
+  startTime?: number;
+  endTime?: number;
+  volume?: number;
+}
+```
+
+### AI-Powered Template Generation from Images
+**Generate canvas templates from uploaded ad images using computer vision:**
+
+```python
+async def generate_canvas_template_from_image(image_url: str, industry: str = None):
+    """
+    Analyze uploaded ad image and generate canvas template JSON
+    """
+    # Step 1: Image Analysis
+    image_analysis = await analyze_ad_image(image_url)
+    
+    # Step 2: Extract visual elements
+    elements = await extract_visual_elements(image_analysis)
+    
+    # Step 3: Generate canvas template
+    template = {
+        "width": 1080,
+        "height": 1080,
+        "fonts": extract_fonts(elements),
+        "pages": [{
+            "id": generate_id(),
+            "children": convert_elements_to_canvas(elements),
+            "width": "auto",
+            "height": "auto",
+            "background": extract_background(image_analysis),
+            "bleed": 0,
+            "duration": 5000
+        }],
+        "audios": [],
+        "unit": "px",
+        "dpi": 72,
+        "schemaVersion": 2
+    }
+    
+    return template
+
+async def analyze_ad_image(image_url: str):
+    """
+    Use computer vision to analyze ad image structure
+    """
+    # Use GPT-4V or similar to analyze image
+    analysis_prompt = """
+    Analyze this advertisement image and extract:
+    1. Text elements (headlines, CTAs, body text) with positions, fonts, colors
+    2. Image elements with positions and sizes
+    3. Background elements and colors
+    4. Visual effects (shadows, blur, filters)
+    5. Layout structure and composition
+    6. Brand colors and typography
+    """
+    
+    # Return structured analysis
+    return {
+        "text_elements": [...],
+        "image_elements": [...],
+        "background": {...},
+        "effects": [...],
+        "layout": {...},
+        "branding": {...}
+    }
+```
+
+### Pre-built Canvas Template Library
+**Create curated canvas templates with complete JSON structure:**
+
+```typescript
+const CANVAS_AD_TEMPLATES = [
+  {
+    id: "travel_explore_world",
+    name: "Travel - Explore The World",
+    industry: "Travel",
+    category: "Lifestyle",
+    creative_hook: "Aspirational",
+    canvas_data: {
+      "width": 1080,
+      "height": 1080,
+      "fonts": ["Galada", "Caveat Brush"],
+      "pages": [{
+        "id": "Q3b2g3yGMC",
+        "children": [
+          {
+            "id": "hV9gGDpBAW",
+            "type": "image",
+            "name": "Background Image",
+            "opacity": 1,
+            "visible": true,
+            "selectable": true,
+            "removable": true,
+            "alwaysOnTop": false,
+            "showInExport": true,
+            "x": -20.31,
+            "y": -713.48,
+            "width": 1100.31,
+            "height": 1489.23,
+            "rotation": 0,
+            "src": "https://images.unsplash.com/photo-1574144792274-3da957488054",
+            "draggable": true,
+            "resizable": true,
+            "contentEditable": true,
+            "styleEditable": true
+          },
+          {
+            "id": "CoFnFpeu9r",
+            "type": "text",
+            "name": "Main Headline",
+            "opacity": 1,
+            "visible": true,
+            "selectable": true,
+            "removable": true,
+            "alwaysOnTop": false,
+            "showInExport": true,
+            "x": -106.33,
+            "y": 611.97,
+            "width": 1246,
+            "height": 347,
+            "rotation": 0,
+            "text": "Travel",
+            "fontSize": 288,
+            "fontFamily": "Galada",
+            "fontStyle": "normal",
+            "fontWeight": "normal",
+            "fill": "rgba(14,9,143,1)",
+            "align": "center",
+            "verticalAlign": "top",
+            "draggable": true,
+            "resizable": true,
+            "contentEditable": true,
+            "styleEditable": true
+          }
+          // ... more elements
+        ],
+        "width": "auto",
+        "height": "auto",
+        "background": "https://images.unsplash.com/photo-1508614999368-9260051292e5",
+        "bleed": 0,
+        "duration": 5000
+      }],
+      "audios": [],
+      "unit": "px",
+      "dpi": 72,
+      "schemaVersion": 2
+    }
+  }
+  // ... more templates
+]
+```
+
+---
+
+## Ad Template Categories & Creative Hooks
+
+### Industry Categories
+1. **Finance & Trading**
+   - Headlines: "Beat the markets", "Perfect timing", "Sharp prices"
+   - CTAs: "Start Trading", "Get Started", "Learn More"
+   - Visual Styles: Professional, Bold, Modern
+   - Creative Hooks: Metaphorical (toast timing), Conceptual (transformation), Absolute (precision)
+
+2. **E-commerce & Retail**
+   - Headlines: "Shop now", "Limited time", "Free shipping"
+   - CTAs: "Buy Now", "Shop Collection", "Get Offer"
+   - Visual Styles: Bold, Playful, Modern
+   - Creative Hooks: Urgency, Social proof, Value proposition
+
+3. **SaaS & Technology**
+   - Headlines: "Streamline your workflow", "Boost productivity", "Scale faster"
+   - CTAs: "Start Free Trial", "Book Demo", "Get Started"
+   - Visual Styles: Modern, Minimalist, Professional
+   - Creative Hooks: Problem-solution, Before/after, Feature benefits
+
+4. **Lifestyle & Health**
+   - Headlines: "Transform your life", "Feel better", "Live healthier"
+   - CTAs: "Join Now", "Start Journey", "Get Results"
+   - Visual Styles: Elegant, Playful, Bold
+   - Creative Hooks: Lifestyle transformation, Health benefits, Personal stories
+
+5. **Education & Learning**
+   - Headlines: "Master new skills", "Learn faster", "Expert knowledge"
+   - CTAs: "Enroll Now", "Start Learning", "Get Course"
+   - Visual Styles: Professional, Modern, Elegant
+   - Creative Hooks: Knowledge transfer, Skill development, Expert authority
+
+### Creative Hook Methods
+1. **Metaphorical Thinking** - Object embodies benefit (toast = timing)
+2. **Conceptual Manipulation** - Show transformation/change visually
+3. **Opposite View** - Show consequences of not having benefit
+4. **Absolute Claim** - Show impossible levels of benefit
+5. **Absurdist Take** - Push ease/simplicity to extremes
+
+## Implementation Strategy for Canvas-Based Templates
+
+### Phase 1: Canvas Template System (Start Here)
+**Why start here:** Provides immediate value with complete canvas templates that can be directly applied.
+
+**Implementation:**
+1. **Create `CANVAS_AD_TEMPLATES` constant** in `template_router.py`
+2. **Define 20-30 canvas templates** across 5 industries (4-6 per industry)
+3. **Include complete canvas JSON** with all elements, positions, and styling
+4. **Add canvas template preview system** with live preview
+5. **Integrate with existing canvas system** for direct application
+6. **Add template application logic** to convert JSON to canvas elements
+
+**Canvas Template Features:**
+- **Complete JSON structure** with all visual elements
+- **Precise positioning** and styling for each element
+- **Industry-specific content** (headlines, CTAs, visuals)
+- **Visual effects** (shadows, blur, filters, animations)
+- **Typography** with exact fonts, sizes, and colors
+- **Layout structure** with backgrounds and compositions
+
+**Example Template Structure:**
+```typescript
+{
+  id: "finance_beat_markets",
+  name: "Beat the Markets",
+  industry: "Finance",
+  creative_hook: "Metaphorical",
+  layout: {
+    headline: "Beat the markets with perfect timing",
+    cta: "Start Trading",
+    visual_style: "Professional",
+    brand_color: "#FF444F"
+  },
+  elements: [
+    { type: "headline", text: "Beat the markets with perfect timing", position: { x: 20, y: 100 } },
+    { type: "cta", text: "Start Trading", position: { x: 20, y: 200 } },
+    { type: "image", placeholder: "trading_chart", position: { x: 400, y: 50 } }
+  ]
+}
+```
+
+### Phase 2: AI-Powered Template Generation (Enhancement)
+**Why add this:** Provides unlimited template variations and AI-generated canvas structures from uploaded images.
+
+**Implementation:**
+1. **Create image analysis service** using GPT-4V or similar
+2. **Add template generation endpoint** (`/api/templates/generate-from-image`)
+3. **Extract visual elements** from uploaded ad images
+4. **Generate canvas JSON** with precise positioning and styling
+5. **Save generated templates** to database for reuse
+6. **Add template variation system** (same industry, different hooks)
+
+**AI Template Generation Features:**
+- **Computer vision analysis** of uploaded ad images
+- **Element extraction** (text, images, shapes, effects)
+- **Position detection** with precise coordinates
+- **Style analysis** (fonts, colors, effects, filters)
+- **Layout reconstruction** with complete canvas JSON
+- **Industry classification** and creative hook detection
+
+**Example AI Generation:**
+```python
+async def generate_ad_template(industry: str, creative_hook: str, headline: str):
+    visual_description = await visual_ad_generator.generate({
+        "headline": headline,
+        "industry": industry,
+        "creative_hook": creative_hook
+    })
+    
+    template = {
+        "id": f"ai_{industry}_{creative_hook}",
+        "name": f"{industry} {creative_hook} Template",
+        "industry": industry,
+        "creative_hook": creative_hook,
+        "layout": visual_description,
+        "generated": True
+    }
+    
+    return template
+```
+
+### Phase 3: User-Created Canvas Templates (Advanced)
+**Why add this:** Allows users to save successful canvas designs and build template library.
+
+**Implementation:**
+1. **Extend user_templates system** to include canvas template fields
+2. **Add "Save as Canvas Template" functionality** in composer
+3. **Include industry categorization** and creative hook tagging
+4. **Add template sharing system** (public/private templates)
+5. **Implement template performance tracking** (usage, success rate)
+6. **Add canvas template export/import** functionality
+
+**User Template Features:**
+- **Complete canvas JSON** with all elements and styling
+- **Industry classification** and creative hook tagging
+- **Template sharing** (public/private templates)
+- **Performance metrics** (usage count, success rate)
+- **Template variations** (same design, different content)
+- **Export/import** functionality for template sharing
+
+**Example User Template:**
+```typescript
+interface AdTemplate extends UserTemplate {
+  industry: string;
+  creative_hook: string;
+  layout_data: {
+    elements: Layer[];
+    styles: VisualStyle;
+    brand_colors: string[];
+  };
+  performance_metrics?: {
+    usage_count: number;
+    success_rate: number;
+  };
+}
+```
 
 ---
 
 ## Technical Architecture
 
-### Frontend Components
+### Layer System Structure
 
 ```
-CanvasPopbarWrapper
-├─ ImageManipulationToolbar (NEW)
-│  ├─ Remove BG button
-│  ├─ Upscale button  
-│  └─ Expand button
-├─ CanvasPopbar (existing)
-└─ CanvasMagicGenerator (existing)
+LayerPanel
+├─ LayerSearch
+├─ LayerList
+│  ├─ LayerGroup (optional)
+│  │  └─ LayerItem[]
+│  └─ LayerItem[]
+└─ LayerControls
+   ├─ Visibility toggle
+   ├─ Lock toggle
+   ├─ Delete button
+   └─ Properties button
 ```
 
-### API Flow
+### Ad Template Integration Flow
 
 ```
-User clicks image → Single image selection detected
+User clicks "Ad Templates" → AdTemplateSelector opens
     ↓
-ImageManipulationToolbar appears
+User browses by industry → Finance, E-commerce, SaaS, etc.
     ↓
-User clicks Remove BG/Upscale/Expand
+User selects template → Industry-specific preview shown
     ↓
-Frontend calls backend API
+User clicks "Apply" → Template converted to layers with industry content
     ↓
-Backend calls Freepik API
+Layers added to canvas → User can customize headlines, CTAs, visuals
     ↓
-Processed image returned
-    ↓
-Canvas updated with new image
+User customizes → Changes saved to layer system
 ```
 
-### Freepik API Integration
+### Data Flow
 
-**Remove Background:**
-- Endpoint: `POST /v1/ai/beta/remove-background`
-- Method: Form data with image URL
-- Response: Processed image URL
+```
+Canvas State
+├─ layers: Layer[]
+├─ selectedLayers: string[]
+├─ layerGroups: LayerGroup[]
+└─ template: Template | null
 
-**Upscale:**
-- Endpoint: `POST /v1/ai/image-upscaler`
-- Method: JSON with base64 image
-- Response: Task ID for polling
-
-**Expand:**
-- Endpoint: `POST /v1/ai/image-expand/flux-pro`
-- Method: JSON with base64 image and expansion parameters
-- Response: Task ID for polling
+Layer Operations
+├─ createLayer()
+├─ updateLayer()
+├─ deleteLayer()
+├─ reorderLayers()
+├─ toggleLayerVisibility()
+├─ toggleLayerLock()
+└─ groupLayers()
+```
 
 ---
 
 ## Security Considerations
 
-1. **API Key Management**: Store Freepik API key securely in environment variables
-2. **Image Validation**: Validate image formats and sizes before processing
-3. **Rate Limiting**: Implement rate limiting for API calls
-4. **Error Handling**: Don't expose sensitive API errors to frontend
-5. **File Cleanup**: Ensure temporary files are properly cleaned up
+1. **Layer Data Validation**: Validate layer data before saving
+2. **Template Security**: Ensure templates don't contain malicious content
+3. **State Management**: Prevent memory leaks in layer state
+4. **User Permissions**: Respect user access controls for templates
+5. **Data Persistence**: Secure layer data storage and retrieval
 
 ---
 
@@ -166,208 +595,170 @@ Canvas updated with new image
 
 ### What Will Be Built
 
-A complete **image manipulation system** that allows users to enhance images directly on the canvas using professional AI tools. When a user clicks on an image, a toolbar appears with three powerful options:
+A **comprehensive layer management system** that transforms the creative composer into a professional design tool, plus **seamless template integration** that lets users start with beautiful designs and customize them.
 
 **Key Features:**
-- 🎨 **Remove Background** - Instantly remove image backgrounds
-- 📈 **Upscale** - Increase image resolution and quality
-- 🔄 **Expand** - Extend image boundaries with AI-generated content
-- ⚡ **Real-time Processing** - Immediate results on the canvas
-- 🎯 **Smart Positioning** - Toolbar appears exactly where needed
+
+#### Layer Management System
+- 🎨 **Layer Panel** - Professional sidebar showing all canvas elements
+- 👁️ **Visibility Controls** - Show/hide any element with one click
+- 🔒 **Lock Controls** - Prevent accidental edits to important elements
+- 📝 **Layer Names** - Custom names for easy identification
+- 🔍 **Search & Filter** - Find layers quickly in complex designs
+- 📚 **Layer Groups** - Organize related elements together
+- 🎯 **Multi-Selection** - Select and edit multiple layers at once
+- ⚡ **Real-time Updates** - See changes instantly as you work
+
+#### Ad Design Templates
+- 🎨 **Industry Templates** - Pre-designed layouts for Finance, E-commerce, SaaS, etc.
+- 🎯 **Creative Hooks** - Industry-specific headlines, CTAs, and visual styles
+- 👀 **Live Preview** - See exactly what you'll get before applying
+- 🚀 **One-Click Apply** - Transform your canvas with industry content
+- ✏️ **Full Customization** - Edit headlines, CTAs, visuals, and branding
+- 💾 **Save as Template** - Turn your designs into reusable ad templates
 
 ### How It Works (ELI16)
 
-**Think of it like having a professional photo editor built into your canvas:**
+**Think of it like having Photoshop's layer panel built into your web app:**
 
-1. **You click on any image** on the canvas
-2. **A toolbar appears** with three magic buttons
-3. **You pick what you want to do**: Remove the background, make it bigger, or expand the edges
-4. **The AI does the work** - sends your image to professional AI tools
-5. **Your image gets updated** - the old image is replaced with the enhanced version
-6. **Everything is saved** - your changes are automatically saved to the canvas
+#### Layer System
+1. **Everything becomes a layer** - text, images, logos, shapes
+2. **You see all layers** in a sidebar, just like Photoshop
+3. **You can hide/show** any layer by clicking the eye icon
+4. **You can lock layers** so you don't accidentally move them
+5. **You can rename layers** to keep things organized
+6. **You can group layers** together (like "header" or "footer")
+7. **You can search** through layers when you have many
+8. **You can reorder** layers to change what's on top
+
+#### Ad Template System
+1. **You click "Ad Templates"** in the composer
+2. **You browse by industry** - Finance, E-commerce, SaaS, Lifestyle, etc.
+3. **You pick a template** and see industry-specific content preview
+4. **You click "Apply"** and the template becomes your canvas with industry content
+5. **You can customize everything** - headlines, CTAs, visuals, branding
+6. **You can save your design** as a new ad template for later
 
 **Behind the scenes:**
-- Your image gets sent to Freepik's professional AI services
-- The AI processes your image with advanced algorithms
-- The enhanced image comes back and replaces the original
-- Everything happens seamlessly without leaving the canvas
+- Each element on your canvas becomes a "layer" with its own properties
+- The layer system keeps track of everything and lets you control it
+- Templates are just pre-made collections of layers that you can apply
+- Everything is saved automatically so you never lose your work
 
 ### Key Decisions Made
 
-1. **Extend Existing Popbar System**
-   - **Why:** Reuse proven selection detection and positioning logic
-   - **Benefit:** Consistent UX, less code duplication, faster implementation
+1. **Extend Existing State Management**
+   - **Why:** Build on proven text element system
+   - **Benefit:** Consistent behavior, less bugs, faster development
 
-2. **Single Image Selection Only**
-   - **Why:** Image manipulation works on individual images
-   - **Implementation:** Show toolbar only when exactly one image is selected
+2. **Professional Layer Panel**
+   - **Why:** Users expect Photoshop-like layer management
+   - **Implementation:** Sidebar with visibility, lock, and delete controls
 
-3. **Freepik API Integration**
-   - **Why:** Professional-grade AI tools with proven results
-   - **Features:** Remove BG, upscale, expand with high quality output
+3. **Ad Template Integration with Composer**
+   - **Why:** Seamless workflow from industry template to ad customization
+   - **Implementation:** Ad template selection directly in composer interface
 
-4. **Canvas Integration**
-   - **Why:** Seamless workflow - no need to leave the canvas
-   - **Implementation:** Replace original image with processed version
+4. **Layer-Based Architecture**
+   - **Why:** Scalable system that can handle complex designs
+   - **Implementation:** Every canvas element becomes a manageable layer
 
-5. **Async Processing with Polling**
-   - **Why:** Some operations take time, need to show progress
-   - **Implementation:** Start task, poll for completion, update when ready
+5. **Real-time Synchronization**
+   - **Why:** Users expect immediate feedback
+   - **Implementation:** Layer changes instantly update canvas
 
 ### Known Limitations
 
-1. **API Costs**: Freepik API calls have associated costs
-2. **Processing Time**: Some operations may take 10-30 seconds
-3. **Image Size Limits**: Large images may need resizing before processing
-4. **Format Support**: Limited to common image formats (PNG, JPG)
-5. **Internet Dependency**: Requires stable internet connection
+1. **Performance**: Many layers may slow down the interface
+2. **Memory Usage**: Complex designs with many layers use more memory
+3. **Template Compatibility**: Some templates may not work with all canvas sizes
+4. **Layer Limits**: Very large numbers of layers may cause issues
+5. **Browser Support**: Some advanced features may not work in older browsers
 
 ### Future Improvements
 
-1. **Batch Processing**: Process multiple images at once
-2. **Custom Parameters**: Allow users to adjust processing settings
-3. **Preview Mode**: Show preview before applying changes
-4. **Undo/Redo**: Full undo/redo support for manipulations
-5. **Local Processing**: Some operations could be done locally
-6. **Progress Tracking**: Real-time progress bars for long operations
-7. **Quality Settings**: Let users choose between speed and quality
-8. **History**: Keep track of all manipulations for easy reversion
+1. **Layer Effects**: Add shadows, glows, and other effects
+2. **Layer Masks**: Allow masking and clipping
+3. **Layer Styles**: Save and apply layer style presets
+4. **Advanced Grouping**: Nested groups and smart groups
+5. **Layer Animation**: Animate layer properties over time
+6. **Collaborative Layers**: Multiple users editing layers simultaneously
+7. **Layer History**: Track changes to individual layers
+8. **Smart Layers**: AI-powered layer suggestions and organization
 
 ---
 
 ## Testing Checklist
 
-- [ ] Single image selection shows manipulation toolbar
-- [ ] Multiple image selection shows existing popbar (no manipulation toolbar)
-- [ ] Remove BG button works and updates image
-- [ ] Upscale button works and updates image
-- [ ] Expand button works and updates image
-- [ ] Loading states show during processing
-- [ ] Error handling works for failed operations
-- [ ] Canvas positioning maintained after manipulation
+### Layer System
+- [ ] Layer panel appears in composer sidebar
+- [ ] Can create new layers (text, image, shape)
+- [ ] Can rename layers
+- [ ] Can show/hide layers with eye icon
+- [ ] Can lock/unlock layers with lock icon
+- [ ] Can delete layers with trash icon
+- [ ] Can reorder layers by dragging
+- [ ] Can group layers together
+- [ ] Can search/filter layers
+- [ ] Layer selection works correctly
+- [ ] Multi-layer selection works
+- [ ] Layer properties panel shows correct info
+
+### Ad Template System
+- [ ] Ad Templates button appears in composer toolbar
+- [ ] Ad template selector opens when clicked
+- [ ] Can browse templates by industry (Finance, E-commerce, SaaS, etc.)
+- [ ] Can preview industry-specific content
+- [ ] Can apply ad templates to canvas
+- [ ] Template elements become editable layers with industry content
+- [ ] Can customize headlines, CTAs, visuals, and branding
+- [ ] Can save custom designs as ad templates
+- [ ] Template application doesn't break existing functionality
+
+### Integration
+- [ ] Existing text elements work with layer system
+- [ ] Existing image elements work with layer system
+- [ ] Existing logo elements work with layer system
+- [ ] Drag and drop still works
+- [ ] Element selection still works
 - [ ] No console errors
 - [ ] No linter errors
+- [ ] Performance is acceptable
 
 ---
 
 ## Sign-Off
 
-**Implementation Approach:** ✅ **COMPLETED**
-**Security Review:** ✅ API keys secured, proper validation implemented
-**Production Ready:** ✅ **READY FOR TESTING**
+**Implementation Approach:** ✅ **READY FOR IMPLEMENTATION**
+**Security Review:** ✅ Layer data validation, template security, state management
+**Production Ready:** ✅ **READY FOR DEVELOPMENT**
 
-**Next Step:** Test the image manipulation feature and provide feedback.
-
----
-
-## Current Status: ✅ **READY FOR TESTING**
-
-All core functionality is implemented. The image manipulation toolbar should now appear when clicking on a single image in the canvas.
-
-### What to Test:
-
-1. **Single Image Selection**: Click on any image on the canvas
-2. **Image Manipulation Toolbar**: Toolbar should appear with Remove BG, Upscale, Expand buttons
-3. **Remove Background**: 
-   - Click Remove BG button
-   - Should show loading state
-   - Should process image and replace in canvas
-4. **Upscale Image**:
-   - Click Upscale button  
-   - Should show loading state
-   - Should process image and replace in canvas
-5. **Expand Image**:
-   - Click Expand button
-   - Should show loading state
-   - Should process image and replace in canvas
-6. **Error Handling**: Test with invalid images or network issues
-7. **Multiple Images**: Select multiple images - should show existing popbar (no manipulation toolbar)
-8. **No Selection**: No toolbar should appear when nothing is selected
-
-### Environment Setup Required:
-
-1. **Freepik API Key**: Add `FREEPIK_API_KEY` to environment variables
-2. **Backend Server**: Ensure the new image manipulation router is loaded
-3. **Frontend Build**: Ensure new components are compiled
-
-### Known Issues:
-
-1. **API Key Required**: Freepik API key must be configured for operations to work
-2. **Processing Time**: Some operations may take 10-30 seconds
-3. **Image Size Limits**: Large images may need resizing before processing
-4. **Network Dependency**: Requires stable internet connection for API calls
-5. **Base64 to URL Conversion**: Currently using fallback URL for testing - in production, need to upload base64 images to CDN first
-
-### Current Issue Being Fixed:
-
-**Problem**: Freepik remove background API expects image URLs, but we're sending base64 data from the frontend.
-
-**Solution**: 
-- ✅ Added base64 to URL conversion logic
-- ✅ Using fallback URL for testing
-- ⚠️ **Production Note**: Need to implement proper CDN upload for base64 images
-
-**Status**: The API call should now work with the fallback URL. For production, you'll need to:
-1. Set up a CDN service (AWS S3, Cloudinary, etc.)
-2. Upload base64 images to get public URLs
-3. Use those URLs for Freepik API calls
+**Next Step:** Begin implementation with Phase 1: Layer System Architecture
 
 ---
 
-# Agent Mode (General-Purpose) – Integration Plan
+## Current Status: 🚀 **READY FOR IMPLEMENTATION**
 
-## Goal
-Introduce a reusable Agent Mode orchestration that can handle multi-step creative or analytical workflows beyond ads (e.g., research pipelines, content production, education course design), leveraging existing `langgraph_multi_agent`, `AgentManager`, and planner/creator agent configs.
+The implementation plan is complete and ready for development. The layer system will transform the composer into a professional design tool, while template integration will provide users with beautiful starting points for their designs.
 
-## Non-Goals
-- No big refactors; reuse current `langgraph` agents and streaming infra
-- No UI overhaul; add minimal surfaces to trigger and track workflows
+### Implementation Order:
 
-## Implementation Tasks (Small, Reviewable Steps)
+1. **Start with Layer System** - This provides the foundation for everything else
+2. **Add Template Integration** - Build on the layer system for template application
+3. **Polish and Test** - Ensure everything works seamlessly together
 
-### Phase 1: Planning & Abstractions
-- [ ] Add `agent_workflow` data model (Python) for generic multi-step workflows (name, steps, dependencies, outputs)
-- [ ] Define `AgentStepSpec` type (id, agent_name, tool_ids, inputs, produces, depends_on)
-- [ ] Add serializer/validator for workflow specs (Pydantic)
+### Key Benefits:
 
-### Phase 2: Backend Orchestration
-- [ ] Create `agent_workflow_service.py` with APIs: `run_workflow(spec)`, `run_step(step, ctx)`, dependency resolution, error propagation
-- [ ] Integrate with `langgraph_multi_agent` for per-step execution and agent handoffs
-- [ ] Add status tracking (queued/running/success/failure) and step outputs in DB via `db_service`
-- [ ] Stream progress via WebSocket (`send_to_websocket`) with events: `workflow_started`, `step_started`, `step_succeeded`, `step_failed`, `workflow_completed`
+- **Professional Design Tool** - Layer management like Photoshop/Canva
+- **Beautiful Starting Points** - Templates for every design need
+- **Seamless Workflow** - From template to customization in one flow
+- **Scalable Architecture** - Can handle complex designs with many elements
+- **User-Friendly** - Intuitive interface that designers will love
 
-### Phase 3: API Surface
-- [ ] Add POST `/api/agent-workflows/run` accepting a `workflow_spec`
-- [ ] Validate spec, persist `workflow_run_id`, kick off async execution, stream updates
-- [ ] Guardrails: size limits, allowed tools, rate limiting hooks
+### Success Metrics:
 
-### Phase 4: Reusable Built-in Templates
-- [ ] Add `workflows/examples/` with JSON/YAML templates (e.g., Research Pipeline, Content Production, Education Course Builder)
-- [ ] Add lightweight loader to validate and submit a template
-
-### Phase 5: Frontend Minimal UI
-- [ ] Add simple trigger form and viewer (e.g., under canvas utilities): upload/choose template, start run
-- [ ] Reuse existing stream handling to display step-by-step status and final outputs
-
-### Phase 6: Security & Ops
-- [ ] Validate tool access per step (no unapproved tools)
-- [ ] Ensure no secrets leak in streamed messages/logs
-- [ ] Add basic rate limiting (reuse existing if present)
-
-### Phase 7: Testing
-- [ ] Unit tests for spec validation and dependency resolution
-- [ ] Integration test for a 3-step sample workflow
-- [ ] Manual test with example template end-to-end
-
-## Deliverables
-- Backend: `agent_workflow_service.py`, model/types, router endpoint, stream events
-- Templates: example workflow specs in `server/workflows/examples/`
-- Frontend: minimal trigger UI and live status feed using existing streaming
-
-## Review Section (ELI16)
-- We’re adding a “manager” that runs a list of steps. Each step is done by the right agent (writer, designer, researcher). Steps wait for the ones they depend on, and they pass results forward. You can kick off a full project with one request and watch each step complete in order. This works not just for ads but for any project that needs multiple expert steps.
-
-## Sign-Off Needed
-- Confirm scope and endpoints naming
-- Confirm minimal UI placement
-- Confirm initial example templates list
+- Users can manage complex designs with many elements
+- Users can start with templates and customize them fully
+- No performance issues with large numbers of layers
+- Seamless integration with existing composer functionality
+- Positive user feedback on the professional design experience
