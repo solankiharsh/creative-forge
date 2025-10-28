@@ -94,10 +94,17 @@ async def langgraph_multi_agent(
         canvas_id: canvas ID
         session_id: session ID
         text_model: text model configuration
-        tool_list: 工具模型配置列表（图像或视频模型）
-        system_prompt: 系统提示词
+        tool_list: tool list
+        system_prompt: system_prompt
     """
     try:
+        print('🚀 langgraph_multi_agent called')
+        print(f'🚀 messages: {len(messages)}')
+        print(f'🚀 text_model: {text_model}')
+        print(f'🚀 tool_list: {len(tool_list)}')
+        print(f'🚀 session_id: {session_id}')
+        print(f'🚀 canvas_id: {canvas_id}')
+        
         # 0. fix message history
         fixed_messages = _fix_chat_history(messages)
 
@@ -105,6 +112,7 @@ async def langgraph_multi_agent(
         text_model_instance = _create_text_model(text_model)
 
         # 3. create agents
+        print(f'👇Creating agents with {len(tool_list)} tools')
         agents = AgentManager.create_agents(
             text_model_instance,
             tool_list,  # pass in all registered tools
@@ -112,6 +120,7 @@ async def langgraph_multi_agent(
         )
         agent_names = [agent.name for agent in agents]
         print('👇agent_names', agent_names)
+        print(f'👇Created {len(agents)} agents')
         last_agent = AgentManager.get_last_active_agent(fixed_messages, agent_names)
 
         print('👇last_agent', last_agent)
@@ -131,9 +140,11 @@ async def langgraph_multi_agent(
 
         # 6. stream processing
         processor = StreamProcessor(
-            session_id, db_service, send_to_websocket
+            session_id, canvas_id, db_service, send_to_websocket
         )  # type: ignore
+        print(f'👇Starting stream processing for session: {session_id}')
         await processor.process_stream(swarm, fixed_messages, context)
+        print(f'👇Stream processing completed for session: {session_id}')
 
     except Exception as e:
         await _handle_error(e, session_id)
@@ -141,8 +152,8 @@ async def langgraph_multi_agent(
 
 def _create_text_model(text_model: ModelInfo) -> Any:
     """Create language model instance"""
-    model = text_model.get('model')
-    provider = text_model.get('provider')
+    model = text_model.get('model') or 'gpt-4o-mini'  # ✅ FIX: Provide default model
+    provider = text_model.get('provider') or 'openai'  # ✅ FIX: Provide default provider
     url = text_model.get('url')
     api_key = config_service.app_config.get(provider, {}).get(  # type: ignore
         "api_key", ""

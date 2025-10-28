@@ -45,6 +45,18 @@ export type TEvents = {
   'Socket::Session::Info': ISocket.SessionInfoEvent
   'Socket::Session::SessionInitialized': ISocket.SessionInitializedEvent
   'Socket::Session::ImageGenerated': ISocket.SessionImageGeneratedEvent
+  'Socket::Session::ImageGenerationProgress': {
+    type: 'image_generation_progress';
+    data: {
+      prompt?: string;
+      aspect_ratio?: string;
+      model?: string;
+      provider?: string;
+      status: string;
+      progress: number;
+      error?: string;
+    };
+  }
   'Socket::Session::VideoGenerated': ISocket.SessionVideoGeneratedEvent
   'Socket::Session::Delta': ISocket.SessionDeltaEvent
   'Socket::Session::ToolCall': ISocket.SessionToolCallEvent

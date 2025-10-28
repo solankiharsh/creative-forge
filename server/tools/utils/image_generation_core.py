@@ -92,8 +92,17 @@ async def generate_image_with_provider(
         "template_metadata": canvas_metadata.get('template_metadata') if canvas_metadata else None,
     }
 
-    # Generate image using the selected provider
-    mime_type, width, height, filename = await provider_instance.generate(
+    # Generate image using the selected provider with orchestration
+    from services.image_orchestration_service import image_orchestration_service
+    
+    # Set the websocket service for real-time updates
+    from services.websocket_service import send_to_websocket
+    image_orchestration_service.set_websocket_service(send_to_websocket)
+    
+    mime_type, width, height, filename = await image_orchestration_service.generate_image_with_orchestration(
+        provider_func=provider_instance.generate,
+        session_id=session_id,
+        canvas_id=canvas_id,
         prompt=prompt,
         model=model,
         aspect_ratio=aspect_ratio,

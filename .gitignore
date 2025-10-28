@@ -12,7 +12,7 @@ react/.env.local
 server/.env
 server/.env.local
 server/migration_env/
-
+cleanup_downloads/
 # Sensitive files that might contain secrets
 **/secrets.*
 **/*secret*

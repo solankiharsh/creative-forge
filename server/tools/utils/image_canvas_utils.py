@@ -261,7 +261,17 @@ async def save_image_to_canvas(
 
         # Use filename as file_id for Excalidraw compatibility
         file_id = filename  # This ensures fileId matches the actual filename
-        url = f'/api/file/{filename}'
+        
+        # 🎯 Always use Supabase Storage URL
+        from services.storage_service import storage_service
+        try:
+            # get_public_url is NOT async and expects full path
+            url = storage_service.get_public_url(f"canvases/{filename}")
+            print(f"✅ Using Supabase Storage URL: {url}")
+        except Exception as e:
+            # If Supabase fails, this is a critical error
+            print(f"❌ Supabase URL failed: {e}")
+            raise Exception(f"Failed to get Supabase URL for {filename}: {e}")
 
         file_data: Dict[str, Any] = {
             'mimeType': mime_type,
@@ -296,7 +306,8 @@ async def save_image_to_canvas(
             f"📝 Updated canvas data: elements={len(elements_list)}, files={len(canvas_data['files'])}"
         )
 
-        image_url = f"/api/file/{filename}"
+        # Use Supabase URL for the broadcast message
+        image_url = url  # This is already the Supabase URL
 
         # Save the updated canvas data back to the database
         await db_service.save_canvas_data(canvas_id, json.dumps(canvas_data))

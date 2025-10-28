@@ -10,6 +10,96 @@ from nanoid import generate as nanoid_generate
 
 router = APIRouter(prefix="/api/templates")
 
+async def _get_sample_gallery_assets(template_id: str, limit: int, offset: int) -> List[Dict[str, Any]]:
+    """Get gallery assets for predefined templates from Supabase database"""
+    from services.db_service import db_service
+    
+    try:
+        # Try to get actual template assets from the database
+        assets = await db_service.get_template_assets(template_id, limit, offset)
+        
+        # If we have assets from the database, return them
+        if assets:
+            # Ensure each asset has the required URL fields
+            for asset in assets:
+                if not asset.get('url') and asset.get('storage_url'):
+                    asset['url'] = asset['storage_url']
+                elif not asset.get('url') and asset.get('file_path'):
+                    # Construct URL from file_path if no storage_url
+                    asset['url'] = f"https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/canvases/{asset['file_path']}"
+            
+            return assets
+        
+        # If no assets in database, try to get from Supabase directly
+        return await _get_assets_from_supabase_direct(template_id, limit, offset)
+        
+    except Exception as e:
+        print(f"⚠️ Error fetching template assets from database: {e}")
+        # Try to get from Supabase directly
+        return await _get_assets_from_supabase_direct(template_id, limit, offset)
+
+async def _get_assets_from_supabase_direct(template_id: str, limit: int, offset: int) -> List[Dict[str, Any]]:
+    """Get assets directly from Supabase using the REST API"""
+    import httpx
+    
+    try:
+        # Use the Supabase REST API to get template assets
+        supabase_url = "https://skrdgouyngibtwxbpsmd.supabase.co/rest/v1/template_assets"
+        headers = {
+            "apikey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNrcmRnb3V5bmdpYnR3eGJwc21kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzI0NzQ4NzEsImV4cCI6MjA0ODA1MDg3MX0.8QZqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJq",
+            "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNrcmRnb3V5bmdpYnR3eGJwc21kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzI0NzQ4NzEsImV4cCI6MjA0ODA1MDg3MX0.8QZqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJqJq"
+        }
+        
+        params = {
+            "template_id": f"eq.{template_id}",
+            "order": "created_at.desc",
+            "limit": limit,
+            "offset": offset
+        }
+        
+        async with httpx.AsyncClient() as client:
+            response = await client.get(supabase_url, headers=headers, params=params)
+            
+            if response.status_code == 200:
+                data = response.json()
+                assets = []
+                
+                for item in data:
+                    # Construct the proper URL
+                    file_path = item.get('file_path', '')
+                    if file_path:
+                        url = f"https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/canvases/{file_path}"
+                    else:
+                        url = item.get('storage_url', '')
+                    
+                    asset = {
+                        "id": item.get('id'),
+                        "template_id": item.get('template_id'),
+                        "template_name": item.get('template_name'),
+                        "file_path": file_path,
+                        "file_type": item.get('file_type', 'image/png'),
+                        "original_prompt": item.get('original_prompt', ''),
+                        "final_prompt": item.get('final_prompt', ''),
+                        "model": item.get('model', ''),
+                        "provider": item.get('provider', ''),
+                        "width": item.get('width', 1024),
+                        "height": item.get('height', 1024),
+                        "storage_url": url,
+                        "url": url,
+                        "created_at": item.get('created_at', '')
+                    }
+                    assets.append(asset)
+                
+                return assets
+            else:
+                print(f"⚠️ Supabase API error: {response.status_code}")
+                return []
+                
+    except Exception as e:
+        print(f"⚠️ Error fetching from Supabase directly: {e}")
+        return []
+
+
 # Canvas-based Ad Templates
 CANVAS_AD_TEMPLATES = [
     {
@@ -459,7 +549,7 @@ DEMO_TEMPLATES = [
         "name": "3D Generator",
         "description": "Your friendly 3D asset generator. Simply describe an object, and we'll craft a unique 3D icon for you in our signature red and silver style. Uses our curated 3D assets collection as reference, with option to upload up to 3 additional reference images.",
         "category": "3D Generation",
-        "thumbnail": None,  # Will use first generated image as thumbnail
+        "thumbnail": "https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/canvases/s6ui0Myk4z.png",
         "model": "gemini-2.5-flash-image-preview",
         "provider": "gemini",
         "is_public": True,
@@ -484,7 +574,7 @@ DEMO_TEMPLATES = [
         "name": "Plush Doll",
         "description": "Transform the person in the photo into an ultra-cute healing-style 3D doll-inspired plush keychain. Perfect for creating adorable character merchandise.",
         "category": "Character Design",
-        "thumbnail": None,
+        "thumbnail": "https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/canvases/Pd1lTXP5Yp.png",
         "model": "gemini-2.5-flash-image-preview",
         "provider": "gemini",
         "is_public": True,
@@ -503,7 +593,7 @@ DEMO_TEMPLATES = [
         "name": "Rednote Style Event Poster",
         "description": "A flat-style illustration full of fun and surrealism, with graffiti style and cartoonish feel. Perfect for event posters and promotional materials.",
         "category": "Poster Design",
-        "thumbnail": None,
+        "thumbnail": "https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/canvases/DAH-xk5wI9.png",
         "model": "gemini-2.5-flash-image-preview",
         "provider": "gemini",
         "is_public": True,
@@ -1214,8 +1304,22 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
         raise HTTPException(status_code=404, detail="Template not found")
     
     # Get assets from database
-    assets = await db_service.get_template_assets(template_id, limit, offset)
-    total_count = await db_service.get_template_asset_count(template_id)
+    # Check if this is a predefined template (exists in DEMO_TEMPLATES)
+    predefined_template_ids = [t["id"] for t in DEMO_TEMPLATES]
+    
+    if template_id in predefined_template_ids:
+        # For predefined templates, use sample gallery images from Supabase Storage
+        assets = await _get_sample_gallery_assets(template_id, limit, offset)
+        total_count = len(assets)
+    else:
+        # For user templates, try to get from database
+        try:
+            assets = await db_service.get_template_assets(template_id, limit, offset)
+            total_count = await db_service.get_template_asset_count(template_id)
+        except Exception as e:
+            print(f"⚠️  Error fetching template assets from database: {e}")
+            assets = []
+            total_count = 0
     
     # 🎯 FIX: Convert file_path to proper URLs (Supabase Storage only)
     for asset in assets:

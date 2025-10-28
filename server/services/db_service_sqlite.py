@@ -228,6 +228,10 @@ class DatabaseService:
             rows = await cursor.fetchall()
             return [dict(row) for row in rows]
 
+    async def get_chat_sessions(self, canvas_id: str) -> List[Dict[str, Any]]:
+        """Get all chat sessions for a canvas (alias for list_sessions for compatibility)"""
+        return await self.list_sessions(canvas_id)
+
     async def save_canvas_data(
         self, id: str, data: str, thumbnail: Optional[str] = None
     ):
@@ -948,7 +952,7 @@ class DatabaseService:
             conn.row_factory = sqlite3.Row
             cursor = await conn.execute("""
                 SELECT id, name, description, thumbnail, canvas_id, session_id,
-                       messages, canvas_data, created_at, updated_at
+                       canvas_data, created_at, updated_at
                 FROM user_templates
                 ORDER BY created_at DESC
             """)
