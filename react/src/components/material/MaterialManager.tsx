@@ -46,6 +46,12 @@ interface FileSystemItem {
   is_directory: boolean
   is_media: boolean
   has_thumbnail: boolean
+  url?: string // Direct URL for Supabase images
+  model_info?: {
+    model: string
+    provider: string
+    original_prompt: string
+  }
 }
 
 interface BrowseResult {
@@ -89,7 +95,9 @@ function ImageModelBadge({
     const loadModelInfo = async () => {
       setIsLoading(true)
       try {
-        const result = await readPNGMetadata(getFileServiceUrl(filePath))
+        // Use the URL directly if it's already a full URL (Supabase), otherwise use getFileServiceUrl
+        const imageUrl = filePath.startsWith('http') ? filePath : getFileServiceUrl(filePath)
+        const result = await readPNGMetadata(imageUrl)
         if (result.success && result.has_metadata) {
           // Try to extract model information, priority order
           const metadata = result.metadata
@@ -234,7 +242,43 @@ export default function MaterialManager() {
 
   // Load user directory when initializing
   useEffect(() => {
-    loadFolder('')
+    loadSupabaseGallery()
+  }, [])
+
+  // Load Supabase gallery images
+  const loadSupabaseGallery = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+
+    try {
+      const response = await fetch('/api/gallery/images?limit=100')
+      if (!response.ok) {
+        throw new Error('Failed to load gallery images')
+      }
+      const images = await response.json()
+
+      // Convert gallery images to FileSystemItem format
+      const fileSystemItems: FileSystemItem[] = images.map((image: any) => ({
+        name: image.name,
+        path: image.path,
+        type: 'image',
+        size: image.size || 0,
+        mtime: new Date(image.mtime || Date.now()).getTime(),
+        is_directory: false,
+        is_media: true,
+        has_thumbnail: true,
+        url: image.url, // Store the direct Supabase URL
+        model_info: image.model_info // Include model information from Supabase
+      }))
+
+      setMediaFiles(fileSystemItems)
+      setItems(fileSystemItems)
+    } catch (err) {
+      console.error('Failed to load Supabase gallery:', err)
+      setError('Failed to load gallery images')
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
   // Function to get image dimensions
@@ -246,7 +290,8 @@ export default function MaterialManager() {
           resolve({ width: img.naturalWidth, height: img.naturalHeight })
         }
         img.onerror = reject
-        img.src = getFileServiceUrl(imagePath)
+        // Use the URL directly if it's already a full URL (Supabase), otherwise use getFileServiceUrl
+        img.src = imagePath.startsWith('http') ? imagePath : getFileServiceUrl(imagePath)
       })
     },
     []
@@ -368,9 +413,9 @@ export default function MaterialManager() {
         // If it is a PNG file, get metadata information
         if (file.path.toLowerCase().endsWith('.png')) {
           try {
-            const pngMetadata = await readPNGMetadata(
-              getFileServiceUrl(file.path)
-            )
+            // Use the URL directly if it's already a full URL (Supabase), otherwise use getFileServiceUrl
+            const imageUrl = file.url || (file.path.startsWith('http') ? file.path : getFileServiceUrl(file.path))
+            const pngMetadata = await readPNGMetadata(imageUrl)
             fileDetails.pngMetadata = pngMetadata
           } catch (error) {
             console.error('Failed to get PNG metadata:', error)
@@ -411,10 +456,7 @@ export default function MaterialManager() {
     }
   }, [selectedFolder])
 
-  useEffect(() => {
-    // by default, load my assets folder when open page
-    handleMyAssets()
-  }, [])
+  // Removed local file loading - only use Supabase gallery
 
   const handleMyAssets = useCallback(async () => {
     try {
@@ -606,12 +648,18 @@ export default function MaterialManager() {
             onClick={() => handleFileClick(file)}
           >
             <div className="aspect-square bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 flex items-center justify-center overflow-hidden relative">
-              {/* Model Badge for PNG images */}
-              <ImageModelBadge filePath={file.path} fileName={file.name} />
+              {/* Model Badge for images with model info */}
+              {file.model_info ? (
+                <div className="absolute top-2 left-2 z-10 bg-blue-500 text-white text-xs px-2 py-1 rounded-full font-medium">
+                  {file.model_info.provider}
+                </div>
+              ) : (
+                <ImageModelBadge filePath={file.path} fileName={file.name} />
+              )}
 
               {file.type === 'image' ? (
                 <img
-                  src={getFileServiceUrl(file.path)}
+                  src={file.url || getFileServiceUrl(file.path)}
                   alt={file.name}
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   onError={(e) => {
@@ -686,7 +734,7 @@ export default function MaterialManager() {
 
               {file.type === 'image' ? (
                 <img
-                  src={getFileServiceUrl(file.path)}
+                  src={file.url || getFileServiceUrl(file.path)}
                   alt={file.name}
                   className="w-full h-full object-cover"
                   onError={(e) => {
@@ -769,7 +817,7 @@ export default function MaterialManager() {
             <div className="aspect-video bg-gray-100 dark:bg-gray-700 rounded-lg overflow-hidden flex items-center justify-center">
               {selectedFile.type === 'image' ? (
                 <img
-                  src={getFileServiceUrl(selectedFile.path)}
+                  src={selectedFile.url || getFileServiceUrl(selectedFile.path)}
                   alt={selectedFile.name}
                   className="max-w-full max-h-full object-contain"
                 />

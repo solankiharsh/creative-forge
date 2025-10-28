@@ -271,7 +271,7 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                   <div className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-md p-3">
                     <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
                       <div className="animate-pulse">●</div>
-                      <span className="text-sm">{t('chat.toolCall.streamingArgs', 'Receiving arguments...')}</span>
+                      <span className="text-sm">{t('chat.toolCall.streaming', 'Streaming response...')}</span>
                     </div>
                   </div>
                 )}

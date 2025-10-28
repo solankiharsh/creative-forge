@@ -35,7 +35,10 @@ class SupabaseStorageService:
         self.bucket_name = os.getenv('SUPABASE_STORAGE_BUCKET', 'images')
         
         if not self.supabase_url or not self.supabase_key:
-            raise ValueError("VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or VITE_SUPABASE_ANON_KEY) must be set")
+            logger.warning("⚠️ Supabase Storage Service: Missing environment variables - VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or VITE_SUPABASE_ANON_KEY) must be set")
+            # Don't raise an exception, just log a warning and continue
+            self.supabase_url = None
+            self.supabase_key = None
         
         self.storage_url = f"{self.supabase_url}/storage/v1"
         

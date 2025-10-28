@@ -133,6 +133,7 @@ from routers import (
     ad_generation_router,
     compliance_monitoring_router,
     image_manipulation_router,
+    gallery_router,
 )
 from routers.custom_gpt_router import router as custom_gpt_router
 from fastapi.responses import FileResponse, JSONResponse
@@ -253,6 +254,7 @@ app.include_router(compliance_monitoring_router.router)
 app.include_router(custom_gpt_router)
 app.include_router(internal_tools_router.router)
 app.include_router(image_manipulation_router.router)
+app.include_router(gallery_router.router)
 
 
 # Add serve_file endpoint at root /api level for frontend compatibility

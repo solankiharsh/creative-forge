@@ -214,7 +214,7 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
     let additionalInfo = ''
 
     // Add mode information (image, video, or agent)
-    additionalInfo += `<mode>${selectedMode}</mode>\n`
+    // additionalInfo += `<mode>${selectedMode}</mode>\n`
 
     if (selectedAspectRatio !== 'auto') {
       additionalInfo += `<aspect_ratio>${selectedAspectRatio}</aspect_ratio>\n`

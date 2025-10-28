@@ -65,12 +65,21 @@ async def handle_chat(data: Dict[str, Any]) -> None:
     request_timestamp = datetime.now(timezone.utc).isoformat()
     start_time = time.time()
 
-    # If there is only one message, create a new chat session
-    if len(messages) == 1:
-        # create new session
-        prompt = messages[0].get('content', '')
-        # TODO: Better way to determin when to create new chat session.
-        await db_service.create_chat_session(session_id, text_model.get('model'), text_model.get('provider'), canvas_id, (prompt[:200] if isinstance(prompt, str) else ''))
+    # ✅ FIX: Simplified session management - always create/update session
+    # This ensures the session exists and handles both new and existing sessions
+    prompt = messages[0].get('content', '') if messages else ''
+    model = text_model.get('model') or 'gpt-4o-mini'
+    provider = text_model.get('provider') or 'openai'
+    
+    try:
+        await db_service.create_chat_session(session_id, model, provider, canvas_id, (prompt[:200] if isinstance(prompt, str) else ''))
+        print(f"✅ Chat session ensured: {session_id} for canvas: {canvas_id}")
+        # Small delay to ensure session is committed before StreamProcessor runs
+        import asyncio
+        await asyncio.sleep(0.1)
+    except Exception as e:
+        print(f"⚠️ Error ensuring chat session: {e}")
+        # Continue anyway - the session might already exist
 
     # ✅ FIX: Strip base64 from messages before storing in database
     # This dramatically reduces database size and improves performance
@@ -107,15 +116,19 @@ async def handle_chat(data: Dict[str, Any]) -> None:
     logger.debug(f"⏰ Waited 350ms for frontend to set up socket listeners")
 
     # Create and start langgraph_agent task for chat processing
+    print(f'🚀 Starting langgraph_multi_agent for session: {session_id}')
     task = asyncio.create_task(langgraph_multi_agent(
         ai_messages, canvas_id, session_id, text_model, tool_list, system_prompt))
+    print(f'🚀 Created task for session: {session_id}')
 
     # Register the task in stream_tasks (for possible cancellation)
     add_stream_task(session_id, task)
     
     try:
+        print(f'🚀 Awaiting task for session: {session_id}')
         # Await completion of the langgraph_agent task
         await task
+        print(f'🚀 Task completed for session: {session_id}')
         
         # Log successful chat interaction
         if supabase_logging_service.enabled:

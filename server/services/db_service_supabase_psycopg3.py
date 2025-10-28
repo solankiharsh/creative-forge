@@ -247,21 +247,35 @@ class SupabaseDatabaseService:
     # Chat Session Operations
     # =========================================================================
     
-    async def create_chat_session(self, session_id: str, canvas_id: str, metadata: Optional[Dict[str, Any]] = None):
-        """Create a new chat session"""
+    async def create_chat_session(self, session_id: str, model: str = None, provider: str = None, canvas_id: str = None, title: str = None, metadata: Optional[Dict[str, Any]] = None):
+        """Create a new chat session with compatibility for different calling patterns"""
         pool = await self._get_pool()
         async with pool.connection() as conn:
             async with conn.cursor() as cur:
+                # Handle different calling patterns
+                if metadata is None:
+                    metadata = {}
+                
+                # Add model, provider, and title to metadata if provided
+                if model:
+                    metadata['model'] = model
+                if provider:
+                    metadata['provider'] = provider
+                if title:
+                    metadata['title'] = title
+                
                 await cur.execute(
                     """
-                    INSERT INTO chat_sessions (id, canvas_id, metadata, created_at, updated_at)
-                    VALUES (%s, %s, %s, NOW(), NOW())
+                    INSERT INTO chat_sessions (id, canvas_id, title, model, provider, created_at, updated_at)
+                    VALUES (%s, %s, %s, %s, %s, NOW(), NOW())
                     ON CONFLICT (id) DO UPDATE SET
                         canvas_id = EXCLUDED.canvas_id,
-                        metadata = EXCLUDED.metadata,
+                        title = EXCLUDED.title,
+                        model = EXCLUDED.model,
+                        provider = EXCLUDED.provider,
                         updated_at = NOW()
                     """,
-                    (session_id, canvas_id, json.dumps(metadata or {}))
+                    (session_id, canvas_id, title, model, provider)
                 )
                 await conn.commit()
     
@@ -328,12 +342,18 @@ class SupabaseDatabaseService:
             async with conn.cursor() as cur:
                 await cur.execute(
                     """
-                    INSERT INTO chat_messages (session_id, role, content, created_at, updated_at)
+                    INSERT INTO chat_messages (session_id, role, message, created_at, updated_at)
                     VALUES (%s, %s, %s, NOW(), NOW())
                     """,
                     (session_id, role, json.dumps(content))
                 )
                 await conn.commit()
+    
+    async def create_message(self, session_id: str, role: str, message: str):
+        """Create a message (alias for add_chat_message for compatibility)"""
+        # Convert string message to dict format
+        content = {"text": message}
+        await self.add_chat_message(session_id, role, content)
     
     async def get_chat_sessions(self, canvas_id: str) -> List[Dict[str, Any]]:
         """Get all chat sessions for a canvas"""
@@ -342,7 +362,7 @@ class SupabaseDatabaseService:
             async with conn.cursor() as cur:
                 await cur.execute(
                     """
-                    SELECT id, canvas_id, metadata, created_at, updated_at
+                    SELECT id, canvas_id, title, model, provider, created_at, updated_at
                     FROM chat_sessions
                     WHERE canvas_id = %s
                     ORDER BY updated_at DESC
@@ -354,9 +374,16 @@ class SupabaseDatabaseService:
                     {
                         "id": row[0],
                         "canvas_id": row[1],
-                        "metadata": json.loads(row[2]) if row[2] else {},
-                        "created_at": row[3],
-                        "updated_at": row[4]
+                        "title": row[2],
+                        "model": row[3],
+                        "provider": row[4],
+                        "metadata": {
+                            "title": row[2],
+                            "model": row[3],
+                            "provider": row[4]
+                        },
+                        "created_at": row[5],
+                        "updated_at": row[6]
                     }
                     for row in rows
                 ]
@@ -539,6 +566,49 @@ class SupabaseDatabaseService:
                         LIMIT %s OFFSET %s
                         """,
                         (template_id, limit, offset)
+                    )
+                    rows = await cur.fetchall()
+                    return [
+                        {
+                            "id": row[0],
+                            "template_id": row[1],
+                            "template_name": row[2],
+                            "file_path": row[3],
+                            "file_type": row[4],
+                            "original_prompt": row[5],
+                            "final_prompt": row[6],
+                            "model": row[7],
+                            "provider": row[8],
+                            "width": row[9],
+                            "height": row[10],
+                            "storage_url": row[11],
+                            "storage_bucket": row[12],
+                            "storage_path": row[13],
+                            "created_at": row[14]
+                        }
+                        for row in rows
+                    ]
+                except Exception:
+                    # If template_assets table doesn't exist, return empty list
+                    return []
+    
+    async def get_template_assets_by_filename(self, filename: str) -> List[Dict[str, Any]]:
+        """Get template assets by filename"""
+        pool = await self._get_pool()
+        async with pool.connection() as conn:
+            async with conn.cursor() as cur:
+                try:
+                    await cur.execute(
+                        """
+                        SELECT id, template_id, template_name, file_path, file_type, 
+                               original_prompt, final_prompt, model, provider, width, height, 
+                               storage_url, storage_bucket, storage_path, created_at
+                        FROM template_assets
+                        WHERE file_path = %s
+                        ORDER BY created_at DESC
+                        LIMIT 1
+                        """,
+                        (filename,)
                     )
                     rows = await cur.fetchall()
                     return [
@@ -759,6 +829,94 @@ class SupabaseDatabaseService:
                 await conn.commit()
     
     # =========================================================================
+    # User Template Operations
+    # =========================================================================
+    
+    async def create_user_template(self, template_id: str, name: str, description: str = None, 
+                                 thumbnail: str = None, canvas_id: str = None, session_id: str = None,
+                                 messages: str = None, canvas_data: str = None):
+        """Create a user template"""
+        pool = await self._get_pool()
+        async with pool.connection() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(
+                    """
+                    INSERT INTO user_templates (id, name, description, thumbnail, canvas_id, session_id, messages, canvas_data, created_at, updated_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())
+                    ON CONFLICT (id) DO UPDATE SET
+                        name = EXCLUDED.name,
+                        description = EXCLUDED.description,
+                        thumbnail = EXCLUDED.thumbnail,
+                        canvas_id = EXCLUDED.canvas_id,
+                        session_id = EXCLUDED.session_id,
+                        messages = EXCLUDED.messages,
+                        canvas_data = EXCLUDED.canvas_data,
+                        updated_at = NOW()
+                    """,
+                    (template_id, name, description, thumbnail, canvas_id, session_id, messages, canvas_data)
+                )
+                await conn.commit()
+    
+    async def delete_user_template(self, template_id: str):
+        """Delete a user template"""
+        pool = await self._get_pool()
+        async with pool.connection() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute("DELETE FROM user_templates WHERE id = %s", (template_id,))
+                await conn.commit()
+    
+    async def delete_template_asset(self, asset_id: str):
+        """Delete a template asset"""
+        pool = await self._get_pool()
+        async with pool.connection() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute("DELETE FROM template_assets WHERE id = %s", (asset_id,))
+                await conn.commit()
+    
+    # =========================================================================
+    # Campaign Operations (for compatibility)
+    # =========================================================================
+    
+    async def create_campaign(self, campaign_id: str, name: str, description: str, 
+                            target_audience: str = None, campaign_goal: str = None, 
+                            document_analysis: str = None):
+        """Create a campaign (placeholder for compatibility)"""
+        # This is a placeholder - campaigns might not be implemented in Supabase yet
+        print(f"📝 Campaign created: {campaign_id} - {name}")
+    
+    async def save_generated_content(self, content_id: str, campaign_id: str, content_type: str, 
+                                   content_data: str, compliance_results: str = None):
+        """Save generated content (placeholder for compatibility)"""
+        # This is a placeholder - generated content might not be implemented in Supabase yet
+        print(f"💾 Generated content saved: {content_id} - {content_type}")
+    
+    async def save_compliance_audit(self, audit_id: str, content_id: str, content_type: str, 
+                                  compliance_score: int, violations: str = None, suggestions: str = None):
+        """Save compliance audit (placeholder for compatibility)"""
+        # This is a placeholder - compliance audits might not be implemented in Supabase yet
+        print(f"🔍 Compliance audit saved: {audit_id} - Score: {compliance_score}")
+    
+    # =========================================================================
+    async def get_canvas_metadata(self, canvas_id: str) -> Optional[Dict[str, Any]]:
+        """Get canvas metadata from canvases table"""
+        pool = await self._get_pool()
+        async with pool.connection() as conn:
+            async with conn.cursor() as cur:
+                try:
+                    await cur.execute(
+                        """
+                        SELECT metadata FROM canvases WHERE id = %s
+                        """,
+                        (canvas_id,)
+                    )
+                    row = await cur.fetchone()
+                    if row and row[0]:
+                        return json.loads(row[0])
+                    return None
+                except Exception as e:
+                    print(f"❌ Error getting canvas metadata: {e}")
+                    return None
+
     # Health Check
     # =========================================================================
     

@@ -1,4 +1,4 @@
-import { sendMessages } from '@/api/chat'
+import { sendMessages, getChatSession } from '@/api/chat'
 import Blur from '@/components/common/Blur'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { eventBus, TEvents } from '@/lib/event'
@@ -10,6 +10,8 @@ import {
   Model,
   PendingType,
   Session,
+  UserMessage,
+  ToolResultMessage,
 } from '@/types/types'
 import { useSearch } from '@tanstack/react-router'
 import { produce } from 'immer'
@@ -106,6 +108,28 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
   }, [])
 
+  // Load chat history when session changes
+  useEffect(() => {
+    const loadChatHistory = async () => {
+      if (session?.id) {
+        console.log('🔍 Chat: Loading chat history for session:', session.id)
+        try {
+          const chatHistory = await getChatSession(session.id)
+          console.log('🔍 Chat: Loaded chat history:', chatHistory.length, 'messages')
+          setMessagesWithLogging(chatHistory)
+        } catch (error) {
+          console.error('🔍 Chat: Error loading chat history:', error)
+          setMessagesWithLogging([])
+        }
+      } else {
+        console.log('🔍 Chat: No session selected, clearing messages')
+        setMessagesWithLogging([])
+      }
+    }
+
+    loadChatHistory()
+  }, [session?.id])
+
   // Debug messages state changes
   useEffect(() => {
     console.log('🔍 Chat: Messages state changed:', messages.length, 'messages')
@@ -145,6 +169,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const mergeToolCallResult = (messages: Message[]) => {
     console.log('🔍 Chat: mergeToolCallResult input:', messages.length, 'messages')
+
     const messagesWithToolCallResult = messages.map((message, index) => {
       if (message.role === 'assistant' && message.tool_calls) {
         for (const toolCall of message.tool_calls) {
@@ -458,16 +483,36 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [canvasId, sessionId]
   )
 
+  const handleImageGenerationProgress = useCallback(
+    (data: TEvents['Socket::Session::ImageGenerationProgress']) => {
+      console.log('🖼️ Image generation progress:', data.data)
+
+      // Update the UI with real-time metadata
+      if (data.data.prompt) {
+        // You can update a state variable here to show the prompt in real-time
+        console.log('📝 Prompt:', data.data.prompt)
+      }
+
+      if (data.data.aspect_ratio) {
+        // You can update a state variable here to show the aspect ratio in real-time
+        console.log('📐 Aspect Ratio:', data.data.aspect_ratio)
+      }
+
+      if (data.data.model || data.data.provider) {
+        // You can update a state variable here to show the model/provider in real-time
+        console.log('🤖 Model/Provider:', data.data.model, data.data.provider)
+      }
+    },
+    []
+  )
+
   const handleAllMessages = useCallback(
     (data: TEvents['Socket::Session::AllMessages']) => {
       if (data.session_id && data.session_id !== sessionId) {
         return
       }
 
-      setMessagesWithLogging(() => {
-        console.log('👇all_messages', data.messages)
-        return data.messages
-      })
+      console.log('👇all_messages', data.messages)
       setMessagesWithLogging(mergeToolCallResult(data.messages))
       scrollToBottom()
     },
@@ -558,6 +603,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     eventBus.on('Socket::Session::ToolCallArguments', handleToolCallArguments)
     eventBus.on('Socket::Session::ToolCallResult', handleToolCallResult)
     eventBus.on('Socket::Session::ImageGenerated', handleImageGenerated)
+    eventBus.on('Socket::Session::ImageGenerationProgress', handleImageGenerationProgress)
     eventBus.on('Socket::Session::AllMessages', handleAllMessages)
     eventBus.on('Socket::Session::Done', handleDone)
     eventBus.on('Socket::Session::Error', handleError)
@@ -586,6 +632,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       )
       eventBus.off('Socket::Session::ToolCallResult', handleToolCallResult)
       eventBus.off('Socket::Session::ImageGenerated', handleImageGenerated)
+      eventBus.off('Socket::Session::ImageGenerationProgress', handleImageGenerationProgress)
       eventBus.off('Socket::Session::AllMessages', handleAllMessages)
       eventBus.off('Socket::Session::Done', handleDone)
       eventBus.off('Socket::Session::Error', handleError)
@@ -603,12 +650,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
 
     try {
-      console.log('🔍 Chat: Fetching messages from /api/chat_session/' + sessionId)
-      const resp = await fetch('/api/chat_session/' + sessionId)
-      const data = await resp.json()
-      console.log('🔍 Chat: API response:', data)
-
-      const msgs = data?.length ? data : []
+      console.log('🔍 Chat: Fetching messages using getChatSession for sessionId:', sessionId)
+      const msgs = await getChatSession(sessionId)
       console.log('🔍 Chat: Processed messages:', msgs.length, 'messages')
 
       const processedMessages = mergeToolCallResult(msgs)
@@ -721,186 +764,124 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         </header>
 
         <ScrollArea className='h-[calc(100vh-45px)]' viewportRef={scrollRef}>
-          {(() => {
-            console.log('🔍 Chat: Rendering messages, length:', messages.length);
-            console.log('🔍 Chat: Messages array:', messages);
-            console.log('🔍 Chat: First message:', messages[0]);
-            console.log('🔍 Chat: Messages.length > 0?', messages.length > 0);
-            console.log('🔍 Chat: Will render messages?', messages.length > 0);
-            return null;
-          })()}
           {messages.length > 0 ? (
             <div className='flex flex-col flex-1 px-4 pb-50 pt-15'>
               {/* Messages */}
-              {messages.map((message, idx) => {
-                console.log('🔍 Chat: Rendering message', idx, ':', message.role, typeof message.content);
-                console.log('🔍 Chat: Message content:', message.content);
-                console.log('🔍 Chat: Is array?', Array.isArray(message.content));
-                if (Array.isArray(message.content)) {
-                  console.log('🔍 Chat: Array length:', message.content.length);
-                  console.log('🔍 Chat: First element:', message.content[0]);
-                }
-                return (
-                  <div key={`${idx}`} className='flex flex-col gap-4 mb-2'>
-                    {/* Regular message content */}
-                    {typeof message.content == 'string' &&
-                      (message.role !== 'tool' ? (
-                        <MessageRegular
-                          message={message}
-                          content={message.content}
-                        />
-                      ) : message.tool_call_id &&
-                        mergedToolCallIds.current.includes(
-                          message.tool_call_id
-                        ) ? (
-                        <></>
-                      ) : (
-                        <ToolCallContent
-                          expandingToolCalls={expandingToolCalls}
-                          message={message}
-                        />
-                      ))}
+              {messages.map((message, idx) => (
+                <div key={`${idx}`} className='flex flex-col gap-4 mb-2'>
+                  {/* Regular message content */}
+                  {typeof message.content == 'string' &&
+                    (message.role !== 'tool' ? (
+                      <MessageRegular
+                        message={message}
+                        content={message.content}
+                      />
+                    ) : message.tool_call_id &&
+                      mergedToolCallIds.current.includes(
+                        message.tool_call_id
+                      ) ? (
+                      <></>
+                    ) : (
+                      <ToolCallContent
+                        expandingToolCalls={expandingToolCalls}
+                        message={message}
+                      />
+                    ))}
 
-                    {/* Object content - handle database object format */}
-                    {(typeof message.content == 'object' && message.content !== null && !Array.isArray(message.content)) &&
-                      (message.role !== 'tool' ? (
-                        <MessageRegular
-                          message={message}
-                          content={message.content}
-                        />
-                      ) : message.tool_call_id &&
-                        mergedToolCallIds.current.includes(
-                          message.tool_call_id
-                        ) ? (
-                        <></>
-                      ) : (
-                        <ToolCallContent
-                          expandingToolCalls={expandingToolCalls}
-                          message={message}
-                        />
-                      ))}
+                  {/* Mixed content messages */}
+                  {Array.isArray(message.content) && (
+                    <>
+                      <MixedContentImages
+                        contents={message.content}
+                      />
+                      <MixedContentText
+                        message={message}
+                        contents={message.content}
+                      />
+                    </>
+                  )}
 
-                    {/* Array content - handle database array format with MessageRegular */}
-                    {Array.isArray(message.content) && message.content.length === 1 && message.content[0].type === 'text' &&
-                      (message.role !== 'tool' ? (
-                        <MessageRegular
-                          message={message}
-                          content={message.content}
+                  {message.role === 'assistant' &&
+                    message.tool_calls &&
+                    message.tool_calls.at(-1)?.function.name != 'finish' &&
+                    message.tool_calls.map((toolCall, i) => {
+                      return (
+                        <ToolCallTag
+                          key={toolCall.id}
+                          toolCall={toolCall}
+                          isExpanded={expandingToolCalls.includes(toolCall.id)}
+                          onToggleExpand={() => {
+                            if (expandingToolCalls.includes(toolCall.id)) {
+                              setExpandingToolCalls((prev) =>
+                                prev.filter((id) => id !== toolCall.id)
+                              )
+                            } else {
+                              setExpandingToolCalls((prev) => [
+                                ...prev,
+                                toolCall.id,
+                              ])
+                            }
+                          }}
+                          requiresConfirmation={pendingToolConfirmations.includes(
+                            toolCall.id
+                          )}
+                          onConfirm={() => {
+                            // 发送确认事件到后端
+                            fetch('/api/tool_confirmation', {
+                              method: 'POST',
+                              headers: {
+                                'Content-Type': 'application/json',
+                              },
+                              body: JSON.stringify({
+                                session_id: sessionId,
+                                tool_call_id: toolCall.id,
+                                confirmed: true,
+                              }),
+                            })
+                          }}
+                          onCancel={() => {
+                            // 发送取消事件到后端
+                            fetch('/api/tool_confirmation', {
+                              method: 'POST',
+                              headers: {
+                                'Content-Type': 'application/json',
+                              },
+                              body: JSON.stringify({
+                                session_id: sessionId,
+                                tool_call_id: toolCall.id,
+                                confirmed: false,
+                              }),
+                            })
+                          }}
                         />
-                      ) : message.tool_call_id &&
-                        mergedToolCallIds.current.includes(
-                          message.tool_call_id
-                        ) ? (
-                        <></>
-                      ) : (
-                        <ToolCallContent
-                          expandingToolCalls={expandingToolCalls}
-                          message={message}
-                        />
-                      ))}
-
-                    {/* Array content - handle database array format */}
-                    {Array.isArray(message.content) && (
-                      <>
-                        <MixedContentImages
-                          contents={message.content}
-                        />
-                        <MixedContentText
-                          message={message}
-                          contents={message.content}
-                        />
-                      </>
-                    )}
-
-                    {message.role === 'assistant' &&
-                      message.tool_calls &&
-                      message.tool_calls.at(-1)?.function.name != 'finish' &&
-                      message.tool_calls.map((toolCall, i) => {
-                        return (
-                          <ToolCallTag
-                            key={toolCall.id}
-                            toolCall={toolCall}
-                            isExpanded={expandingToolCalls.includes(toolCall.id)}
-                            onToggleExpand={() => {
-                              if (expandingToolCalls.includes(toolCall.id)) {
-                                setExpandingToolCalls((prev) =>
-                                  prev.filter((id) => id !== toolCall.id)
-                                )
-                              } else {
-                                setExpandingToolCalls((prev) => [
-                                  ...prev,
-                                  toolCall.id,
-                                ])
-                              }
-                            }}
-                            requiresConfirmation={pendingToolConfirmations.includes(
-                              toolCall.id
-                            )}
-                            onConfirm={() => {
-                              // 发送确认事件到后端
-                              fetch('/api/tool_confirmation', {
-                                method: 'POST',
-                                headers: {
-                                  'Content-Type': 'application/json',
-                                },
-                                body: JSON.stringify({
-                                  session_id: sessionId,
-                                  tool_call_id: toolCall.id,
-                                  confirmed: true,
-                                }),
-                              })
-                            }}
-                            onCancel={() => {
-                              // 发送取消事件到后端
-                              fetch('/api/tool_confirmation', {
-                                method: 'POST',
-                                headers: {
-                                  'Content-Type': 'application/json',
-                                },
-                                body: JSON.stringify({
-                                  session_id: sessionId,
-                                  tool_call_id: toolCall.id,
-                                  confirmed: false,
-                                }),
-                              })
-                            }}
-                          />
-                        )
-                      })}
-                  </div>
-                )
-              })}
+                      )
+                    })}
+                </div>
+              ))}
               {pending && <ChatSpinner pending={pending} />}
               {pending && sessionId && (
                 <ToolcallProgressUpdate sessionId={sessionId} />
               )}
             </div>
           ) : (
-            <div>
-              {(() => {
-                console.log('🔍 Chat: Showing welcome message, messages.length:', messages.length);
-                console.log('🔍 Chat: Messages array in else:', messages);
-                return null;
-              })()}
-              <motion.div className='flex flex-col h-full p-4 items-start justify-start pt-16 select-none'>
-                <motion.span
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5 }}
-                  className='text-muted-foreground text-3xl'
-                >
-                  <ShinyText text='Hello, Creative People!' />
-                </motion.span>
-                <motion.span
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6 }}
-                  className='text-muted-foreground text-2xl'
-                >
-                  <ShinyText text='How can I help you today?' />
-                </motion.span>
-              </motion.div>
-            </div>
+            <motion.div className='flex flex-col h-full p-4 items-start justify-start pt-16 select-none'>
+              <motion.span
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5 }}
+                className='text-muted-foreground text-3xl'
+              >
+                <ShinyText text='Hello, Creative People!' />
+              </motion.span>
+              <motion.span
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6 }}
+                className='text-muted-foreground text-2xl'
+              >
+                <ShinyText text='How can I help you today?' />
+              </motion.span>
+            </motion.div>
           )}
         </ScrollArea>
 

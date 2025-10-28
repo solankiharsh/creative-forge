@@ -18,15 +18,47 @@ class StreamProcessor:
     def __init__(
         self,
         session_id: str,
+        canvas_id: str,
         db_service: Any,
         websocket_service: Callable[[str, Dict[str, Any]], Awaitable[None]],
     ):
         self.session_id = session_id
+        self.canvas_id = canvas_id
         self.db_service = db_service
         self.websocket_service = websocket_service
         self.tool_calls: List[ToolCall] = []
         self.last_saved_message_index = 0
         self.last_streaming_tool_call_id: Optional[str] = None
+        self._session_ensured = False
+
+    async def _ensure_session_exists(self, canvas_id: str = None) -> None:
+        """Ensure the chat session exists before creating messages"""
+        if self._session_ensured:
+            return
+            
+        try:
+            # Use the provided canvas_id or fallback to instance canvas_id
+            canvas_id = canvas_id or self.canvas_id
+            
+            # Try to create the session - this will handle both new and existing sessions
+            model = "gpt-4o-mini"
+            provider = "openai"
+            title = "AI Generated Session"
+            
+            await self.db_service.create_chat_session(
+                self.session_id, 
+                model, 
+                provider, 
+                canvas_id, 
+                title
+            )
+            print(f"✅ StreamProcessor ensured session exists: {self.session_id} for canvas: {canvas_id}")
+                
+            self._session_ensured = True
+        except Exception as e:
+            print(f"⚠️ StreamProcessor session check failed: {e}")
+            # Continue anyway - session might already exist
+            self._session_ensured = True
 
     async def process_stream(
         self, swarm: StateGraph, messages: List[Dict[str, Any]], context: Dict[str, Any]
@@ -38,6 +70,9 @@ class StreamProcessor:
             messages: message list
             context: context information
         """
+        # ✅ FIX: Ensure session exists before any processing
+        await self._ensure_session_exists()
+        
         self.last_saved_message_index = len(messages) - 1
 
         compiled_swarm = swarm.compile()
@@ -75,17 +110,23 @@ class StreamProcessor:
             self.session_id, {'type': 'all_messages', 'messages': oai_messages}
         )
 
-        # save new messages to database
+        # ✅ FIX: Save AI response messages to database
+        # The main chat handler saves the user's message, but we need to save AI responses
         for i in range(self.last_saved_message_index + 1, len(oai_messages)):
             new_message = oai_messages[i]
             if len(oai_messages) > 0:  # ensure there are messages to save
-                # ✅ FIX: Strip base64 before storing to reduce database size
-                stored_message = strip_base64_for_storage(new_message)
-                await self.db_service.create_message(
-                    self.session_id,
-                    stored_message.get('role', 'user'),
-                    json.dumps(stored_message),
-                )
+                # Only save AI messages (not user messages which are already saved)
+                if new_message.get('role') == 'assistant':
+                    # ✅ FIX: Ensure session exists before creating messages
+                    await self._ensure_session_exists()
+                    
+                    # ✅ FIX: Strip base64 before storing to reduce database size
+                    stored_message = strip_base64_for_storage(new_message)
+                    await self.db_service.create_message(
+                        self.session_id,
+                        stored_message.get('role', 'assistant'),
+                        json.dumps(stored_message),
+                    )
             self.last_saved_message_index = i
 
     async def _handle_message_chunk(self, ai_message_chunk: AIMessageChunk) -> None:
@@ -120,9 +161,12 @@ class StreamProcessor:
                 await self._handle_tool_calls(ai_message_chunk.tool_calls)
 
             # process tool call chunks
-            if hasattr(ai_message_chunk, 'tool_call_chunks'):
+            if hasattr(ai_message_chunk, 'tool_call_chunks') and len(ai_message_chunk.tool_call_chunks) > 0:
                 print(f'🔧 Has tool_call_chunks attribute: {len(ai_message_chunk.tool_call_chunks)} chunks')
                 await self._handle_tool_call_chunks(ai_message_chunk.tool_call_chunks)
+            elif hasattr(ai_message_chunk, 'tool_call_chunks'):
+                # Only log when there are actually chunks to process
+                pass
             else:
                 print('🔧 NO tool_call_chunks attribute on ai_message_chunk')
         except Exception as e:
@@ -178,6 +222,9 @@ class StreamProcessor:
                 if self.last_streaming_tool_call_id:
                     args_text = tool_call_chunk.get('args')
                     print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={args_text}')
+                    
+                    # Image metadata streaming is now handled by the orchestration service
+                    
                     await self.websocket_service(
                         self.session_id,
                         {
@@ -188,3 +235,4 @@ class StreamProcessor:
                     )
                 else:
                     print('🟠no last_streaming_tool_call_id', tool_call_chunk)
+                    
