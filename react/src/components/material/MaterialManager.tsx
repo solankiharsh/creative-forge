@@ -243,6 +243,7 @@ export default function MaterialManager() {
   // Load user directory when initializing
   useEffect(() => {
     loadSupabaseGallery()
+    loadSupabaseFolders()
   }, [])
 
   // Load Supabase gallery images
@@ -281,6 +282,50 @@ export default function MaterialManager() {
     }
   }, [])
 
+  // Load Supabase folders (virtual folders based on image categories)
+  const loadSupabaseFolders = useCallback(async () => {
+    try {
+      // Create virtual folders for Supabase Storage
+      const folders: FileSystemItem[] = [
+        {
+          name: 'All Images',
+          path: 'canvases/',
+          type: 'folder',
+          size: 0,
+          mtime: Date.now(),
+          is_directory: true,
+          is_media: false,
+          has_thumbnail: false,
+        },
+        {
+          name: 'Recent',
+          path: 'recent/',
+          type: 'folder',
+          size: 0,
+          mtime: Date.now(),
+          is_directory: true,
+          is_media: false,
+          has_thumbnail: false,
+        },
+        {
+          name: 'Favorites',
+          path: 'favorites/',
+          type: 'folder',
+          size: 0,
+          mtime: Date.now(),
+          is_directory: true,
+          is_media: false,
+          has_thumbnail: false,
+        }
+      ]
+
+      // Set folders for the folder selection dropdown
+      setFolderContents(new Map([['/', folders]]))
+    } catch (err) {
+      console.error('Error loading Supabase folders:', err)
+    }
+  }, [])
+
   // Function to get image dimensions
   const getImageDimensions = useCallback(
     (imagePath: string): Promise<{ width: number; height: number }> => {
@@ -303,20 +348,44 @@ export default function MaterialManager() {
       setError(null)
 
       try {
-        const result: BrowseResult = await browseFolderApi(path)
-        setCurrentPath(result.current_path)
-        setItems(result.items)
-
-        // Add current path contents to folderContents
-        setFolderContents((prev) =>
-          new Map(prev).set(result.current_path, result.items)
-        )
+        // For Supabase, we'll load images based on the folder path
+        if (path === 'canvases/' || path === '') {
+          // Load all images from Supabase
+          await loadSupabaseGallery()
+        } else if (path === 'recent/') {
+          // Load recent images (last 20)
+          const response = await fetch('/api/gallery/images?limit=20')
+          if (response.ok) {
+            const images = await response.json()
+            const fileSystemItems: FileSystemItem[] = images.map((image: any) => ({
+              name: image.name,
+              path: image.path,
+              type: 'image',
+              size: image.size || 0,
+              mtime: new Date(image.mtime || Date.now()).getTime(),
+              is_directory: false,
+              is_media: true,
+              has_thumbnail: true,
+              url: image.url,
+              model_info: image.model_info
+            }))
+            setItems(fileSystemItems)
+            setCurrentPath('Recent Images')
+          }
+        } else if (path === 'favorites/') {
+          // For now, show empty favorites (can be implemented later)
+          setItems([])
+          setCurrentPath('Favorites')
+        } else {
+          // Fallback to Supabase gallery
+          await loadSupabaseGallery()
+        }
 
         // If a folder is selected, load media files
         if (selectedFolder && selectedFolder.is_directory) {
           try {
-            const mediaResult = await getMediaFilesApi(selectedFolder.path)
-            setMediaFiles(mediaResult)
+            // For Supabase folders, we already have the media files in items
+            setMediaFiles(items)
           } catch (err) {
             console.error('Failed to load media files:', err)
           }
@@ -328,14 +397,52 @@ export default function MaterialManager() {
         setLoading(false)
       }
     },
-    [selectedFolder]
+    [selectedFolder, loadSupabaseGallery, items]
   )
 
   const loadFolderContents = useCallback(async (folderPath: string) => {
     try {
-      const result: BrowseResult = await browseFolderApi(folderPath)
-      setFolderContents((prev) => new Map(prev).set(folderPath, result.items))
-      return result.items
+      // For Supabase, return the virtual folders we created
+      if (folderPath === '/') {
+        const folders = [
+          {
+            name: 'All Images',
+            path: 'canvases/',
+            type: 'folder',
+            size: 0,
+            mtime: Date.now(),
+            is_directory: true,
+            is_media: false,
+            has_thumbnail: false,
+          },
+          {
+            name: 'Recent',
+            path: 'recent/',
+            type: 'folder',
+            size: 0,
+            mtime: Date.now(),
+            is_directory: true,
+            is_media: false,
+            has_thumbnail: false,
+          },
+          {
+            name: 'Favorites',
+            path: 'favorites/',
+            type: 'folder',
+            size: 0,
+            mtime: Date.now(),
+            is_directory: true,
+            is_media: false,
+            has_thumbnail: false,
+          }
+        ]
+        setFolderContents((prev) => new Map(prev).set(folderPath, folders))
+        return folders
+      }
+
+      // For other paths, return empty array
+      setFolderContents((prev) => new Map(prev).set(folderPath, []))
+      return []
     } catch (err) {
       console.error('Failed to load folder contents:', err)
       return []
@@ -364,22 +471,52 @@ export default function MaterialManager() {
         }
 
         try {
-          const mediaResult = await getMediaFilesApi(folder.path)
-          setMediaFiles(mediaResult)
+          // Check if this is a Supabase virtual folder
+          if (folder.path.startsWith('canvases/') || folder.path.startsWith('recent/') || folder.path.startsWith('favorites/')) {
+            // For Supabase folders, load the appropriate images
+            if (folder.path === 'canvases/') {
+              await loadSupabaseGallery()
+            } else if (folder.path === 'recent/') {
+              const response = await fetch('/api/gallery/images?limit=20')
+              if (response.ok) {
+                const images = await response.json()
+                const fileSystemItems: FileSystemItem[] = images.map((image: any) => ({
+                  name: image.name,
+                  path: image.path,
+                  type: 'image',
+                  size: image.size || 0,
+                  mtime: new Date(image.mtime || Date.now()).getTime(),
+                  is_directory: false,
+                  is_media: true,
+                  has_thumbnail: true,
+                  url: image.url,
+                  model_info: image.model_info
+                }))
+                setMediaFiles(fileSystemItems)
+              }
+            } else if (folder.path === 'favorites/') {
+              // For now, show empty favorites
+              setMediaFiles([])
+            }
+          } else {
+            // For local folders, use the existing API
+            const mediaResult = await getMediaFilesApi(folder.path)
+            setMediaFiles(mediaResult)
+          }
         } catch (err) {
           console.error('Failed to load media files:', err)
           setMediaFiles([])
         }
       }
     },
-    [folderContents, loadFolderContents]
+    [folderContents, loadFolderContents, loadSupabaseGallery]
   )
 
   const handlePreviewFile = useCallback((file: FileSystemItem) => {
     if (file.is_media) {
       setPreviewModal({
         isOpen: true,
-        filePath: file.path,
+        filePath: file.url || file.path, // Use full URL for Supabase files
         fileName: file.name,
         fileType: file.type,
       })
@@ -654,7 +791,7 @@ export default function MaterialManager() {
                   {file.model_info.provider}
                 </div>
               ) : (
-                <ImageModelBadge filePath={file.path} fileName={file.name} />
+                <ImageModelBadge filePath={file.url || file.path} fileName={file.name} />
               )}
 
               {file.type === 'image' ? (
@@ -725,7 +862,7 @@ export default function MaterialManager() {
                 file.name.toLowerCase().endsWith('.png') && (
                   <div className="absolute -top-1 -right-1 z-10">
                     <ImageModelBadge
-                      filePath={file.path}
+                      filePath={file.url || file.path}
                       fileName={file.name}
                       variant="list"
                     />
@@ -1016,7 +1153,7 @@ export default function MaterialManager() {
           )}
 
           {!loading && !error && (
-            <div className="space-y-1">{renderFileTree(filteredItems)}</div>
+            <div className="space-y-1">{renderFileTree(getFilteredFolderContents('/'))}</div>
           )}
         </div>
       </div>

@@ -57,8 +57,31 @@ export default function FilePreviewModal({
     setError(null)
 
     try {
-      const info = await getFileInfoApi(filePath)
-      setFileInfo(info)
+      // Check if this is a Supabase URL (starts with http)
+      if (filePath.startsWith('http')) {
+        // For Supabase files, create file info from the URL and filename
+        const url = new URL(filePath)
+        const pathParts = url.pathname.split('/')
+        const fileName = pathParts[pathParts.length - 1]
+
+        // Create mock file info for Supabase files
+        const info: FileInfo = {
+          name: fileName,
+          path: filePath,
+          type: fileType,
+          size: 0, // We don't have size info readily available
+          mtime: Date.now() / 1000,
+          ctime: Date.now() / 1000,
+          is_directory: false,
+          is_media: true,
+          mime_type: fileType === 'image' ? 'image/png' : 'application/octet-stream'
+        }
+        setFileInfo(info)
+      } else {
+        // For local files, use the existing API
+        const info = await getFileInfoApi(filePath)
+        setFileInfo(info)
+      }
     } catch (err) {
       setError('Failed to load file info')
       console.error('Error loading file info:', err)
@@ -81,7 +104,7 @@ export default function FilePreviewModal({
 
   const handleDownload = () => {
     const link = document.createElement('a')
-    link.href = getFileServiceUrl(filePath)
+    link.href = filePath.startsWith('http') ? filePath : getFileServiceUrl(filePath)
     link.download = fileName
     document.body.appendChild(link)
     link.click()
@@ -211,7 +234,7 @@ export default function FilePreviewModal({
 
             {!loading && !error && fileType === 'image' && (
               <img
-                src={getFileServiceUrl(filePath)}
+                src={filePath.startsWith('http') ? filePath : getFileServiceUrl(filePath)}
                 alt={fileName}
                 className="max-w-full max-h-full object-contain transition-transform duration-200"
                 style={{ transform: `scale(${zoom})` }}
@@ -224,7 +247,7 @@ export default function FilePreviewModal({
 
             {!loading && !error && fileType === 'video' && (
               <video
-                src={getFileServiceUrl(filePath)}
+                src={filePath.startsWith('http') ? filePath : getFileServiceUrl(filePath)}
                 controls
                 className="max-w-full max-h-full"
                 style={{ transform: `scale(${zoom})` }}
