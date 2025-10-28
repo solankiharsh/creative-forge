@@ -224,16 +224,29 @@ class SupabaseDatabaseService:
                     "SELECT id, name, data, created_at, updated_at FROM canvases ORDER BY updated_at DESC"
                 )
                 rows = await cur.fetchall()
-                return [
-                    {
+                canvases = []
+                for row in rows:
+                    canvas_data = json.loads(row[2]) if row[2] else {}
+                    
+                    # Generate thumbnail from the first image in the canvas
+                    thumbnail = None
+                    if canvas_data.get('files'):
+                        files = canvas_data['files']
+                        # Find the first image file
+                        for filename, file_data in files.items():
+                            if file_data.get('mimeType', '').startswith('image/'):
+                                thumbnail = file_data.get('dataURL')
+                                break
+                    
+                    canvases.append({
                         "id": row[0],
                         "name": row[1],
-                        "data": json.loads(row[2]) if row[2] else {},
+                        "data": canvas_data,
                         "created_at": row[3],
-                        "updated_at": row[4]
-                    }
-                    for row in rows
-                ]
+                        "updated_at": row[4],
+                        "thumbnail": thumbnail
+                    })
+                return canvases
     
     async def delete_canvas(self, id: str):
         """Delete a canvas"""
