@@ -425,17 +425,15 @@ function TemplatePage() {
                                 {/* Template Selector */}
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-9 rounded-lg hover:bg-gray-100 gap-2"
+                                        <div
+                                            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-9 rounded-lg hover:bg-gray-100 gap-2 px-3 py-2 cursor-pointer"
                                         >
                                             <Component className="h-4 w-4" />
                                             <span className="text-sm font-medium">
                                                 {selectedTemplate?.name || 'Template'}
                                             </span>
                                             <ChevronDown className="h-3 w-3 opacity-50" />
-                                        </Button>
+                                        </div>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="start" className="w-64 max-h-96 overflow-y-auto">
                                         {templates.map((t) => (

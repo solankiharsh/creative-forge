@@ -141,17 +141,13 @@ const ModelSelector: React.FC = () => {
       {/* Select image model dropdown menu */}
       <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
         <DropdownMenuTrigger asChild>
-          <Button
-            size={'sm'}
-            variant="outline"
-            className="w-fit max-w-[40%] bg-background justify-between overflow-hidden"
-          >
+          <div className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 px-3 py-2 w-fit max-w-[40%] bg-background justify-between overflow-hidden">
             <span>🎨</span>
             <span className="bg-primary text-primary-foreground rounded-full text-[0.7rem] w-[1.5rem]">
               {getSelectedImageModelsText()}
             </span>
             <ChevronDown className="h-4 w-4" />
-          </Button>
+          </div>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-100">
           <div className="flex items-center gap-1 px-2 mt-1 justify-end text-sm text-muted-foreground">
