@@ -27,9 +27,13 @@ IMAGE GENERATION OPTIONS:
 - GPT Image 1: OpenAI's image generation
 - Flux 1.1 Pro: Fast, high-quality results
 - Imagen 4: Google's advanced model
+- Gemini 2.5 Flash (Google): Google's cutting-edge image model, also known as "Nano Banana" (use generate_image_by_google_gemini_2_5_flash)
+- Gemini 2.5 Flash (Freepik): Same model via Freepik API (use generate_image_by_freepik_gemini_2_5_flash)
 - Others: Various options for different use cases
 
 When user specifically asks for "Freepik Seedream v4" or "Freepik", use generate_image_by_freepik_seedream_v4.
+
+When user specifically asks for "Gemini 2.5 Flash", "Gemini 2.5", "Nano Banana", or "nano banana", use generate_image_by_google_gemini_2_5_flash (preferred) or generate_image_by_freepik_gemini_2_5_flash.
 
 VIDEO GENERATION OPTIONS:
 - Sora 2: Fast, good quality, ideal for quick iterations (4-12 seconds)
@@ -130,6 +134,8 @@ IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with he
                 {'id': 'generate_image_by_freepik_seedream_v4', 'provider': 'system'},
                 {'id': 'generate_image_by_ideogram3_bal_jaaz', 'provider': 'system'},
                 {'id': 'generate_image_by_imagen_4_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_google_gemini_2_5_flash', 'provider': 'system'},
+                {'id': 'generate_image_by_freepik_gemini_2_5_flash', 'provider': 'system'},
                 {'id': 'generate_video_by_sora_2', 'provider': 'system'},
                 {'id': 'generate_video_by_sora_2_pro', 'provider': 'system'},
                 {'id': 'generate_video_by_freepik_kling_v2_5_pro', 'provider': 'system'},
