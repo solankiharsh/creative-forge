@@ -44,14 +44,29 @@ async def handle_chat(data: Dict[str, Any]) -> None:
     original_session_id: str = data.get('session_id', '')
     canvas_id: str = data.get('canvas_id', '')
     
-    # ✅ FIX: Generate session_id if empty (defensive programming)
+    # ✅ FIX: Use existing session if available, otherwise generate new one
     session_id_was_generated = False
     session_id = original_session_id
     if not session_id or session_id.strip() == '':
-        from nanoid import generate as nanoid_generate
-        session_id = nanoid_generate()
-        session_id_was_generated = True
-        logger.warning(f"⚠️ Empty session_id received, generated new ID: {session_id}")
+        # Try to get existing session for this canvas
+        try:
+            existing_sessions = await db_service.get_chat_sessions(canvas_id)
+            if existing_sessions:
+                # Use the most recent session
+                session_id = existing_sessions[0]['id']
+                logger.info(f"🔄 Using existing session: {session_id} for canvas: {canvas_id}")
+            else:
+                # No existing session, create new one
+                from nanoid import generate as nanoid_generate
+                session_id = nanoid_generate()
+                session_id_was_generated = True
+                logger.info(f"🆕 No existing session found, created new ID: {session_id}")
+        except Exception as e:
+            # Fallback: create new session
+            from nanoid import generate as nanoid_generate
+            session_id = nanoid_generate()
+            session_id_was_generated = True
+            logger.warning(f"⚠️ Error getting existing sessions, created new ID: {session_id}, error: {e}")
     text_model: ModelInfo = data.get('text_model', {})
     tool_list: List[ToolInfoJson] = data.get('tool_list', [])
     user_id: str = data.get('user_id', 'anonymous')
