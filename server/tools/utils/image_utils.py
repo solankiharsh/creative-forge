@@ -16,6 +16,75 @@ def generate_image_id() -> str:
     return generate(size=10)
 
 
+def read_png_file(path: str) -> bytes:
+    """
+    Read a PNG image from disk and return the raw binary data.
+    
+    Args:
+        path: Path to the PNG file
+        
+    Returns:
+        Raw bytes of the PNG file
+        
+    Raises:
+        FileNotFoundError: If the file doesn't exist
+        ValueError: If the file is not a valid PNG
+    """
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"PNG file not found: {path}")
+    
+    with open(path, "rb") as f:
+        raw_data = f.read()
+    
+    # Verify it's a PNG file by checking the magic bytes
+    if not raw_data.startswith(b'\x89PNG\r\n\x1a\n'):
+        raise ValueError(f"File is not a valid PNG: {path}")
+    
+    logger.debug(f"Successfully read PNG file: {path} ({len(raw_data)} bytes)")
+    return raw_data
+
+
+def read_image_file(path: str) -> bytes:
+    """
+    Read an image file from disk and return the raw binary data.
+    Supports PNG, JPEG, and WebP formats.
+    
+    Args:
+        path: Path to the image file
+        
+    Returns:
+        Raw bytes of the image file
+        
+    Raises:
+        FileNotFoundError: If the file doesn't exist
+        ValueError: If the file is not a valid image
+    """
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"Image file not found: {path}")
+    
+    with open(path, "rb") as f:
+        raw_data = f.read()
+    
+    # Check for common image format magic bytes
+    if raw_data.startswith(b'\x89PNG\r\n\x1a\n'):
+        logger.debug(f"Detected PNG file: {path}")
+    elif raw_data.startswith(b'\xff\xd8\xff'):
+        logger.debug(f"Detected JPEG file: {path}")
+    elif raw_data.startswith(b'RIFF') and b'WEBP' in raw_data[:12]:
+        logger.debug(f"Detected WebP file: {path}")
+    else:
+        # Try to open with PIL to verify it's a valid image
+        try:
+            with Image.open(BytesIO(raw_data)) as img:
+                img.verify()
+            logger.debug(f"Detected valid image file: {path}")
+        except Exception as e:
+            raise ValueError(f"File is not a valid image: {path} - {e}")
+    
+    logger.debug(f"Successfully read image file: {path} ({len(raw_data)} bytes)")
+    return raw_data
+
+
 async def get_image_info_and_save(
     url: str,
     file_path_without_extension: str,
@@ -35,16 +104,52 @@ async def get_image_info_and_save(
         tuple[str, int, int, str]: (mime_type, width, height, extension) - always PNG
     """
     try:
-        if is_b64:
-            image_data = base64.b64decode(url)
+        # Handle different input types
+        if isinstance(url, bytes):
+            # If url is binary data (PNG/JPEG), use it directly
+            logger.info("URL is binary data, using directly")
+            image_data = url
+        elif is_b64:
+            # Ensure url is a string for base64 processing
+            if isinstance(url, bytes):
+                url = url.decode('utf-8')
+            
+            # Validate base64 data
+            if not url.startswith('data:image/'):
+                raise ValueError("Invalid base64 image data URL")
+            
+            # Extract base64 data
+            try:
+                header, data = url.split(',', 1)
+                image_data = base64.b64decode(data)
+            except Exception as e:
+                raise ValueError(f"Invalid base64 data: {e}")
         else:
+            # Ensure url is a string for URL processing
+            if isinstance(url, bytes):
+                url = url.decode('utf-8')
+            
+            # Validate URL
+            if not url.startswith(('http://', 'https://')):
+                raise ValueError(f"Invalid URL: {url}")
+            
             # Fetch the image asynchronously
             async with HttpClient.create_aiohttp() as session:
                 async with session.get(url) as response:
+                    if response.status != 200:
+                        raise ValueError(f"Failed to fetch image: HTTP {response.status}")
                     # Read the image content as bytes
                     image_data = await response.read()
 
-        # Open image to get info
+        # Add image format validation
+        try:
+            with Image.open(BytesIO(image_data)) as img:
+                # Verify the image can be opened
+                img.verify()
+        except Exception as e:
+            raise ValueError(f"Cannot identify image format: {e}")
+
+        # Re-open the image for processing (verify() closes it)
         image = Image.open(BytesIO(image_data))
         width, height = image.size
 
@@ -118,8 +223,9 @@ async def get_image_info_and_save(
         return mime_type, width, height, extension
 
     except Exception as e:
-        logger.error(f"Error processing image: {e}")
-        raise e
+        logger.error(f"Image processing error: {e}")
+        logger.error(f"Image processing error details: {traceback.format_exc()}")
+        raise
 
 
 # Canvas-related utilities have been moved to tools/image_generation/image_canvas_utils.py
@@ -149,6 +255,14 @@ async def process_input_image(input_image: str | None) -> str | None:
         return None
 
     try:
+        # Handle different input types
+        if isinstance(input_image, bytes):
+            # If input is already bytes (PNG binary data), convert directly
+            logger.info("Input is binary data, converting to base64")
+            b64_data = base64.b64encode(input_image).decode('utf-8')
+            data_url = f"data:image/png;base64,{b64_data}"
+            return data_url
+        
         # If it's already a data URL, return it as-is
         if input_image.startswith('data:image/'):
             logger.info("Input image is already a data URL, using as-is")
@@ -173,7 +287,10 @@ async def process_input_image(input_image: str | None) -> str | None:
             logger.warning(f"Warning: Image file not found: {full_path}")
             return None
 
-        image = Image.open(full_path)
+        # Read image file in binary mode to avoid UTF-8 decoding issues
+        image_data = read_image_file(full_path)
+        
+        # Determine mime type from file extension
         ext = os.path.splitext(input_image)[1].lower()
         mime_type_map = {
             '.png': 'image/png',
@@ -183,14 +300,12 @@ async def process_input_image(input_image: str | None) -> str | None:
         }
         mime_type = mime_type_map.get(ext, 'image/jpeg')
 
-        with BytesIO() as output:
-            image.save(output, format=str(mime_type.split('/')[1]).upper())
-            compressed_data = output.getvalue()
-            b64_data = base64.b64encode(compressed_data).decode('utf-8')
-
+        # Convert binary data to base64
+        b64_data = base64.b64encode(image_data).decode('utf-8')
         data_url = f"data:{mime_type};base64,{b64_data}"
         return data_url
 
     except Exception as e:
         logger.error(f"Error processing image {input_image}: {e}")
+        logger.error(f"Error details: {traceback.format_exc()}")
         return None

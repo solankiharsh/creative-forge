@@ -1,4 +1,5 @@
 import { saveCanvas } from '@/api/canvas'
+import { getFileServiceUrl } from '@/api/settings'
 import { useCanvas } from '@/contexts/canvas'
 import useDebounce from '@/hooks/use-debounce'
 import { useTheme } from '@/hooks/use-theme'
@@ -387,14 +388,72 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
     [addVideoEmbed, canvasId]
   )
 
+  const handleMaterialAddToChat = useCallback(
+    (files: Array<{
+      filePath: string
+      fileName: string
+      fileType: string
+      width?: number
+      height?: number
+    }>) => {
+      console.log('👇 CanvasExcali received Material::AddImagesToChat:', files)
+
+      files.forEach((file) => {
+        if (file.fileType === 'image') {
+          // Create image element for canvas
+          const imageElement: ExcalidrawImageElement = {
+            type: 'image',
+            id: `image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            x: Math.random() * 200 + 100, // Random position
+            y: Math.random() * 200 + 100,
+            width: file.width || 200,
+            height: file.height || 200,
+            angle: 0,
+            strokeColor: '#000000',
+            backgroundColor: 'transparent',
+            fillStyle: 'solid',
+            strokeWidth: 1,
+            strokeStyle: 'solid',
+            roughness: 1,
+            opacity: 100,
+            groupIds: [],
+            frameId: null,
+            scale: [1, 1],
+            isDeleted: false,
+            boundElements: null,
+            updated: 1,
+            link: null,
+            locked: false,
+          }
+
+          // Create file data for the image
+          const fileData: BinaryFileData = {
+            id: imageElement.id,
+            mimeType: 'image/png', // Default mime type
+            dataURL: file.filePath.startsWith('http') ? file.filePath : getFileServiceUrl(file.filePath),
+            created: Date.now(),
+          }
+
+          addImageToExcalidraw(imageElement, fileData)
+        } else if (file.fileType === 'video') {
+          // Handle video files - you can implement video handling here
+          console.log('👇 Video file added to chat:', file)
+        }
+      })
+    },
+    [addImageToExcalidraw]
+  )
+
   useEffect(() => {
     eventBus.on('Socket::Session::ImageGenerated', handleImageGenerated)
     eventBus.on('Socket::Session::VideoGenerated', handleVideoGenerated)
+    eventBus.on('Material::AddImagesToChat', handleMaterialAddToChat)
     return () => {
       eventBus.off('Socket::Session::ImageGenerated', handleImageGenerated)
       eventBus.off('Socket::Session::VideoGenerated', handleVideoGenerated)
+      eventBus.off('Material::AddImagesToChat', handleMaterialAddToChat)
     }
-  }, [handleImageGenerated, handleVideoGenerated])
+  }, [handleImageGenerated, handleVideoGenerated, handleMaterialAddToChat])
 
   return (
     <Excalidraw

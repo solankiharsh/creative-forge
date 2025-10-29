@@ -4,7 +4,7 @@ from fastapi.concurrency import run_in_threadpool
 from common import DEFAULT_PORT
 from tools.utils.image_canvas_utils import generate_file_id
 from services.config_service import FILES_DIR
-
+import os
 from PIL import Image
 from io import BytesIO
 from fastapi import APIRouter, HTTPException, UploadFile, File
@@ -127,7 +127,6 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
     mime_type = f'image/{extension}' if extension != 'jpg' else 'image/jpeg'
     
     # Determine environment
-    import os
     is_local_dev = os.getenv('ENVIRONMENT', 'dev') in ['dev', 'development', 'local']
     
     # 🎯 PRIMARY: Always try Supabase Storage first
