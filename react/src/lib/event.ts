@@ -67,6 +67,8 @@ export type TEvents = {
   'Socket::Session::ToolCallPendingConfirmation': ISocket.SessionToolCallPendingConfirmationEvent
   'Socket::Session::ToolCallConfirmed': ISocket.SessionToolCallConfirmedEvent
   'Socket::Session::ToolCallCancelled': ISocket.SessionToolCallCancelledEvent
+  // Generic error event
+  'error': ISocket.GenericErrorEvent
   // ********** Socket events - End **********
 
   // ********** Canvas events - Start **********
