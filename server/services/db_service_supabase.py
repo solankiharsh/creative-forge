@@ -628,20 +628,36 @@ class SupabaseDatabaseService:
         canvas_id: str,
         session_id: str,
         messages: str,
-        canvas_data: str
+        canvas_data: str,
+        category: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        is_public: bool = False
     ):
         """Create a user template"""
         pool = await self._get_pool()
+        
+        # Convert messages to JSON string if it's a list
+        if isinstance(messages, list):
+            messages = json.dumps(messages)
+        
+        # Convert canvas_data to JSON string if it's a dict
+        if isinstance(canvas_data, dict):
+            canvas_data = json.dumps(canvas_data)
+        
+        # Convert tags to JSON string if it's a list
+        tags_json = json.dumps(tags or [])
         
         async with pool.acquire() as conn:
             await conn.execute(
                 """
                 INSERT INTO user_templates (
-                    id, name, description, thumbnail, canvas_id, session_id, messages, canvas_data
+                    id, name, description, thumbnail, canvas_id, session_id, 
+                    messages, canvas_data, category, tags, is_public
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
                 """,
-                template_id, name, description, thumbnail, canvas_id, session_id, messages, canvas_data
+                template_id, name, description, thumbnail, canvas_id, session_id, 
+                messages, canvas_data, category, tags_json, is_public
             )
     
     async def get_user_templates(self) -> List[Dict[str, Any]]:

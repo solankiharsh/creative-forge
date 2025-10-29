@@ -12,6 +12,7 @@ from typing import Dict, List, Any, Tuple, Optional, Union
 from services.config_service import FILES_DIR
 from services.db_service import db_service
 from services.websocket_service import send_to_websocket, broadcast_session_update  # type: ignore
+from services.storage_service import storage_service
 from common import DEFAULT_PORT
 from utils.http_client import HttpClient
 import aiofiles
@@ -68,21 +69,74 @@ async def save_video_to_canvas(
 
         # Download and save video
         logger.info(f"🎥 Downloading video from: {video_url}")
-        mime_type, width, height, extension = await get_video_info_and_save(
-            video_url, os.path.join(FILES_DIR, f"{video_id}")
-        )
-        filename = f"{video_id}.{extension}"
+        try:
+            mime_type, width, height, extension = await get_video_info_and_save(
+                video_url, os.path.join(FILES_DIR, f"{video_id}")
+            )
+            filename = f"{video_id}.{extension}"
+            logger.info(f"🎥 Video saved as: {filename}, dimensions: {width}x{height}")
+        except Exception as e:
+            logger.error(f"❌ Failed to download video from {video_url}: {e}")
+            raise Exception(f"Video download failed: {e}")
 
-        logger.info(f"🎥 Video saved as: {filename}, dimensions: {width}x{height}")
+        # Upload to Supabase Storage (similar to image upload)
+        storage_url = None
+        supabase_available = False
+        
+        try:
+            # Read file content for Supabase upload
+            file_path = os.path.join(FILES_DIR, filename)
+            logger.info(f"🎥 Reading video file from: {file_path}")
+            
+            if not os.path.exists(file_path):
+                raise Exception(f"Video file not found at {file_path}")
+            
+            with open(file_path, 'rb') as f:
+                file_data_bytes = f.read()
+            
+            logger.info(f"🎥 Video file size: {len(file_data_bytes)} bytes")
+            
+            # Check if storage service is available
+            if not hasattr(storage_service, 'supabase_url') or not storage_service.supabase_url:
+                raise Exception("Supabase Storage service not properly initialized - missing VITE_SUPABASE_URL")
+            
+            if not hasattr(storage_service, 'supabase_key') or not storage_service.supabase_key:
+                raise Exception("Supabase Storage service not properly initialized - missing SUPABASE_SERVICE_ROLE_KEY or VITE_SUPABASE_ANON_KEY")
+            
+            logger.info(f"🎥 Uploading video to Supabase Storage: {filename}")
+            
+            # Upload to Supabase Storage with directory structure
+            # Use application/octet-stream for video files as Supabase doesn't support video/mp4
+            storage_url = await storage_service.upload_file(
+                filename,
+                file_data_bytes,
+                content_type="application/octet-stream",  # Force compatible MIME type
+                directory="canvases"  # Organized in canvases/ directory
+            )
+            supabase_available = True
+            logger.info(f"✅ PRIMARY: Uploaded video to Supabase Storage: {storage_url}")
+        except Exception as e:
+            logger.error(f"❌ Supabase Storage upload failed for video {filename}: {e}")
+            import traceback
+            logger.error(f"❌ Full traceback: {traceback.format_exc()}")
+            # Fallback to local storage (only works in development)
+        
+        # Build response - prioritize Supabase URL
+        if supabase_available and storage_url:
+            # ✅ Supabase Storage (PRIMARY) - globally accessible
+            primary_url = storage_url
+            logger.debug(f"📦 Using Supabase Storage URL for video (globally accessible)")
+        else:
+            # ⚠️ Local Storage (FALLBACK) - only works in development
+            primary_url = f'http://localhost:{DEFAULT_PORT}/api/file/{filename}'
+            logger.debug(f"📁 Using local storage for video (development mode)")
 
         # Create file data
         file_id = generate_video_file_id()
-        file_url = f"/api/file/{filename}"
-
         file_data: Dict[str, Any] = {
             "mimeType": mime_type,
             "id": file_id,
-            "dataURL": file_url,
+            "dataURL": primary_url,  # Use Supabase URL if available, local as fallback
             "created": int(time.time() * 1000),
         }
 
@@ -108,6 +162,9 @@ async def save_video_to_canvas(
             canvas_data["data"]["elements"] = []
         if "files" not in canvas_data["data"]:
             canvas_data["data"]["files"] = {}
+
+        # Update video element link before saving to canvas
+        new_video_element["link"] = primary_url
 
         canvas_data["data"]["elements"].append(
             new_video_element)  # type: ignore
@@ -140,6 +197,8 @@ async def send_video_completion_notification(
         canvas_id,
         {
             "type": "video_generated",
+            "session_id": session_id,
+            "canvas_id": canvas_id,
             "element": new_video_element,
             "file": file_data,
             "video_url": video_url,
@@ -156,10 +215,24 @@ async def send_video_error_notification(session_id: str, error_message: str) -> 
     })
 
 
-def format_video_success_message(filename: str) -> str:
-    """Format success message for video generation"""
-    # ✅ FIX: Use relative URL instead of hardcoded localhost
-    return f"video generated successfully ![video_id: {filename}](/api/file/{filename})"
+def format_video_success_message(filename: str, video_url: Optional[str] = None) -> str:
+    """Format success message for video generation
+    
+    Args:
+        filename: Video filename
+        video_url: Actual video URL (Supabase or local). If provided, use it directly.
+    """
+    # Use provided URL if available
+    if video_url:
+        return f"video generated successfully ![video_id: {filename}]({video_url})"
+    
+    # Otherwise try to construct Supabase URL
+    try:
+        storage_url = storage_service.get_public_url(f"canvases/{filename}")
+        return f"video generated successfully ![video_id: {filename}]({storage_url})"
+    except Exception:
+        # Fallback to localhost URL
+        return f"video generated successfully ![video_id: {filename}](http://localhost:{DEFAULT_PORT}/api/file/{filename})"
 
 
 async def process_video_result(
@@ -191,18 +264,24 @@ async def process_video_result(
             frame_metadata=frame_metadata
         )
 
+        # Get the actual video URL (Supabase or local)
+        actual_video_url = file_data["dataURL"]
+        
+        # Update the video element's link property to the actual URL
+        new_video_element["link"] = actual_video_url
+        
         # Send completion notification
         await send_video_completion_notification(
             session_id=session_id,
             canvas_id=canvas_id,
             new_video_element=new_video_element,
             file_data=file_data,
-            video_url=file_data["dataURL"]
+            video_url=actual_video_url
         )
 
         provider_info = f" using {provider_name}" if provider_name else ""
         logger.success(f"🎥 Video generation completed{provider_info}: {filename}")
-        return format_video_success_message(filename)
+        return format_video_success_message(filename, actual_video_url)
 
     except Exception as e:
         error_message = str(e)
@@ -261,8 +340,8 @@ async def get_video_info_and_save(
 
         extension = "mp4"  # Default to mp4, can be flexible based on codec_name
 
-        # Get mime type
-        mime_type = mimetypes.types_map.get(".mp4", "video/mp4")
+        # Get mime type - use application/octet-stream for Supabase compatibility
+        mime_type = "application/octet-stream"  # Supabase doesn't support video/mp4
 
         logger.debug(
             f"🎥 Video info - width: {width}, height: {height}, mime_type: {mime_type}, extension: {extension}"
@@ -327,7 +406,7 @@ async def generate_new_video_element(
         final_height = video_data.get("height", 0)
 
     return {
-        "type": "video",
+        "type": "embeddable",  # Changed from "video" to "embeddable" for proper rendering
         "id": fileid,
         "x": new_x,
         "y": new_y,
@@ -352,7 +431,7 @@ async def generate_new_video_element(
         "isDeleted": False,
         "index": None,
         "updated": 0,
-        "link": None,
+        "link": None,  # Will be set later in save_video_to_canvas
         "locked": False,
         "status": "saved",
         "scale": [1, 1],

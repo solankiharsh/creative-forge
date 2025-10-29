@@ -62,8 +62,8 @@ class FileService:
             '.jpeg': 'image/jpeg',
             '.gif': 'image/gif',
             '.webp': 'image/webp',
-            '.mp4': 'video/mp4',
-            '.webm': 'video/webm',
+            '.mp4': 'application/octet-stream',  # Supabase doesn't support video/mp4
+            '.webm': 'application/octet-stream',  # Supabase doesn't support video/webm
             '.pdf': 'application/pdf',
             '.svg': 'image/svg+xml',
         }

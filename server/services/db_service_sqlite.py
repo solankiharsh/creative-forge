@@ -124,16 +124,30 @@ class DatabaseService:
                         canvas_data = json.loads(data_str) if data_str else {}
                         files = canvas_data.get('files', {})
                         
-                        # Find the first image file
+                        # First try to find a video file
                         for file_id, file_info in files.items():
                             if isinstance(file_info, dict):
                                 data_url = file_info.get('dataURL', '')
                                 mime_type = file_info.get('mimeType', '')
                                 
-                                # Check if it's an image
-                                if mime_type and mime_type.startswith('image/'):
+                                # Check if it's a video
+                                if (mime_type and (mime_type.startswith('video/') or 
+                                    (mime_type == 'application/octet-stream' and 
+                                     (file_id.endswith('.mp4') or file_id.endswith('.webm') or file_id.endswith('.ogg'))))):
                                     canvas_dict['thumbnail'] = data_url
                                     break
+                        
+                        # If no video found, look for image files
+                        if not canvas_dict.get('thumbnail'):
+                            for file_id, file_info in files.items():
+                                if isinstance(file_info, dict):
+                                    data_url = file_info.get('dataURL', '')
+                                    mime_type = file_info.get('mimeType', '')
+                                    
+                                    # Check if it's an image
+                                    if mime_type and mime_type.startswith('image/'):
+                                        canvas_dict['thumbnail'] = data_url
+                                        break
                     except Exception as e:
                         # If parsing fails, just continue without thumbnail
                         pass
@@ -932,17 +946,31 @@ class DatabaseService:
         session_id: str,
         messages: str,  # JSON string
         canvas_data: str,  # JSON string
+        category: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        is_public: bool = False
     ):
         """Create a new user template"""
+        # Convert messages to JSON string if it's a list
+        if isinstance(messages, list):
+            messages = json.dumps(messages)
+        
+        # Convert canvas_data to JSON string if it's a dict
+        if isinstance(canvas_data, dict):
+            canvas_data = json.dumps(canvas_data)
+        
+        # Convert tags to JSON string if it's a list
+        tags_json = json.dumps(tags or [])
+        
         async with aiosqlite.connect(self.db_path) as conn:
             await conn.execute("""
                 INSERT INTO user_templates (
                     id, name, description, thumbnail, canvas_id, session_id,
-                    messages, canvas_data
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    messages, canvas_data, category, tags, is_public
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 template_id, name, description, thumbnail, canvas_id, session_id,
-                messages, canvas_data
+                messages, canvas_data, category, tags_json, is_public
             ))
             await conn.commit()
 

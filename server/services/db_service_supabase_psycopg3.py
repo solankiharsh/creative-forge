@@ -228,15 +228,24 @@ class SupabaseDatabaseService:
                 for row in rows:
                     canvas_data = json.loads(row[2]) if row[2] else {}
                     
-                    # Generate thumbnail from the first image in the canvas
+                    # Generate thumbnail from the first video or image in the canvas
                     thumbnail = None
                     if canvas_data.get('files'):
                         files = canvas_data['files']
-                        # Find the first image file
+                        # First try to find a video file
                         for filename, file_data in files.items():
-                            if file_data.get('mimeType', '').startswith('image/'):
+                            if (file_data.get('mimeType', '').startswith('video/') or 
+                                file_data.get('mimeType', '') == 'application/octet-stream' and 
+                                (filename.endswith('.mp4') or filename.endswith('.webm') or filename.endswith('.ogg'))):
                                 thumbnail = file_data.get('dataURL')
                                 break
+                        
+                        # If no video found, look for image files
+                        if not thumbnail:
+                            for filename, file_data in files.items():
+                                if file_data.get('mimeType', '').startswith('image/'):
+                                    thumbnail = file_data.get('dataURL')
+                                    break
                     
                     canvases.append({
                         "id": row[0],
@@ -254,6 +263,17 @@ class SupabaseDatabaseService:
         async with pool.connection() as conn:
             async with conn.cursor() as cur:
                 await cur.execute("DELETE FROM canvases WHERE id = %s", (id,))
+                await conn.commit()
+    
+    async def rename_canvas(self, id: str, name: str):
+        """Rename a canvas"""
+        pool = await self._get_pool()
+        async with pool.connection() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(
+                    "UPDATE canvases SET name = %s, updated_at = NOW() WHERE id = %s",
+                    (name, id)
+                )
                 await conn.commit()
     
     # =========================================================================
@@ -847,15 +867,29 @@ class SupabaseDatabaseService:
     
     async def create_user_template(self, template_id: str, name: str, description: str = None, 
                                  thumbnail: str = None, canvas_id: str = None, session_id: str = None,
-                                 messages: str = None, canvas_data: str = None):
+                                 messages: str = None, canvas_data: str = None,
+                                 category: str = None, tags: List[str] = None, is_public: bool = False):
         """Create a user template"""
         pool = await self._get_pool()
+        
+        # Convert messages to JSON string if it's a list
+        if isinstance(messages, list):
+            messages = json.dumps(messages)
+        
+        # Convert canvas_data to JSON string if it's a dict
+        if isinstance(canvas_data, dict):
+            canvas_data = json.dumps(canvas_data)
+        
+        # Convert tags to JSON string if it's a list
+        tags_json = json.dumps(tags or [])
+        
         async with pool.connection() as conn:
             async with conn.cursor() as cur:
                 await cur.execute(
                     """
-                    INSERT INTO user_templates (id, name, description, thumbnail, canvas_id, session_id, messages, canvas_data, created_at, updated_at)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())
+                    INSERT INTO user_templates (id, name, description, thumbnail, canvas_id, session_id, 
+                                               messages, canvas_data, category, tags, is_public, created_at, updated_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())
                     ON CONFLICT (id) DO UPDATE SET
                         name = EXCLUDED.name,
                         description = EXCLUDED.description,
@@ -864,9 +898,13 @@ class SupabaseDatabaseService:
                         session_id = EXCLUDED.session_id,
                         messages = EXCLUDED.messages,
                         canvas_data = EXCLUDED.canvas_data,
+                        category = EXCLUDED.category,
+                        tags = EXCLUDED.tags,
+                        is_public = EXCLUDED.is_public,
                         updated_at = NOW()
                     """,
-                    (template_id, name, description, thumbnail, canvas_id, session_id, messages, canvas_data)
+                    (template_id, name, description, thumbnail, canvas_id, session_id, 
+                     messages, canvas_data, category, tags_json, is_public)
                 )
                 await conn.commit()
     
