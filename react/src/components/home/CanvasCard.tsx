@@ -1,5 +1,6 @@
 import { deleteCanvas, ListCanvasesResponse } from '@/api/canvas'
 import { ImageIcon, Trash2 } from 'lucide-react'
+import VideoThumbnailSimple from '../ui/video-thumbnail-simple'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -61,11 +62,25 @@ const CanvasCard: React.FC<CanvasCardProps> = ({
         onClick={() => handleCanvasClick(canvas.id)}
       >
         {canvas.thumbnail ? (
-          <img
-            src={canvas.thumbnail}
-            alt={canvas.name}
-            className="w-full h-40 object-cover rounded-lg"
-          />
+          // Check if thumbnail is a video (check both filename and URL patterns)
+          (() => {
+            const isVideo = canvas.thumbnail.includes('.mp4') || canvas.thumbnail.includes('.webm') || canvas.thumbnail.includes('.ogg') ||
+              canvas.thumbnail.includes('video') || canvas.thumbnail.includes('vi_')
+            console.log('🎥 CanvasCard - Thumbnail URL:', canvas.thumbnail, 'Is video:', isVideo)
+            return isVideo
+          })() ? (
+            <VideoThumbnailSimple
+              src={canvas.thumbnail}
+              alt={canvas.name}
+              className="w-full h-40 object-cover rounded-lg"
+            />
+          ) : (
+            <img
+              src={canvas.thumbnail}
+              alt={canvas.name}
+              className="w-full h-40 object-cover rounded-lg"
+            />
+          )
         ) : (
           <div className="w-full h-40 bg-slate-600/30 rounded-lg flex items-center justify-center">
             <ImageIcon className="w-10 h-10 text-slate-400" />

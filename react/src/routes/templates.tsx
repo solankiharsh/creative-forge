@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/contexts/AuthContext'
+import { BASE_API_URL } from '@/constants'
 
 export const Route = createFileRoute('/templates')({
     component: TemplatesPage,
@@ -36,7 +37,7 @@ function TemplatesPage() {
         queryKey: ['templates'],
         queryFn: async () => {
             console.log('🔄 Fetching templates...')
-            const response = await fetch('/api/templates/list_templates')
+            const response = await fetch(`${BASE_API_URL}/api/templates/list_templates`)
             if (!response.ok) {
                 throw new Error('Failed to fetch templates')
             }
@@ -52,7 +53,7 @@ function TemplatesPage() {
 
     const deleteMutation = useMutation({
         mutationFn: async (templateId: string) => {
-            const response = await fetch(`/api/templates/${templateId}`, {
+            const response = await fetch(`${BASE_API_URL}/api/templates/${templateId}`, {
                 method: 'DELETE',
             })
             if (!response.ok) throw new Error('Failed to delete template')

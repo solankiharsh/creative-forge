@@ -41,8 +41,10 @@ export interface ExpandResponse {
     error?: string;
 }
 
+import { BASE_API_URL } from '@/constants'
+
 class ImageManipulationService {
-    private baseUrl = '/api/image-manipulation';
+    private baseUrl = `${BASE_API_URL}/api/image-manipulation`;
 
     private async makeRequest<T>(
         endpoint: string,
