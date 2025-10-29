@@ -54,7 +54,7 @@ Output only the new compliant headline.
         
         logger.info(f"🔧 Using Gemini 2.5 Flash Image Preview for headline enhancement")
         genai.configure(api_key=api_key)
-        model = genai.GenerativeModel("gemini-2.5-flash-image-preview")
+        model = genai.GenerativeModel("gemini-2.0-flash-exp")
         
         logger.info(f"📤 Sending prompt to Gemini: {template_prompt[:200]}...")
         response = model.generate_content(template_prompt)
@@ -117,7 +117,7 @@ Output only the new compliant subheadline.
         
         logger.info(f"🔧 Using Gemini 2.5 Flash Image Preview for subheadline enhancement")
         genai.configure(api_key=api_key)
-        model = genai.GenerativeModel("gemini-2.5-flash-image-preview")
+        model = genai.GenerativeModel("gemini-2.0-flash-exp")
         
         logger.info(f"📤 Sending prompt to Gemini: {template_prompt[:200]}...")
         response = model.generate_content(template_prompt)
@@ -174,7 +174,7 @@ Output only the new compliant image description.
         
         logger.info(f"🔧 Using Gemini 2.5 Flash Image Preview for image description enhancement")
         genai.configure(api_key=api_key)
-        model = genai.GenerativeModel("gemini-2.5-flash-image-preview")
+        model = genai.GenerativeModel("gemini-2.0-flash-exp")
         
         logger.info(f"📤 Sending prompt to Gemini: {template_prompt[:200]}...")
         response = model.generate_content(template_prompt)
@@ -274,7 +274,7 @@ Output only the new compliant headline.
         
         logger.info(f"🔧 Using Gemini 2.5 Flash Image Preview for prompt enhancement")
         genai.configure(api_key=api_key)
-        model = genai.GenerativeModel("gemini-2.5-flash-image-preview")
+        model = genai.GenerativeModel("gemini-2.0-flash-exp")
         
         logger.info(f"📤 Sending enhancement prompt to Gemini: {enhancement_prompt[:200]}...")
         response = model.generate_content(enhancement_prompt)

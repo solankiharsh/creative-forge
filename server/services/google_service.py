@@ -123,7 +123,7 @@ class GoogleService:
             raise ValueError("Google API key is not configured. Please add your API key in settings.")
 
         # Gemini 2.5 Flash Image Preview endpoint
-        gemini_url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:predict"
+        gemini_url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:predict"
         
         # Build payload following Google's API format
         instance = {"prompt": prompt}

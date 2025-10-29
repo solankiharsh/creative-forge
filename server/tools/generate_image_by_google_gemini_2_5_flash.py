@@ -22,7 +22,7 @@ class GenerateImageByGoogleGemini25FlashInputSchema(BaseModel):
 
 @tool(
     "generate_image_by_google_gemini_2_5_flash",
-    description="Generate high-quality images using Google's Gemini 2.5 Flash Image Preview model via native Google AI API. This cutting-edge model from Google produces stunning, detailed images from text descriptions with optional reference image support. Direct integration with Google's infrastructure for optimal performance. Perfect for creative projects, marketing materials, and professional content. Supports aspect ratios: 1:1, 16:9, 4:3, 3:4, 9:16. Can use reference images for enhanced control. Fast and reliable generation.",
+    description="Generate high-quality images using Google's Gemini 2.0 Flash Experimental model via native Google AI API. This cutting-edge model from Google produces stunning, detailed images from text descriptions with optional reference image support. Direct integration with Google's infrastructure for optimal performance. Perfect for creative projects, marketing materials, and professional content. Supports aspect ratios: 1:1, 16:9, 4:3, 3:4, 9:16. Can use reference images for enhanced control. Fast and reliable generation.",
     args_schema=GenerateImageByGoogleGemini25FlashInputSchema,
 )
 async def generate_image_by_google_gemini_2_5_flash(
@@ -33,9 +33,9 @@ async def generate_image_by_google_gemini_2_5_flash(
     reference_images: Optional[List[str]] = None,
 ) -> str:
     """
-    Generate an image using Gemini 2.5 Flash via native Google API
-    
-    This tool leverages Google's advanced Gemini 2.5 Flash Image Preview model
+    Generate an image using Gemini 2.0 Flash via native Google API
+
+    This tool leverages Google's advanced Gemini 2.0 Flash Experimental model
     directly through Google's AI API. It offers excellent quality with optional
     reference image support for guided generation and direct Google infrastructure
     access for optimal reliability.
@@ -57,8 +57,8 @@ async def generate_image_by_google_gemini_2_5_flash(
     return await generate_image_with_provider(
         canvas_id=canvas_id,
         session_id=session_id,
-        provider='google',
-        model='gemini-2-5-flash-image-preview',
+        provider='gemini',
+        model='gemini-2.5-flash-image-preview',
         prompt=prompt,
         aspect_ratio=aspect_ratio,
         input_images=reference_images,
