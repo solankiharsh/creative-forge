@@ -550,35 +550,80 @@ class SupabaseDatabaseService:
             conn = await self._get_direct_connection()
             try:
                 async with conn.cursor() as cur:
+                    # Check if user_templates table exists
                     await cur.execute(
                         """
-                        SELECT id, name, description, prompt_template, negative_prompt,
-                               supports_input_images, max_input_images, category, created_at, updated_at
-                        FROM templates
+                        SELECT EXISTS (
+                            SELECT FROM information_schema.tables 
+                            WHERE table_schema = 'public' 
+                            AND table_name = 'user_templates'
+                        )
+                        """
+                    )
+                    table_exists = await cur.fetchone()
+                    
+                    if not table_exists or not table_exists[0]:
+                        print("ℹ️  user_templates table doesn't exist yet - returning empty list")
+                        return []
+                    
+                    await cur.execute(
+                        """
+                        SELECT id, name, description, thumbnail, canvas_id, session_id, 
+                               messages, canvas_data, category, tags, is_public, 
+                               usage_count, created_at, updated_at
+                        FROM user_templates 
                         ORDER BY created_at DESC
                         """
                     )
                     rows = await cur.fetchall()
-                    return [
-                        {
+                    
+                    # Format for template API
+                    templates = []
+                    for row in rows:
+                        # Parse canvas_data to get template configuration
+                        canvas_data = {}
+                        if row[7]:  # canvas_data column
+                            try:
+                                canvas_data = json.loads(row[7])
+                            except:
+                                canvas_data = {}
+                        
+                        # Parse tags
+                        tags = []
+                        if row[9]:  # tags column
+                            try:
+                                tags = json.loads(row[9])
+                            except:
+                                tags = []
+                        
+                        template = {
                             "id": row[0],
                             "name": row[1],
-                            "description": row[2],
-                            "prompt_template": row[3],
-                            "negative_prompt": row[4],
-                            "supports_input_images": row[5],
-                            "max_input_images": row[6],
-                            "category": row[7],
-                            "created_at": row[8],
-                            "updated_at": row[9]
+                            "description": row[2] or "",
+                            "thumbnail": row[3] or "",
+                            "canvas_id": row[4],
+                            "session_id": row[5],
+                            "messages": row[6] or "[]",
+                            "canvas_data": canvas_data,
+                            "category": row[8] or "User Created",
+                            "tags": tags,
+                            "is_public": row[10] or False,
+                            "usage_count": row[11] or 0,
+                            "created_at": row[12],
+                            "updated_at": row[13],
+                            "model": canvas_data.get("model", "custom"),
+                            "provider": canvas_data.get("provider", "user"),
+                            "workflow": canvas_data.get("workflow", {})
                         }
-                        for row in rows
-                    ]
+                        templates.append(template)
+                    
+                    return templates
             finally:
                 await conn.close()
         except Exception as e:
             print(f"⚠️ Error fetching user templates: {e}")
-            # Return empty list if templates table doesn't exist
+            import traceback
+            traceback.print_exc()
             return []
     
     async def get_template_assets(self, template_id: str, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
