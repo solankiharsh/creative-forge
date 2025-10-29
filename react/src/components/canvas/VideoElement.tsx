@@ -37,6 +37,7 @@ export const VideoElement: React.FC<VideoElementProps> = ({
     const [showFullPlayer, setShowFullPlayer] = useState(false) // Track if full player is shown
     const [isPaused, setIsPaused] = useState(false) // Track if video is paused
     const [isHovered, setIsHovered] = useState(false) // Track mouse hover state
+    const [showLink, setShowLink] = useState(false) // Track if link should be shown
     const videoRef = useRef<HTMLVideoElement>(null)
 
     // For canvas preview mode
@@ -170,6 +171,40 @@ export const VideoElement: React.FC<VideoElementProps> = ({
             {duration && (
                 <div className="absolute top-2 left-2 bg-black/60 text-white text-xs px-2 py-1 rounded">
                     {duration}s
+                </div>
+            )}
+
+            {/* Link button overlay */}
+            <div className="absolute top-2 right-2">
+                <button
+                    onClick={(e) => {
+                        e.stopPropagation()
+                        setShowLink(!showLink)
+                    }}
+                    className="bg-black/60 hover:bg-black/80 text-white p-1.5 rounded transition-colors"
+                    title="Show video link"
+                >
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                    </svg>
+                </button>
+            </div>
+
+            {/* Link display */}
+            {showLink && (
+                <div className="absolute bottom-2 left-2 right-2 bg-black/80 text-white text-xs p-2 rounded">
+                    <div className="flex items-center gap-2">
+                        <span className="truncate flex-1">{src}</span>
+                        <a
+                            href={src}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bg-blue-600 hover:bg-blue-700 px-2 py-1 rounded text-xs transition-colors"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            Open
+                        </a>
+                    </div>
                 </div>
             )}
         </div>

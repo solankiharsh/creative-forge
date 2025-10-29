@@ -96,13 +96,26 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
       }
 
       let thumbnail = ''
-      const latestImage = elements
-        .filter((element) => element.type === 'image')
+      // First try to find a video element
+      const latestVideo = elements
+        .filter((element) => element.type === 'embeddable' && element.link &&
+          (element.link.includes('.mp4') || element.link.includes('.webm') || element.link.includes('.ogg')))
         .sort((a, b) => b.updated - a.updated)[0]
-      if (latestImage) {
-        const file = files[latestImage.fileId!]
-        if (file) {
-          thumbnail = file.dataURL
+
+      if (latestVideo) {
+        thumbnail = latestVideo.link!
+        console.log('🎥 Canvas thumbnail set to video:', thumbnail)
+      } else {
+        // Fallback to image element
+        const latestImage = elements
+          .filter((element) => element.type === 'image')
+          .sort((a, b) => b.updated - a.updated)[0]
+        if (latestImage) {
+          const file = files[latestImage.fileId!]
+          if (file) {
+            thumbnail = file.dataURL
+            console.log('🖼️ Canvas thumbnail set to image:', thumbnail)
+          }
         }
       }
 

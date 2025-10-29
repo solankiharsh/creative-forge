@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { PROVIDER_NAME_MAPPING } from '@/constants'
+import { PROVIDER_NAME_MAPPING, BASE_API_URL } from '@/constants'
 import { LLMConfig } from '@/types/types'
 import {
   AlertCircle,
@@ -115,7 +115,7 @@ export default function ComfyuiSetting({
     try {
       console.log('Checking ComfyUI status via proxy...')
       // TODO: This is a temporary solution to check ComfyUI status, it will be replaced by a more stable solution in the future      
-      const response = await fetch(`/api/settings/comfyui/proxy`, {
+      const response = await fetch(`${BASE_API_URL}/api/settings/comfyui/proxy`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

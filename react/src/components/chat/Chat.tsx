@@ -483,6 +483,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [canvasId, sessionId]
   )
 
+
+  const handleVideoGenerated = useCallback(
+    (data: TEvents['Socket::Session::VideoGenerated']) => {
+      if (
+        data.canvas_id &&
+        data.canvas_id !== canvasId &&
+        data.session_id !== sessionId
+      ) {
+        return
+      }
+
+      console.log('🎥 dispatching video_generated', data)
+      // Video generation is complete, don't set pending state
+      // The 'done' event will clear the pending state
+    },
+    [canvasId, sessionId]
+  )
+
   const handleImageGenerationProgress = useCallback(
     (data: TEvents['Socket::Session::ImageGenerationProgress']) => {
       console.log('🖼️ Image generation progress:', data.data)
@@ -546,11 +564,25 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   }, [])
 
   const handleInfo = useCallback((data: TEvents['Socket::Session::Info']) => {
+    if (data.session_id && data.session_id !== sessionId) {
+      return
+    }
+
+    console.log('👇info event get', data)
+
+    // Check if this is a video generation started message
+    if (data.info && data.info.includes('video')) {
+      console.log('🎥 Video generation started:', data.info)
+      setPending('video')
+      return
+    }
+
+    // Show toast for other info messages
     toast.info(data.info, {
       closeButton: true,
       duration: 10 * 1000,
     })
-  }, [])
+  }, [sessionId])
 
   const handleSessionInitialized = useCallback(
     (data: TEvents['Socket::Session::SessionInitialized']) => {
@@ -603,6 +635,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     eventBus.on('Socket::Session::ToolCallArguments', handleToolCallArguments)
     eventBus.on('Socket::Session::ToolCallResult', handleToolCallResult)
     eventBus.on('Socket::Session::ImageGenerated', handleImageGenerated)
+    eventBus.on('Socket::Session::VideoGenerated', handleVideoGenerated)
     eventBus.on('Socket::Session::ImageGenerationProgress', handleImageGenerationProgress)
     eventBus.on('Socket::Session::AllMessages', handleAllMessages)
     eventBus.on('Socket::Session::Done', handleDone)
@@ -632,6 +665,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       )
       eventBus.off('Socket::Session::ToolCallResult', handleToolCallResult)
       eventBus.off('Socket::Session::ImageGenerated', handleImageGenerated)
+      eventBus.off('Socket::Session::VideoGenerated', handleVideoGenerated)
       eventBus.off('Socket::Session::ImageGenerationProgress', handleImageGenerationProgress)
       eventBus.off('Socket::Session::AllMessages', handleAllMessages)
       eventBus.off('Socket::Session::Done', handleDone)

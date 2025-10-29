@@ -1,6 +1,7 @@
 import { ListCanvasesResponse, deleteCanvas } from '@/api/canvas'
 import { motion } from 'motion/react'
 import { Pen, ImageIcon, Calendar, Trash2 } from 'lucide-react'
+import VideoThumbnailSimple from '../ui/video-thumbnail-simple'
 import { formatDate } from '@/utils/formatDate'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
@@ -61,11 +62,25 @@ const CanvasPreview: React.FC<CanvasPreviewProps> = ({
                 onClick={handleCanvasClick}
             >
                 {canvas.thumbnail ? (
-                    <img
-                        src={canvas.thumbnail}
-                        alt={canvas.name}
-                        className="w-full h-40 object-cover rounded-lg"
-                    />
+                    // Check if thumbnail is a video (check both filename and URL patterns)
+                    (() => {
+                        const isVideo = canvas.thumbnail.includes('.mp4') || canvas.thumbnail.includes('.webm') || canvas.thumbnail.includes('.ogg') ||
+                            canvas.thumbnail.includes('video') || canvas.thumbnail.includes('vi_')
+                        console.log('🎥 CanvasPreview - Thumbnail URL:', canvas.thumbnail, 'Is video:', isVideo)
+                        return isVideo
+                    })() ? (
+                        <VideoThumbnailSimple
+                            src={canvas.thumbnail}
+                            alt={canvas.name}
+                            className="w-full h-40 object-cover rounded-lg"
+                        />
+                    ) : (
+                        <img
+                            src={canvas.thumbnail}
+                            alt={canvas.name}
+                            className="w-full h-40 object-cover rounded-lg"
+                        />
+                    )
                 ) : (
                     <div className="w-full h-40 bg-primary/10 rounded-lg flex items-center justify-center">
                         <ImageIcon className="w-10 h-10 opacity-10" />

@@ -11,9 +11,10 @@ import { CanvasProvider } from '@/contexts/canvas'
 import { Session } from '@/types/types'
 import { createFileRoute, useParams, useSearch } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import AuthGuard from '@/components/auth/AuthGuard'
 import { logger } from '@/lib/logger'
+import useDebounce from '@/hooks/use-debounce'
 
 export const Route = createFileRoute('/canvas/$id')({
   component: Canvas,
@@ -71,10 +72,21 @@ function Canvas() {
     }
   }, [id])
 
-  const handleNameSave = async () => {
-    await renameCanvas(id, canvasName)
-    logger.logCanvasSave(id)
-  }
+  const handleNameSave = useCallback(async (nameToSave: string) => {
+    try {
+      await renameCanvas(id, nameToSave)
+      // Update the local canvas state to reflect the new name
+      setCanvas(prev => prev ? { ...prev, name: nameToSave } : null)
+      logger.logCanvasSave(id)
+      console.log('✅ Canvas renamed successfully to:', nameToSave)
+    } catch (error) {
+      console.error('Failed to rename canvas:', error)
+      // Optionally show a toast or error message to the user
+    }
+  }, [id])
+
+  // Debounced save to avoid too many API calls while typing
+  const debouncedNameSave = useDebounce(handleNameSave, 1000)
 
   return (
     <AuthGuard requireAuth={true}>
@@ -83,8 +95,12 @@ function Canvas() {
           <CanvasHeader
             canvasName={canvasName}
             canvasId={id}
-            onNameChange={setCanvasName}
-            onNameSave={handleNameSave}
+            onNameChange={(name) => {
+              setCanvasName(name)
+              // Trigger debounced save when name changes
+              debouncedNameSave(name)
+            }}
+            onNameSave={() => handleNameSave(canvasName)}
           />
           <ResizablePanelGroup
             direction='horizontal'
