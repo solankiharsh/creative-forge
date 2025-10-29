@@ -32,6 +32,7 @@ import {
 } from '@/api/settings'
 import { readPNGMetadata } from '@/utils/pngMetadata'
 import FilePreviewModal from './FilePreviewModal'
+import { VideoPreview } from '../ui/video-player'
 import { Button } from '../ui/button'
 import { eventBus } from '@/lib/event'
 import { toast } from 'sonner'
@@ -742,7 +743,7 @@ export default function MaterialManager() {
               </span>
             </div>
 
-            {/* 文件大小显示 */}
+            {/* File size display */}
             {!item.is_directory && item.size && (
               <span className="text-xs text-gray-400 ml-2">
                 {formatFileSize(item.size)}
@@ -750,7 +751,7 @@ export default function MaterialManager() {
             )}
           </div>
 
-          {/* 递归渲染子文件夹和文件 */}
+          {/* Recursively render subfolders and files */}
           {item.is_directory && expandedFolders.has(item.path) && (
             <div className="ml-2">
               {getFilteredFolderContents(item.path).length > 0 &&
@@ -805,6 +806,12 @@ export default function MaterialManager() {
                       'hidden'
                     )
                   }}
+                />
+              ) : file.type === 'video' ? (
+                <VideoPreview
+                  src={file.url || getFileServiceUrl(file.path)}
+                  className="w-full h-full transition-transform duration-300 group-hover:scale-105"
+                  onClick={() => handlePreviewFile(file)}
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center text-gray-400">
@@ -881,6 +888,12 @@ export default function MaterialManager() {
                     )
                   }}
                 />
+              ) : file.type === 'video' ? (
+                <VideoPreview
+                  src={file.url || getFileServiceUrl(file.path)}
+                  className="w-full h-full"
+                  onClick={() => handlePreviewFile(file)}
+                />
               ) : (
                 getFileIcon(file.type)
               )}
@@ -904,14 +917,14 @@ export default function MaterialManager() {
                   handlePreviewFile(file)
                 }}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                title="预览"
+                title="Preview"
               >
                 <Eye className="w-4 h-4" />
               </button>
               <button
                 onClick={(e) => handleAddToChat(file, e)}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                title="添加到聊天"
+                title="Add to chat"
               >
                 <Heart className="w-4 h-4" />
               </button>
@@ -949,7 +962,7 @@ export default function MaterialManager() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* 文件预览 */}
+          {/* File preview */}
           <div className="space-y-4">
             <div className="aspect-video bg-gray-100 dark:bg-gray-700 rounded-lg overflow-hidden flex items-center justify-center">
               {selectedFile.type === 'image' ? (
@@ -957,6 +970,12 @@ export default function MaterialManager() {
                   src={selectedFile.url || getFileServiceUrl(selectedFile.path)}
                   alt={selectedFile.name}
                   className="max-w-full max-h-full object-contain"
+                />
+              ) : selectedFile.type === 'video' ? (
+                <VideoPreview
+                  src={selectedFile.url || getFileServiceUrl(selectedFile.path)}
+                  className="max-w-full max-h-full"
+                  onClick={() => handlePreviewFile(selectedFile)}
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center text-gray-400">
@@ -976,12 +995,12 @@ export default function MaterialManager() {
                 className="flex-1"
               >
                 <MessageCirclePlus className="w-4 h-4 mr-2" />
-                添加到聊天
+                Add to chat
               </Button> */}
             </div>
           </div>
 
-          {/* 文件信息 */}
+          {/* File information */}
           <div className="space-y-4">
             <div>
               <h4 className="font-medium mb-2">
@@ -1047,7 +1066,7 @@ export default function MaterialManager() {
                     {Object.entries(selectedFile.pngMetadata.metadata)
                       .filter(
                         ([key]) => !['width', 'height', 'mode'].includes(key)
-                      ) // 过滤掉基本信息
+                      ) // Filter out basic information
                       .map(([key, value]) => (
                         <div
                           key={key}
