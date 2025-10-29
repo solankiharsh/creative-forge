@@ -1,6 +1,7 @@
 import { SocketIOManager } from '@/lib/socket'
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BASE_API_URL } from '@/constants'
 
 interface SocketContextType {
   connected: boolean
@@ -41,9 +42,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
         // Create socket manager instance if not exists
         if (!socketManagerRef.current) {
           socketManagerRef.current = new SocketIOManager({
-            serverUrl: process.env.NODE_ENV === 'development'
-              ? 'http://localhost:57988'
-              : window.location.origin,
+            serverUrl: BASE_API_URL || window.location.origin,
             autoConnect: false
           })
         }
