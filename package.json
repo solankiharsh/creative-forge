@@ -5,10 +5,10 @@
   "author": "Harsh Solanki",
   "scripts": {
     "dev:react": "cd react && npm run dev",
-    "dev:backend": "cd server && python main.py",
+    "dev:backend": "cd server && python3 main.py",
     "dev": "concurrently \"npm run dev:react\" \"npm run dev:backend\"",
     "build:react": "cd react && npm run build",
-    "start:backend": "cd server && python main.py",
+    "start:backend": "cd server && python3 main.py",
     "test": "echo \"Tests not configured yet\""
   },
   "devDependencies": {

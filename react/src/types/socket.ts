@@ -29,6 +29,11 @@ export interface SessionErrorEvent extends SessionBaseEvent {
   type: SessionEventType.Error
   error: string
 }
+
+export interface GenericErrorEvent {
+  type: 'error'
+  message: string
+}
 export interface SessionDoneEvent extends SessionBaseEvent {
   type: SessionEventType.Done
 }

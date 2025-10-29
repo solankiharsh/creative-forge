@@ -172,6 +172,15 @@ class StreamProcessor:
         except Exception as e:
             print('🟠error', e)
             traceback.print_stack()
+            
+            # Send error message to frontend to clear any stuck states
+            await self.websocket_service(
+                self.session_id,
+                {
+                    'type': 'error',
+                    'message': f'Processing error: {str(e)[:100]}...',
+                },
+            )
 
     async def _handle_tool_calls(self, tool_calls: List[ToolCall]) -> None:
         """Process tool calls"""
@@ -221,18 +230,35 @@ class StreamProcessor:
             else:
                 if self.last_streaming_tool_call_id:
                     args_text = tool_call_chunk.get('args')
-                    print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={args_text}')
                     
-                    # Image metadata streaming is now handled by the orchestration service
-                    
-                    await self.websocket_service(
-                        self.session_id,
-                        {
-                            'type': 'tool_call_arguments',
-                            'id': self.last_streaming_tool_call_id,
-                            'text': args_text,
-                        },
-                    )
+                    # Validate JSON before sending
+                    if args_text:
+                        try:
+                            # Try to parse as JSON to validate
+                            json.loads(args_text)
+                            print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={args_text}')
+                            
+                            await self.websocket_service(
+                                self.session_id,
+                                {
+                                    'type': 'tool_call_arguments',
+                                    'id': self.last_streaming_tool_call_id,
+                                    'text': args_text,
+                                },
+                            )
+                        except json.JSONDecodeError as e:
+                            print(f'🟠 Invalid JSON in tool call arguments: {e}')
+                            print(f'🟠 Malformed args_text: {args_text[:200]}...')
+                            # Send error message instead of malformed JSON
+                            await self.websocket_service(
+                                self.session_id,
+                                {
+                                    'type': 'error',
+                                    'message': 'Invalid tool call arguments - skipping malformed JSON',
+                                },
+                            )
+                    else:
+                        print('🟠 Empty args_text in tool call chunk')
                 else:
                     print('🟠no last_streaming_tool_call_id', tool_call_chunk)
                     

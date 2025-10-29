@@ -563,6 +563,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     })
   }, [])
 
+  // Handle generic error messages from backend
+  const handleGenericError = useCallback((data: { type: 'error', message: string }) => {
+    setPending(false)
+    toast.error(data.message, {
+      closeButton: true,
+      duration: 5000, // Shorter duration for generic errors
+      style: { color: 'red' },
+    })
+  }, [])
+
   const handleInfo = useCallback((data: TEvents['Socket::Session::Info']) => {
     if (data.session_id && data.session_id !== sessionId) {
       return
@@ -642,6 +652,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     eventBus.on('Socket::Session::Error', handleError)
     eventBus.on('Socket::Session::Info', handleInfo)
     eventBus.on('Socket::Session::SessionInitialized', handleSessionInitialized)
+
+    // Handle generic error messages from backend
+    eventBus.on('*', (type, data) => {
+      if (type === 'error') {
+        handleGenericError(data as any)
+      }
+    })
     return () => {
       scrollEl?.removeEventListener('scroll', handleScroll)
 
@@ -672,6 +689,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       eventBus.off('Socket::Session::Error', handleError)
       eventBus.off('Socket::Session::Info', handleInfo)
       eventBus.off('Socket::Session::SessionInitialized', handleSessionInitialized)
+
+      // Cleanup generic error handler
+      eventBus.off('*', (type, data) => {
+        if (type === 'error') {
+          handleGenericError(data as any)
+        }
+      })
     }
   })
 
