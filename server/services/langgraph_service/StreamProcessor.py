@@ -231,19 +231,34 @@ class StreamProcessor:
                 if self.last_streaming_tool_call_id:
                     args_text = tool_call_chunk.get('args')
                     
-                    # Validate JSON before sending
+                    # Validate and clean JSON before sending
                     if args_text:
                         try:
+                            # Clean the JSON by removing common malformed endings
+                            cleaned_args = args_text.strip()
+                            
+                            # Remove various malformed endings
+                            while cleaned_args.endswith('});') or cleaned_args.endswith('});'):
+                                if cleaned_args.endswith('});'):
+                                    cleaned_args = cleaned_args[:-3]
+                                elif cleaned_args.endswith('});'):
+                                    cleaned_args = cleaned_args[:-2]
+                                else:
+                                    break
+                            
+                            # Also remove trailing semicolons and other common issues
+                            cleaned_args = cleaned_args.rstrip(';').strip()
+                            
                             # Try to parse as JSON to validate
-                            json.loads(args_text)
-                            print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={args_text}')
+                            json.loads(cleaned_args)
+                            print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={cleaned_args}')
                             
                             await self.websocket_service(
                                 self.session_id,
                                 {
                                     'type': 'tool_call_arguments',
                                     'id': self.last_streaming_tool_call_id,
-                                    'text': args_text,
+                                    'text': cleaned_args,
                                 },
                             )
                         except json.JSONDecodeError as e:

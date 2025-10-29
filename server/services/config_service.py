@@ -86,7 +86,7 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     },
     'gemini': {
         'models': {
-            'gemini-2.5-flash-image-preview': {'type': 'image', 'supports_input_images': True, 'max_input_images': 3},
+            'gemini-2.0-flash-exp': {'type': 'image', 'supports_input_images': True, 'max_input_images': 3},
         },
         'api_key': '',
         'is_custom': True,

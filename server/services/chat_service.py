@@ -75,7 +75,6 @@ async def handle_chat(data: Dict[str, Any]) -> None:
         await db_service.create_chat_session(session_id, model, provider, canvas_id, (prompt[:200] if isinstance(prompt, str) else ''))
         print(f"✅ Chat session ensured: {session_id} for canvas: {canvas_id}")
         # Small delay to ensure session is committed before StreamProcessor runs
-        import asyncio
         await asyncio.sleep(0.1)
     except Exception as e:
         print(f"⚠️ Error ensuring chat session: {e}")

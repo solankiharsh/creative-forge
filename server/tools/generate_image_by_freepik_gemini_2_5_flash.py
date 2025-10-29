@@ -22,7 +22,7 @@ class GenerateImageByFreepikGemini25FlashInputSchema(BaseModel):
 
 @tool(
     "generate_image_by_freepik_gemini_2_5_flash",
-    description="Generate high-quality images using Google's Gemini 2.5 Flash Image Preview model via Freepik API. This cutting-edge model produces stunning, detailed images from text descriptions with optional reference image support for style guidance. Perfect for creative projects, marketing materials, and professional content. Supports aspect ratios: 1:1, 16:9, 4:3, 3:4, 9:16. Can use reference images for enhanced control. Fast generation (typically 20-40 seconds).",
+    description="Generate high-quality images using Google's Gemini 2.0 Flash Experimental model via Freepik API. This cutting-edge model produces stunning, detailed images from text descriptions with optional reference image support for style guidance. Perfect for creative projects, marketing materials, and professional content. Supports aspect ratios: 1:1, 16:9, 4:3, 3:4, 9:16. Can use reference images for enhanced control. Fast generation (typically 20-40 seconds).",
     args_schema=GenerateImageByFreepikGemini25FlashInputSchema,
 )
 async def generate_image_by_freepik_gemini_2_5_flash(
@@ -33,9 +33,9 @@ async def generate_image_by_freepik_gemini_2_5_flash(
     reference_images: Optional[List[str]] = None,
 ) -> str:
     """
-    Generate an image using Gemini 2.5 Flash via Freepik API
-    
-    This tool leverages Google's advanced Gemini 2.5 Flash Image Preview model
+    Generate an image using Gemini 2.0 Flash via Freepik API
+
+    This tool leverages Google's advanced Gemini 2.0 Flash Experimental model
     through Freepik's API infrastructure. It offers excellent quality with optional
     reference image support for guided generation.
     
