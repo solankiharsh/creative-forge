@@ -114,16 +114,20 @@ async def get_image_info_and_save(
             if isinstance(url, bytes):
                 url = url.decode('utf-8')
             
-            # Validate base64 data
-            if not url.startswith('data:image/'):
-                raise ValueError("Invalid base64 image data URL")
-            
-            # Extract base64 data
-            try:
-                header, data = url.split(',', 1)
-                image_data = base64.b64decode(data)
-            except Exception as e:
-                raise ValueError(f"Invalid base64 data: {e}")
+            # Handle both data URL format and raw base64 string
+            if url.startswith('data:image/'):
+                # Full data URL format: data:image/png;base64,<data>
+                try:
+                    header, data = url.split(',', 1)
+                    image_data = base64.b64decode(data)
+                except Exception as e:
+                    raise ValueError(f"Invalid base64 data URL: {e}")
+            else:
+                # Raw base64 string (from Google API, etc.)
+                try:
+                    image_data = base64.b64decode(url)
+                except Exception as e:
+                    raise ValueError(f"Invalid base64 data: {e}")
         else:
             # Ensure url is a string for URL processing
             if isinstance(url, bytes):

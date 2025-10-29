@@ -41,8 +41,12 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
 
         // Create socket manager instance if not exists
         if (!socketManagerRef.current) {
+          // For local development, use backend port; for production, use BASE_API_URL or origin
+          const serverUrl = BASE_API_URL ||
+            (window.location.hostname === 'localhost' ? 'http://localhost:57988' : window.location.origin)
+
           socketManagerRef.current = new SocketIOManager({
-            serverUrl: BASE_API_URL || window.location.origin,
+            serverUrl,
             autoConnect: false
           })
         }

@@ -128,7 +128,7 @@ class OpenAIImageProvider(ImageProviderBase):
                     mime_type, width, height, extension = await get_image_info_and_save(
                         image_bytes,
                         os.path.join(FILES_DIR, f'{image_id}'),
-                        is_b64=True,
+                        is_b64=False,  # Already decoded to binary data
                     )
                 else:
                     raise Exception("No image data (URL or base64) returned from OpenAI")
