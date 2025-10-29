@@ -221,12 +221,47 @@ def build_tool(wf: Dict[str, Any]) -> BaseTool:
                 mime_type, width, height, filename = output
                 file_id = generate_file_id()
 
-                url = f"/api/file/{filename}"
+                # Upload to Supabase Storage if available (similar to video/image upload)
+                storage_url = None
+                supabase_available = False
+                
+                try:
+                    from services.config_service import FILES_DIR
+                    from services.storage_service import storage_service
+                    
+                    # Read file content for Supabase upload
+                    file_path = os.path.join(FILES_DIR, filename)
+                    if os.path.exists(file_path):
+                        with open(file_path, 'rb') as f:
+                            file_data_bytes = f.read()
+                        
+                        # Upload to Supabase Storage with directory structure
+                        # Use application/octet-stream for video files as Supabase doesn't support video/mp4
+                        upload_content_type = "application/octet-stream" if mime_type.startswith("video/") else mime_type
+                        storage_url = await storage_service.upload_file(
+                            filename,
+                            file_data_bytes,
+                            content_type=upload_content_type,
+                            directory="canvases"  # Organized in canvases/ directory
+                        )
+                        supabase_available = True
+                        logger.info(f"✅ Uploaded ComfyUI {mime_type} to Supabase Storage: {storage_url}")
+                except Exception as e:
+                    logger.warning(f"⚠️ Supabase Storage unavailable for ComfyUI file: {e}")
+                    # Fallback to local storage (only works in development)
+                
+                # Build URL - prioritize Supabase URL
+                if supabase_available and storage_url:
+                    primary_url = storage_url
+                    logger.debug(f"📦 Using Supabase Storage URL for ComfyUI file (globally accessible)")
+                else:
+                    primary_url = f'http://localhost:{DEFAULT_PORT}/api/file/{filename}'
+                    logger.debug(f"📁 Using local storage for ComfyUI file (development mode)")
 
                 file_data = {
                     "mimeType": mime_type,
                     "id": file_id,
-                    "dataURL": url,
+                    "dataURL": primary_url,  # Use Supabase URL if available, local as fallback
                     "created": int(time.time() * 1000),
                 }
 
@@ -251,17 +286,20 @@ def build_tool(wf: Dict[str, Any]) -> BaseTool:
                         },
                         canvas_data=canvas_data.get("data", {}),
                     )
+                    # Ensure video elements are properly typed as embeddable
+                    new_element["type"] = "embeddable"
+
+                # Set element link to the actual URL (Supabase or local)
+                new_element["link"] = primary_url
 
                 canvas_data["data"]["elements"].append(new_element)
                 canvas_data["data"]["files"][file_id] = file_data
-
-                image_url = f"http://localhost:{DEFAULT_PORT}/api/file/{filename}"
 
                 generated_files_info.append(
                     {
                         "element": new_element,
                         "file": file_data,
-                        "url": image_url,
+                        "url": primary_url,  # Use Supabase URL if available
                         "mime_type": mime_type,
                         "filename": filename,
                     }
@@ -289,6 +327,8 @@ def build_tool(wf: Dict[str, Any]) -> BaseTool:
                         canvas_id,
                         {
                             "type": "video_generated",
+                            "session_id": session_id,
+                            "canvas_id": canvas_id,
                             "element": file_info["element"],
                             "file": file_info["file"],
                             "video_url": file_info["url"],

@@ -47,10 +47,19 @@ async def save_canvas(id: str, request: Request):
 
 @router.post("/{id}/rename")
 async def rename_canvas(id: str, request: Request):
-    data = await request.json()
-    name = data.get('name')
-    await db_service.rename_canvas(id, name)
-    return {"id": id}
+    try:
+        data = await request.json()
+        name = data.get('name')
+        
+        if not name:
+            raise HTTPException(status_code=400, detail="Name is required")
+        
+        await db_service.rename_canvas(id, name)
+        logger.info(f"Canvas {id} renamed to: {name}")
+        return {"id": id, "name": name}
+    except Exception as e:
+        logger.error(f"Failed to rename canvas {id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to rename canvas: {str(e)}")
 
 
 @router.delete("/{id}/delete")
