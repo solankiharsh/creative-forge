@@ -1135,6 +1135,22 @@ async def generate_template_asset(template_id: str, request: Request):
         environment = os.getenv('ENVIRONMENT', 'dev')
         is_local = environment in ['local', 'development']
         
+        # 🎯 Get proper URL (Supabase Storage if available) - BEFORE saving to DB
+        from services.storage_service import storage_service
+        storage_url = None
+        image_url = f"/api/file/{filename}"  # Default fallback
+        
+        try:
+            # get_public_url is NOT async and expects full path
+            image_url = storage_service.get_public_url(f"canvases/{filename}")
+            storage_url = image_url
+            print(f"✅ Supabase Storage URL: {storage_url}")
+        except Exception as e:
+            # Fallback to local URL
+            print(f"⚠️ Supabase URL failed, using local fallback: {e}")
+            image_url = f"/api/file/{filename}"
+            storage_url = None
+        
         if is_local:
             # LOCAL: Save without storage URL (original behavior)
             await db_service.save_template_asset(
@@ -1176,19 +1192,6 @@ async def generate_template_asset(template_id: str, request: Request):
             )
         
         print(f"✅ Generated and saved: {filename}")
-        
-        # 🎯 Get proper URL (Supabase Storage if available)
-        from services.storage_service import storage_service
-        try:
-            # get_public_url is NOT async and expects full path
-            image_url = storage_service.get_public_url(f"canvases/{filename}")
-            storage_url = image_url
-            print(f"✅ Supabase Storage URL: {storage_url}")
-        except Exception as e:
-            # Fallback to local URL
-            print(f"⚠️ Supabase URL failed, using local fallback: {e}")
-            image_url = f"/api/file/{filename}"
-            storage_url = None
         
         return {
             "status": "success",
