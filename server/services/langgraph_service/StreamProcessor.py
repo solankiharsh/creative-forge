@@ -237,41 +237,30 @@ class StreamProcessor:
                             # Clean the JSON by removing common malformed endings
                             cleaned_args = args_text.strip()
                             
-                            # Remove various malformed endings
-                            while cleaned_args.endswith('});') or cleaned_args.endswith('});'):
-                                if cleaned_args.endswith('});'):
-                                    cleaned_args = cleaned_args[:-3]
-                                elif cleaned_args.endswith('});'):
-                                    cleaned_args = cleaned_args[:-2]
-                                else:
-                                    break
-                            
-                            # Also remove trailing semicolons and other common issues
-                            cleaned_args = cleaned_args.rstrip(';').strip()
+                            # Remove trailing semicolons and closing braces/parentheses
+                            cleaned_args = cleaned_args.rstrip(';)}').strip()
                             
                             # Try to parse as JSON to validate
-                            json.loads(cleaned_args)
-                            print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={cleaned_args}')
+                            parsed_json = json.loads(cleaned_args)
                             
-                            await self.websocket_service(
-                                self.session_id,
-                                {
-                                    'type': 'tool_call_arguments',
-                                    'id': self.last_streaming_tool_call_id,
-                                    'text': cleaned_args,
-                                },
-                            )
+                            # Only send if it's valid JSON and contains actual data
+                            if parsed_json and isinstance(parsed_json, dict):
+                                print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={cleaned_args}')
+                                
+                                await self.websocket_service(
+                                    self.session_id,
+                                    {
+                                        'type': 'tool_call_arguments',
+                                        'id': self.last_streaming_tool_call_id,
+                                        'text': cleaned_args,
+                                    },
+                                )
+                            else:
+                                print(f'🟠 Skipping invalid JSON structure: {cleaned_args[:100]}...')
                         except json.JSONDecodeError as e:
                             print(f'🟠 Invalid JSON in tool call arguments: {e}')
                             print(f'🟠 Malformed args_text: {args_text[:200]}...')
-                            # Send error message instead of malformed JSON
-                            await self.websocket_service(
-                                self.session_id,
-                                {
-                                    'type': 'error',
-                                    'message': 'Invalid tool call arguments - skipping malformed JSON',
-                                },
-                            )
+                            # Don't send anything to frontend if JSON is invalid
                     else:
                         print('🟠 Empty args_text in tool call chunk')
                 else:
