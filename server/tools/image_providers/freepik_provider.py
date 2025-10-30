@@ -69,13 +69,20 @@ class FreepikImageProvider(ImageProviderBase):
         freepik_aspect_ratio = self._map_aspect_ratio(aspect_ratio)
 
         # Generate image using Seedream service
-        result = await self.seedream_service.generate_image(
-            prompt=prompt,
-            aspect_ratio=freepik_aspect_ratio,
-            guidance_scale=2.5,
-            seed=None,
-            reference_images=input_images if input_images else None,
-        )
+        try:
+            result = await self.seedream_service.generate_image(
+                prompt=prompt,
+                aspect_ratio=freepik_aspect_ratio,
+                guidance_scale=2.5,
+                seed=None,
+                reference_images=input_images if input_images else None,
+            )
+        except Exception as e:
+            error_msg = str(e)
+            if "HTTP 429" in error_msg or "free trial usage limit" in error_msg.lower():
+                raise Exception(f"Freepik Seedream v4 service hit its free trial usage limit (HTTP 429) - meaning it can't generate more images right now. Please try using Google Gemini 2.5 Flash or Imagen 4 instead.")
+            else:
+                raise e
 
         result_urls = result.get('result_urls', [])
         if not result_urls:
@@ -106,11 +113,18 @@ class FreepikImageProvider(ImageProviderBase):
         print(f"🎨 Generating image with Freepik Imagen3: {prompt[:100]}...")
 
         # Generate image using Imagen service
-        result = await self.imagen_service.generate_image(
-            prompt=prompt,
-            num_images=1,
-            aspect_ratio=aspect_ratio,
-        )
+        try:
+            result = await self.imagen_service.generate_image(
+                prompt=prompt,
+                num_images=1,
+                aspect_ratio=aspect_ratio,
+            )
+        except Exception as e:
+            error_msg = str(e)
+            if "HTTP 429" in error_msg or "free trial usage limit" in error_msg.lower():
+                raise Exception(f"Freepik Imagen3 service hit its free trial usage limit (HTTP 429) - meaning it can't generate more images right now. Please try using Google Gemini 2.5 Flash or Imagen 4 instead.")
+            else:
+                raise e
 
         result_urls = result.get('result_urls', [])
         if not result_urls:

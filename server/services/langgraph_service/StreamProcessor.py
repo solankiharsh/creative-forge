@@ -240,6 +240,11 @@ class StreamProcessor:
                             # Remove trailing semicolons and closing braces/parentheses
                             cleaned_args = cleaned_args.rstrip(';)}').strip()
                             
+                            # Handle specific case of extra closing brace
+                            if cleaned_args.endswith('}') and cleaned_args.count('{') < cleaned_args.count('}'):
+                                # Remove the extra closing brace
+                                cleaned_args = cleaned_args[:-1].strip()
+                            
                             # Try to parse as JSON to validate
                             parsed_json = json.loads(cleaned_args)
                             
