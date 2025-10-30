@@ -463,6 +463,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           })
         )
       }
+
+      // Check if this is the last tool call result and clear pending state
+      console.log('🔧 Tool call result received, checking if we should clear pending state')
+      // Note: We don't clear pending here as the 'done' event should handle it
     },
     [canvasId, sessionId]
   )
@@ -539,10 +543,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const handleDone = useCallback(
     (data: TEvents['Socket::Session::Done']) => {
+      console.log('🎯 handleDone called with data:', data, 'current sessionId:', sessionId)
       if (data.session_id && data.session_id !== sessionId) {
+        console.log('🎯 handleDone: session_id mismatch, ignoring')
         return
       }
 
+      console.log('🎯 handleDone: clearing pending state')
       setPending(false)
       scrollToBottom()
 
@@ -655,6 +662,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
     // Handle generic error messages from backend
     eventBus.on('*', (type, data) => {
+      console.log('🔍 Event received:', type, data)
       if (type === 'error') {
         handleGenericError(data as any)
       }

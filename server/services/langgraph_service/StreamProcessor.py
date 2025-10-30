@@ -85,7 +85,7 @@ class StreamProcessor:
             await self._handle_chunk(chunk)
 
         # send done event
-        await self.websocket_service(self.session_id, {'type': 'done'})
+        await self.websocket_service(self.session_id, {'type': 'done', 'session_id': self.session_id})
 
     async def _handle_chunk(self, chunk: Any) -> None:
         # print('👇chunk', chunk)
