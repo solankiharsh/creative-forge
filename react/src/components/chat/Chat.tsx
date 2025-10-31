@@ -825,7 +825,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
         <ScrollArea className='h-[calc(100vh-45px)]' viewportRef={scrollRef}>
           {messages.length > 0 ? (
-            <div className='flex flex-col flex-1 px-4 pb-50 pt-15'>
+            <div className='flex flex-col flex-1 px-4 pb-50 pt-15 w-full max-w-full overflow-x-hidden'>
               {/* Messages */}
               {messages.map((message, idx) => (
                 <div key={`${idx}`} className='flex flex-col gap-4 mb-2'>

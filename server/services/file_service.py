@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Optional, Dict, List, Union
 from fastapi import HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 import os
 
 
@@ -156,94 +156,125 @@ class FileService:
 
         return file_path
 
-    def serve_file(self, filename: str) -> FileResponse:
+    async def serve_file(self, filename: str) -> FileResponse:
         """
         Serve a file with proper validation and security checks
+        Uses Supabase Storage by default, local files only when ENVIRONMENT=local
 
         Args:
             filename: The name of the file to serve
 
         Returns:
-            FileResponse with the requested file
+            FileResponse or RedirectResponse with the requested file
 
         Raises:
             HTTPException: If file not found or access denied
         """
+        # Check environment - use local only when explicitly set to local/development
+        environment = os.getenv('ENVIRONMENT', 'dev')
+        is_local = environment in ['local', 'development']
+        
+        if is_local:
+            # LOCAL environment: Use local files only
+            try:
+                # Validate and get the file path
+                file_path = self.validate_file_path(filename)
+                
+                logger.info(f"🔍 [LOCAL] Attempting to serve file: {filename}")
+                logger.info(f"📁 Full file path: {file_path}")
+
+                # Check if file exists
+                if not file_path.exists():
+                    logger.warning(f"❌ [LOCAL] File not found: {filename}")
+                    raise HTTPException(status_code=404, detail="File not found")
+
+                # Get content type
+                content_type = self.get_content_type(filename)
+                
+                # Create file response
+                response = FileResponse(
+                    file_path, media_type=content_type, filename=filename
+                )
+
+                # Add security and caching headers
+                cache_duration = 86400 if content_type and content_type.startswith('image/') else 3600
+                
+                response.headers.update(
+                    {
+                        "Cache-Control": f"public, max-age={cache_duration}, immutable",
+                        "ETag": f'"{hashlib.md5(str(file_path.stat().st_mtime).encode()).hexdigest()}"',
+                        "Last-Modified": time.strftime(
+                            '%a, %d %b %Y %H:%M:%S GMT',
+                            time.gmtime(file_path.stat().st_mtime),
+                        ),
+                        "X-Content-Type-Options": "nosniff",
+                        "X-Frame-Options": "DENY",
+                    }
+                )
+
+                logger.info(f"✅ [LOCAL] Successfully served file: {filename}")
+                return response
+
+            except HTTPException:
+                raise
+            except Exception as e:
+                logger.error(f"❌ [LOCAL] Error serving file {filename}: {str(e)}")
+                raise HTTPException(status_code=500, detail="Internal server error")
+        
+        # DEV/PROD environment: Use Supabase Storage by default
         try:
-            # Validate and get the file path
+            from services.storage_service import storage_service
+            
+            # Try Supabase Storage first (default)
+            storage_path = f"canvases/{filename}"
+            try:
+                file_exists = await storage_service.file_exists(storage_path)
+                
+                if file_exists:
+                    storage_url = storage_service.get_public_url(storage_path)
+                    logger.debug(f"✅ [SUPABASE] File found: {filename}")
+                    return RedirectResponse(url=storage_url, status_code=307)
+                else:
+                    logger.debug(f"ℹ️ [SUPABASE] File not in storage: {filename}, checking local...")
+            except Exception as e:
+                logger.debug(f"⚠️ [SUPABASE] Storage check failed for {filename}: {e}, checking local...")
+            
+            # Fallback to local file if Supabase doesn't have it
             file_path = self.validate_file_path(filename)
             
-            logger.info(f"🔍 Attempting to serve file: {filename}")
-            logger.info(f"📁 Full file path: {file_path}")
-            logger.info(f"📂 User data directory: {self.user_data_dir}")
-            logger.info(f"📂 Directory exists: {self.user_data_dir.exists()}")
-
-            # Check if file exists
-            if not file_path.exists():
-                logger.warning(f"❌ File not found: {filename}")
-                logger.info(f"🔍 Looking for file at: {file_path}")
-                
-                # List all files in the directory for debugging
-                if self.user_data_dir.exists():
-                    available_files = list(self.user_data_dir.iterdir())
-                    logger.info(f"📋 Available files in directory ({len(available_files)}):")
-                    for i, available_file in enumerate(available_files[:10]):  # Show first 10 files
-                        logger.info(f"   {i+1}. {available_file.name} ({'dir' if available_file.is_dir() else 'file'})")
-                    if len(available_files) > 10:
-                        logger.info(f"   ... and {len(available_files) - 10} more files")
-                else:
-                    logger.error(f"❌ User data directory does not exist: {self.user_data_dir}")
-                
-                raise HTTPException(status_code=404, detail="File not found")
-
-            # Get content type
-            content_type = self.get_content_type(filename)
-            logger.info(f"📄 Content type: {content_type}")
-
-            # Create file response
-            response = FileResponse(
-                file_path, media_type=content_type, filename=filename
-            )
-
-            # Add security and caching headers
-            # ✅ OPTIMIZATION: Aggressive caching for images (24 hours)
-            # Images are immutable (unique file IDs), safe to cache long-term
-            cache_duration = 86400 if content_type.startswith('image/') else 3600
-            
-            response.headers.update(
-                {
-                    "Cache-Control": f"public, max-age={cache_duration}, immutable",  # Aggressive caching
-                    "ETag": f'"{hashlib.md5(str(file_path.stat().st_mtime).encode()).hexdigest()}"',
-                    "Last-Modified": time.strftime(
-                        '%a, %d %b %Y %H:%M:%S GMT',
-                        time.gmtime(file_path.stat().st_mtime),
-                    ),
+            if file_path.exists():
+                logger.debug(f"📁 [FALLBACK] Serving from local: {filename}")
+                content_type = self.get_content_type(filename)
+                response = FileResponse(
+                    file_path, media_type=content_type, filename=filename
+                )
+                cache_duration = 86400 if content_type and content_type.startswith('image/') else 3600
+                response.headers.update({
+                    "Cache-Control": f"public, max-age={cache_duration}, immutable",
                     "X-Content-Type-Options": "nosniff",
                     "X-Frame-Options": "DENY",
-                }
-            )
-
-            logger.info(f"✅ Successfully served file: {filename}")
-            return response
-
+                })
+                return response
+            else:
+                logger.error(f"❌ [SUPABASE] File not found in storage or local: {filename}")
+                raise HTTPException(status_code=404, detail="File not found")
+                
         except HTTPException:
-            # Re-raise HTTP exceptions
             raise
         except Exception as e:
-            # Log unexpected errors and return generic error
-            logger.error(f"❌ Error serving file {filename}: {str(e)}")
+            logger.error(f"❌ [SUPABASE] Error serving file {filename}: {str(e)}")
             raise HTTPException(status_code=500, detail="Internal server error")
 
-    def handle_serve_file_request(self, file_path: str) -> FileResponse:
+    async def handle_serve_file_request(self, file_path: str) -> FileResponse:
         """
         Handle /api/serve_file?file_path=... requests
-        Serves actual generated files from the user_data directory
+        Uses Supabase Storage by default, local files only when ENVIRONMENT=local
 
         Args:
             file_path: The file path from the query parameter (may be URL encoded)
 
         Returns:
-            FileResponse with the requested file
+            FileResponse or RedirectResponse with the requested file
         """
         import urllib.parse
         
@@ -252,73 +283,15 @@ class FileService:
         
         # Extract filename from file_path - handle various path formats
         filename = Path(decoded_path).name
-        logger.info(f"🔍 Handling serve_file request:")
-        logger.info(f"   📥 Original file_path: {file_path}")
-        logger.info(f"   🔓 URL decoded path: {decoded_path}")
-        logger.info(f"   📄 Extracted filename: {filename}")
-
+        
         # Check if this is a placeholder request (for template/demo images only)
         if filename in self.placeholder_mapping:
             mapped_filename = self.placeholder_mapping[filename]
-            logger.info(f"📋 Placeholder mapping found (template): {filename} -> {mapped_filename}")
-            
-            # Verify the mapped file exists before using it
-            mapped_file_path = self.user_data_dir / mapped_filename
-            if mapped_file_path.exists():
-                logger.info(f"✅ Using mapped template file: {mapped_filename}")
-                filename = mapped_filename
-            else:
-                logger.warning(f"⚠️ Mapped template file doesn't exist: {mapped_filename}")
-                # For template files, we can fall back to any available image
-                available_images = [f for f in self.user_data_dir.iterdir() 
-                                  if f.is_file() and f.suffix.lower() in ['.png', '.jpg', '.jpeg', '.gif', '.webp']]
-                
-                if available_images:
-                    fallback_file = available_images[0]
-                    logger.info(f"🔄 Using fallback file for template: {fallback_file.name}")
-                    filename = fallback_file.name
-        else:
-            # For actual generated files, check if they exist directly
-            direct_file_path = self.user_data_dir / filename
-            logger.info(f"🔍 Looking for generated file: {filename}")
-            logger.info(f"📁 Full path: {direct_file_path}")
-            
-            if direct_file_path.exists():
-                logger.info(f"✅ Generated file exists: {filename}")
-            else:
-                logger.error(f"❌ Generated file not found: {filename}")
-                logger.info(f"🔍 Checking directory contents...")
-                
-                # List all files in the directory for debugging
-                try:
-                    all_files = list(self.user_data_dir.iterdir())
-                    image_files = [f for f in all_files if f.is_file() and f.suffix.lower() in ['.png', '.jpg', '.jpeg', '.gif', '.webp']]
-                    
-                    logger.info(f"📊 Directory status:")
-                    logger.info(f"   📂 Directory: {self.user_data_dir}")
-                    logger.info(f"   📂 Directory exists: {self.user_data_dir.exists()}")
-                    logger.info(f"   📊 Total files: {len(all_files)}")
-                    logger.info(f"   🖼️ Image files: {len(image_files)}")
-                    
-                    if image_files:
-                        logger.info(f"📋 Available image files:")
-                        for i, f in enumerate(image_files[:10]):
-                            logger.info(f"   {i+1}. {f.name} ({f.stat().st_size} bytes)")
-                        if len(image_files) > 10:
-                            logger.info(f"   ... and {len(image_files) - 10} more files")
-                    else:
-                        logger.error(f"❌ No image files found in directory!")
-                        logger.info(f"📋 All files in directory:")
-                        for i, f in enumerate(all_files[:10]):
-                            logger.info(f"   {i+1}. {f.name} ({'dir' if f.is_dir() else 'file'})")
-                        
-                except Exception as e:
-                    logger.error(f"❌ Error listing directory: {e}")
-
-        logger.info(f"🎯 Final filename to serve: {filename}")
+            logger.debug(f"📋 Placeholder mapping: {filename} -> {mapped_filename}")
+            filename = mapped_filename
         
-        # Serve the file
-        return self.serve_file(filename)
+        # Serve the file (will use Supabase by default or local based on ENVIRONMENT)
+        return await self.serve_file(filename)
 
     def list_available_files(self) -> List[Dict[str, Union[str, int, float]]]:
         """

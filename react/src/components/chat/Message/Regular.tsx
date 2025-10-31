@@ -65,13 +65,15 @@ const MessageRegular: React.FC<MessageRegularProps> = ({
     <>
       {message.role === 'user' ? (
         <div className="flex justify-end mb-4">
-          <div className="bg-primary text-primary-foreground rounded-xl rounded-br-md px-4 py-3 text-left max-w-[300px] w-fit flex flex-col">
+          <div className="bg-primary text-primary-foreground rounded-xl rounded-br-md px-4 py-3 text-left max-w-[80%] sm:max-w-[600px] w-fit flex flex-col break-words" style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
             <Markdown>{markdownText}</Markdown>
           </div>
         </div>
       ) : (
-        <div className="text-gray-800 dark:text-gray-200 text-left items-start mb-4 flex flex-col">
-          <Markdown>{markdownText}</Markdown>
+        <div className="text-gray-800 dark:text-gray-200 text-left items-start mb-4 flex flex-col break-words max-w-full" style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+          <div className="w-full max-w-full">
+            <Markdown>{markdownText}</Markdown>
+          </div>
         </div>
       )}
     </>

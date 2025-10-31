@@ -22,7 +22,7 @@ import {
   X,
   MessageCirclePlus,
 } from 'lucide-react'
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react'
 import {
   browseFolderApi,
   getMediaFilesApi,
@@ -74,8 +74,13 @@ interface FileDetails extends FileSystemItem {
   }
 }
 
+// Cache for metadata results to prevent duplicate requests
+const metadataCache = new Map<string, { modelInfo: string | null; timestamp: number }>()
+const METADATA_CACHE_TTL = 5 * 60 * 1000 // 5 minutes
+const LOADING_SET = new Set<string>() // Track files currently being loaded
+
 // ImageModelBadge component: asynchronously display model information for PNG images
-function ImageModelBadge({
+const ImageModelBadge = memo(function ImageModelBadge({
   filePath,
   fileName,
   variant = 'grid',
@@ -87,17 +92,35 @@ function ImageModelBadge({
   const [modelInfo, setModelInfo] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
+  // Memoize cache key and imageUrl to prevent unnecessary re-renders
+  const cacheKey = useMemo(() => `${filePath}:${fileName}`, [filePath, fileName])
+  const imageUrl = useMemo(() =>
+    filePath.startsWith('http') ? filePath : getFileServiceUrl(filePath),
+    [filePath]
+  )
+
   useEffect(() => {
     // Only process PNG files
     if (!fileName.toLowerCase().endsWith('.png')) {
       return
     }
 
+    // Check cache first
+    const cached = metadataCache.get(cacheKey)
+    if (cached && Date.now() - cached.timestamp < METADATA_CACHE_TTL) {
+      setModelInfo(cached.modelInfo)
+      return
+    }
+
+    // Prevent duplicate concurrent requests for the same file
+    if (LOADING_SET.has(cacheKey)) {
+      return
+    }
+
     const loadModelInfo = async () => {
+      LOADING_SET.add(cacheKey)
       setIsLoading(true)
       try {
-        // Use the URL directly if it's already a full URL (Supabase), otherwise use getFileServiceUrl
-        const imageUrl = filePath.startsWith('http') ? filePath : getFileServiceUrl(filePath)
         const result = await readPNGMetadata(imageUrl)
         if (result.success && result.has_metadata) {
           // Try to extract model information, priority order
@@ -119,6 +142,21 @@ function ImageModelBadge({
             if (metadata[key]) {
               extractedModel = metadata[key]
               break
+            }
+          }
+
+          // If no direct model field, try to build from provider + model
+          if (!extractedModel) {
+            const provider = metadata['provider'] || metadata['Provider']
+            const model = metadata['model'] || metadata['Model']
+
+            if (provider && model) {
+              // Build model name from provider and model
+              extractedModel = `${provider}/${model}`
+            } else if (provider) {
+              extractedModel = provider
+            } else if (model) {
+              extractedModel = model
             }
           }
 
@@ -159,17 +197,33 @@ function ImageModelBadge({
             cleanModel = cleanModel.replace(/\.(ckpt|safetensors|pt|pth)$/i, '')
 
             setModelInfo(cleanModel)
+            // Cache the result
+            metadataCache.set(cacheKey, { modelInfo: cleanModel, timestamp: Date.now() })
+          } else {
+            // Cache null result too to prevent retrying
+            metadataCache.set(cacheKey, { modelInfo: null, timestamp: Date.now() })
           }
+        } else {
+          // Cache null result if no metadata found
+          metadataCache.set(cacheKey, { modelInfo: null, timestamp: Date.now() })
         }
       } catch (error) {
         console.error('Error loading model info for', fileName, error)
+        // Cache error result to prevent retrying failed requests
+        metadataCache.set(cacheKey, { modelInfo: null, timestamp: Date.now() })
       } finally {
         setIsLoading(false)
+        LOADING_SET.delete(cacheKey)
       }
     }
 
     loadModelInfo()
-  }, [filePath, fileName])
+
+    // Cleanup: remove from loading set if component unmounts
+    return () => {
+      LOADING_SET.delete(cacheKey)
+    }
+  }, [cacheKey, imageUrl])
 
   if (!fileName.toLowerCase().endsWith('.png')) {
     return null
@@ -208,7 +262,7 @@ function ImageModelBadge({
       <span title={modelInfo}>{modelInfo}</span>
     </div>
   )
-}
+})
 
 export default function MaterialManager() {
   const [currentPath, setCurrentPath] = useState<string>('')
@@ -549,14 +603,30 @@ export default function MaterialManager() {
         }
 
         // If it is a PNG file, get metadata information
-        if (file.path.toLowerCase().endsWith('.png')) {
+        if (file.path.toLowerCase().endsWith('.png') || file.name.toLowerCase().endsWith('.png')) {
           try {
             // Use the URL directly if it's already a full URL (Supabase), otherwise use getFileServiceUrl
             const imageUrl = file.url || (file.path.startsWith('http') ? file.path : getFileServiceUrl(file.path))
             const pngMetadata = await readPNGMetadata(imageUrl)
             fileDetails.pngMetadata = pngMetadata
+
+            // Log metadata extraction result for debugging
+            if (pngMetadata.success && pngMetadata.has_metadata) {
+              console.log(`✅ Metadata extracted for ${file.name}:`, Object.keys(pngMetadata.metadata))
+            } else if (pngMetadata.success && !pngMetadata.has_metadata) {
+              console.log(`ℹ️ No metadata found in ${file.name}`)
+            } else {
+              console.warn(`⚠️ Failed to extract metadata from ${file.name}:`, pngMetadata.error)
+            }
           } catch (error) {
             console.error('Failed to get PNG metadata:', error)
+            // Still set metadata with error info so UI can handle it
+            fileDetails.pngMetadata = {
+              success: false,
+              metadata: {},
+              has_metadata: false,
+              error: error instanceof Error ? error.message : 'Unknown error'
+            }
           }
         }
       }
@@ -787,9 +857,9 @@ export default function MaterialManager() {
           >
             <div className="aspect-square bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 flex items-center justify-center overflow-hidden relative">
               {/* Model Badge for images with model info */}
-              {file.model_info ? (
-                <div className="absolute top-2 left-2 z-10 bg-blue-500 text-white text-xs px-2 py-1 rounded-full font-medium">
-                  {file.model_info.provider}
+              {file.model_info?.provider ? (
+                <div className="absolute top-2 left-2 z-10 bg-blue-500 text-white text-xs px-2 py-1 rounded-full font-medium truncate max-w-[calc(100%-1rem)]" title={file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}>
+                  {file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}
                 </div>
               ) : (
                 <ImageModelBadge filePath={file.url || file.path} fileName={file.name} />
@@ -864,17 +934,21 @@ export default function MaterialManager() {
             onClick={() => handleFileClick(file)}
           >
             <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0 relative">
-              {/* Model Badge for PNG images in list view */}
-              {file.type === 'image' &&
-                file.name.toLowerCase().endsWith('.png') && (
-                  <div className="absolute -top-1 -right-1 z-10">
-                    <ImageModelBadge
-                      filePath={file.url || file.path}
-                      fileName={file.name}
-                      variant="list"
-                    />
-                  </div>
-                )}
+              {/* Model Badge for images in list view */}
+              {file.type === 'image' && file.model_info?.provider ? (
+                <div className="absolute -top-1 -right-1 z-10 bg-blue-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-medium truncate max-w-[calc(100%-0.25rem)]" title={file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}>
+                  {file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}
+                </div>
+              ) : file.type === 'image' &&
+                file.name.toLowerCase().endsWith('.png') ? (
+                <div className="absolute -top-1 -right-1 z-10">
+                  <ImageModelBadge
+                    filePath={file.url || file.path}
+                    fileName={file.name}
+                    variant="list"
+                  />
+                </div>
+              ) : null}
 
               {file.type === 'image' ? (
                 <img

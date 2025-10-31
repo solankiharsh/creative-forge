@@ -22,7 +22,7 @@ async def serve_file(filename: str, request: Request):
     Returns:
         FileResponse with the requested file
     """
-    return file_service.serve_file(filename)
+    return await file_service.serve_file(filename)
 
 
 # Additional endpoint for backward compatibility with existing canvas data
@@ -32,7 +32,7 @@ async def serve_file_legacy(filename: str, request: Request):
     Legacy endpoint for backward compatibility
     Maps to the same functionality as the main endpoint
     """
-    return file_service.serve_file(filename)
+    return await file_service.serve_file(filename)
 
 
 # Handle the /api/serve_file requests that the frontend is making
@@ -42,4 +42,4 @@ async def serve_file_query(file_path: str, request: Request):
     Handle /api/serve_file?file_path=... requests
     Maps placeholder names to actual files
     """
-    return file_service.handle_serve_file_request(file_path)
+    return await file_service.handle_serve_file_request(file_path)
