@@ -14,14 +14,66 @@ type MarkdownProps = {
 const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
   console.log('🔍 Markdown: RENDERED! children:', children, 'type:', typeof children)
   const { excalidrawAPI } = useCanvas()
-  const files = excalidrawAPI?.getFiles()
-  const filesArray = Object.keys(files || {}).map((key) => ({
-    id: key,
-    url: files![key].dataURL,
-  }))
-
   const { t } = useTranslation()
   const [isThinkExpanded, setIsThinkExpanded] = useState(false)
+
+  // Extract filename from URL
+  const extractFilename = (url: string): string | null => {
+    try {
+      // Handle different URL formats:
+      // 1. Supabase URLs: https://.../canvases/filename.png
+      // 2. API URLs: /api/serve_file?file_path=.../filename.png or /api/file/filename.png
+      // 3. Direct paths: filename.png
+
+      // Extract from Supabase URLs
+      const supabaseMatch = url.match(/canvases\/([^/?]+)/)
+      if (supabaseMatch) return supabaseMatch[1]
+
+      // Extract from API URLs
+      const apiFileMatch = url.match(/\/api\/file\/([^/?]+)/)
+      if (apiFileMatch) return apiFileMatch[1]
+
+      // Extract from serve_file query params
+      const serveFileMatch = url.match(/file_path=.*?([^/]+\.(png|jpg|jpeg|gif|webp))/i)
+      if (serveFileMatch) return serveFileMatch[1]
+
+      // Extract from path ending
+      const pathMatch = url.match(/([^/]+\.(png|jpg|jpeg|gif|webp))(?:\?|$)/i)
+      if (pathMatch) return pathMatch[1]
+
+      return null
+    } catch {
+      return null
+    }
+  }
+
+  // Find element ID from image URL
+  const findElementIdFromImageUrl = (imageUrl: string): string | undefined => {
+    if (!excalidrawAPI) return undefined
+
+    const files = excalidrawAPI.getFiles() || {}
+    const elements = excalidrawAPI.getSceneElements() || []
+    const filename = extractFilename(imageUrl)
+
+    if (!filename) return undefined
+
+    // Find file ID by matching filename
+    const fileId = Object.keys(files).find((key) => {
+      const file = files[key]
+      return key === filename ||
+        (typeof file.dataURL === 'string' && extractFilename(file.dataURL) === filename) ||
+        (typeof file.dataURL === 'string' && file.dataURL.includes(filename))
+    })
+
+    if (!fileId) return undefined
+
+    // Find element ID by matching fileId
+    const imageElement = elements.find(
+      (el) => el.type === 'image' && (el as any).fileId === fileId
+    )
+
+    return imageElement?.id
+  }
 
   // Main function to process think tags
   const processThinkTags = (content: string) => {
@@ -118,23 +170,30 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
 
     ol: ({ node, children, ...props }) => {
       return (
-        <ol className="list-decimal list-inside ml-1" {...props}>
+        <ol className="list-decimal ml-4 space-y-1 break-words" {...props}>
           {children}
         </ol>
       )
     },
     li: ({ node, children, ...props }) => {
       return (
-        <li className="py-1 [&>p]:inline [&>p]:m-0" {...props}>
+        <li className="py-1 break-words [&>p]:m-0 [&>p]:inline" style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }} {...props}>
           {children}
         </li>
       )
     },
     ul: ({ node, children, ...props }) => {
       return (
-        <ul className="list-disc list-inside ml-1" {...props}>
+        <ul className="list-disc ml-4 space-y-1 break-words" {...props}>
           {children}
         </ul>
+      )
+    },
+    p: ({ node, children, ...props }) => {
+      return (
+        <p className="mb-2 last:mb-0 break-words whitespace-pre-wrap" style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }} {...props}>
+          {children}
+        </p>
       )
     },
     strong: ({ node, children, ...props }) => {
@@ -227,7 +286,7 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
         console.log('🔍 Markdown: Fixed https://api.file/ URL to:', imageSrc)
       }
 
-      const id = filesArray.find((file) => imageSrc?.includes(file.url))?.id
+      const id = findElementIdFromImageUrl(imageSrc || '')
 
       // check if the image is a video
       const isVideo = props.alt && props.alt.includes('video_id:')
@@ -263,11 +322,12 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
 
       return (
         <PhotoView src={imageSrc}>
-          <span className="group block relative overflow-hidden rounded-md my-2 last:mb-4">
+          <span className="group block relative overflow-hidden rounded-md my-2 last:mb-4 max-w-full">
             <img
-              className="cursor-pointer group-hover:scale-105 transition-transform duration-300"
+              className="cursor-pointer group-hover:scale-105 transition-transform duration-300 max-w-full h-auto"
               {...props}
               src={imageSrc}
+              style={{ maxWidth: '100%', height: 'auto' }}
             />
 
             {id && (
@@ -287,7 +347,7 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
       )
     },
     video: ({ node, children, ...props }) => {
-      const id = filesArray.find((file) => props.src?.includes(file.url))?.id
+      const id = findElementIdFromImageUrl(props.src || '')
       return (
         <span className="group block relative overflow-hidden rounded-md my-2 last:mb-4">
           <video

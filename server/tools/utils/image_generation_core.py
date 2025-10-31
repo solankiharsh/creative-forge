@@ -15,10 +15,8 @@ from ..image_providers.freepik_provider import FreepikImageProvider
 from ..image_providers.gemini_provider import GeminiImageProvider
 
 # from ..image_providers.comfyui_provider import ComfyUIProvider
-from .image_canvas_utils import (
-    save_image_to_canvas,
-    extract_frame_metadata,
-)
+from services.canvas_saving_service import save_image_to_canvas
+from .image_canvas_utils import extract_frame_metadata
 import time
 
 IMAGE_PROVIDERS: dict[str, ImageProviderBase] = {
