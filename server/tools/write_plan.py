@@ -29,6 +29,14 @@ class StepsInput(BaseModel):
     description="""
 Write a plan to complete the current task in the order of execution, including the steps and the description of each step. 
 The plan should be friendly to showcase to the user.
+
+IMPORTANT: When creating plans for campaign ideas or big ideas generation:
+- Explicitly mention using the "enhanced_big_ideas_generator" tool
+- Specify that it uses "PraisonAI web research" for market insights
+- Include research depth preference (light/standard/deep) in the plan description
+- Example: "Use enhanced_big_ideas_generator tool with PraisonAI web research (standard depth) to generate research-backed campaign ideas"
+
+This ensures the plan clearly communicates which tools will be used.
 """,
     args_schema=StepsInput,
 )

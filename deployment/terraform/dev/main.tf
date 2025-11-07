@@ -160,7 +160,8 @@ module "dev_service" {
           "VITE_SUPABASE_URL",
           "VITE_SUPABASE_ANON_KEY",
           "SUPABASE_SERVICE_ROLE_KEY",  # 🔒 Secure backend uploads (never exposed to frontend)
-          "SUPABASE_STORAGE_BUCKET"  # Bucket name for Supabase Storage
+          "SUPABASE_STORAGE_BUCKET",  # Bucket name for Supabase Storage
+          "TAVILY_API_KEY"  # Tavily API key for web search functionality
         ] : {
           name      = secret_name
           valueFrom = "${local.secret_arn}:${secret_name}::"
@@ -205,3 +206,8 @@ module "dev_service" {
 # DATABASE_URL
 # VITE_SUPABASE_URL
 # VITE_SUPABASE_ANON_KEY
+# SUPABASE_SERVICE_ROLE_KEY
+# SUPABASE_STORAGE_BUCKET
+#
+# Web Search Keys:
+# TAVILY_API_KEY

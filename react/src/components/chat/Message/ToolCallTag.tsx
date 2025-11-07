@@ -11,6 +11,7 @@ import {
 import MultiChoicePrompt from '../MultiChoicePrompt'
 import SingleChoicePrompt from '../SingleChoicePrompt'
 import WritePlanToolCall from './WritePlanToolcall'
+import WebSearchToolCall from './WebSearchToolcall'
 import ToolCallContentV2 from './ToolCallContent'
 import { useTranslation } from 'react-i18next'
 
@@ -42,6 +43,9 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
   }
   if (name == 'write_plan') {
     return <WritePlanToolCall args={inputs} />
+  }
+  if (name == 'web_search') {
+    return <WebSearchToolCall args={inputs} result={toolCall.result} />
   }
   if (name.startsWith('transfer_to')) {
     return null

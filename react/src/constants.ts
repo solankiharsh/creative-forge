@@ -84,6 +84,7 @@ export const TOOL_CALL_NAME_MAPPING: { [key in ToolCallFunctionName]: string } =
   prompt_user_multi_choice: 'Prompt Multi-Choice',
   prompt_user_single_choice: 'Prompt Single-Choice',
   write_plan: 'Write Plan',
+  web_search: 'Web Search',
   finish: 'Finish',
 }
 
