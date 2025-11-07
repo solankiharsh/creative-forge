@@ -6,6 +6,7 @@ export type ToolCallFunctionName =
   | 'prompt_user_multi_choice'
   | 'prompt_user_single_choice'
   | 'write_plan'
+  | 'web_search'
   | 'finish'
 
 export type ToolCall = {

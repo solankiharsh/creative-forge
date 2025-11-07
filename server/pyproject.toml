@@ -64,6 +64,7 @@ psycopg = {extras = ["binary"], version = "^3.2.12"}
 sqlalchemy = {version = "^2.0.0", extras = ["asyncio"]}
 psycopg-pool = "^3.2.7"
 replicate = "^1.0.7"
+praisonai = "*"
 
 [tool.poetry.group.dev.dependencies]
 pyinstaller = "^6.15.0"

@@ -247,6 +247,24 @@ class ToolService:
         except ImportError as e:
             logger.error(f"❌ Failed to register required tools enhanced_intelligent_headline_tool: {e}")
 
+        try:
+            from tools.enhanced_big_ideas_tool import enhanced_big_ideas_tool
+            self.tools["enhanced_big_ideas_generator"] = {
+                "provider": "system",
+                "tool_function": enhanced_big_ideas_tool,
+            }
+        except ImportError as e:
+            logger.error(f"❌ Failed to register enhanced_big_ideas_generator tool: {e}")
+
+        try:
+            from tools.web_search_tool import web_search_tool
+            self.tools["web_search"] = {
+                "provider": "system",
+                "tool_function": web_search_tool,
+            }
+        except ImportError as e:
+            logger.error(f"❌ Failed to register web_search tool: {e}")
+
         # Temporarily disable enhanced_image_generation_tool to debug "Thinking..." issue
         # try:
         #     self.tools["enhanced_image_generation_tool"] = {

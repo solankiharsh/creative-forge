@@ -23,7 +23,6 @@ from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 from services.supabase_logging_service import supabase_logging_service, BotLogData
 from services.config_service import config_service
 from datetime import datetime, timezone
-from utils.url_validator import validate_referral_url
 
 logger = logging.getLogger(__name__)
 
@@ -787,22 +786,6 @@ async def generate_ads_enhanced_endpoint(request: Dict[str, Any]):
             logger.error(f"❌ Validation failed: product_name is required")
             raise HTTPException(status_code=400, detail="product_name is required")
         
-        # Validate referral URL for security
-        is_valid_url, url_error = validate_referral_url(referral_link)
-        if not is_valid_url:
-            logger.error(f"❌ Validation failed: Invalid referral URL - {url_error}")
-            
-            # Create user-friendly error message
-            user_message = "Please enter a valid Deriv referral link.\n\n"
-            user_message += f"Error: {url_error}\n\n"
-            user_message += "Valid format:\n"
-            user_message += "https://partners.deriv.com/rx?sidc=YOUR_ID"
-            
-            raise HTTPException(
-                status_code=400, 
-                detail=user_message
-            )
-        
         # Validate parameters
         valid_aspect_ratios = ["1:1", "4:3", "3:4", "16:9", "9:16"]
             
@@ -1266,6 +1249,65 @@ async def generate_advanced_big_ideas(request: Dict[str, Any]):
 
     except Exception as e:
         logger.error(f"Error generating big ideas: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate big ideas: {str(e)}")
+
+@router.post("/advanced/big-ideas-with-research")
+async def generate_big_ideas_with_research(request: Dict[str, Any]):
+    """
+    Generate big ideas with optional web research using PraisonAI
+    
+    This endpoint enhances the standard big ideas generator with real-time web research
+    to provide market insights, trends, and competitive intelligence.
+    
+    Request body:
+    - campaign_description (required): Campaign description or brief
+    - target_audience (optional, default: "traders"): Target audience description
+    - brand_tone (optional, default: "professional"): Brand tone
+    - primary_objective (optional, default: "drive_sales"): Primary objective
+    - num_ideas (optional, default: 5): Number of ideas to generate (max 10)
+    - synthesis_approach (optional, default: "3-layer"): Synthesis approach
+    - enable_research (optional, default: true): Whether to enable web research
+    - research_depth (optional, default: "standard"): Research depth - "light", "standard", or "deep"
+    """
+    try:
+        from tools.enhanced_big_ideas_generator import enhanced_big_ideas_generator_impl
+
+        campaign_description = request.get("campaign_description", "")
+        if not campaign_description:
+            raise HTTPException(status_code=400, detail="campaign_description is required")
+
+        target_audience = request.get("target_audience", "traders")
+        brand_tone = request.get("brand_tone", "professional")
+        primary_objective = request.get("primary_objective", "drive_sales")
+        synthesis_approach = request.get("synthesis_approach", "3-layer")
+        num_ideas = min(request.get("num_ideas", 5), 10)  # Max 10
+        enable_research = request.get("enable_research", True)
+        research_depth = request.get("research_depth", "standard")
+        
+        # Validate research_depth
+        if research_depth not in ["light", "standard", "deep"]:
+            research_depth = "standard"
+            logger.warning(f"Invalid research_depth '{request.get('research_depth')}', using 'standard'")
+
+        logger.info(f"Generating big ideas with research: enable_research={enable_research}, depth={research_depth}")
+
+        result = await enhanced_big_ideas_generator_impl(
+            campaign_description=campaign_description,
+            target_audience=target_audience,
+            brand_tone=brand_tone,
+            primary_objective=primary_objective,
+            num_ideas=num_ideas,
+            synthesis_approach=synthesis_approach,
+            enable_research=enable_research,
+            research_depth=research_depth
+        )
+
+        return result
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error generating big ideas with research: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to generate big ideas: {str(e)}")
 
 @router.post("/advanced/campaign-themes")
