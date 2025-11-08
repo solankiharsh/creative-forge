@@ -1,31 +1,47 @@
 import { useCanvas } from '@/contexts/canvas'
-import { TCanvasAddImagesToChatEvent } from '@/lib/event'
+import { TCanvasAddImagesToChatEvent, eventBus } from '@/lib/event'
 import {
   ExcalidrawImageElement,
   OrderedExcalidrawElement,
 } from '@excalidraw/excalidraw/element/types'
 import { AnimatePresence } from 'motion/react'
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import CanvasPopbarContainer from './CanvasPopbarContainer'
+import ImageEditPromptBox from './ImageEditPromptBox'
+import { ToolInfo } from '@/api/model'
 
 const CanvasPopbarWrapper = () => {
   const { excalidrawAPI } = useCanvas()
 
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  const [topPos, setTopPos] = useState<{ x: number; y: number } | null>(null)
+  const [bottomPos, setBottomPos] = useState<{ x: number; y: number } | null>(null)
   const [showAddToChat, setShowAddToChat] = useState(false)
   const [showMagicGenerate, setShowMagicGenerate] = useState(false)
   const [showImageManipulation, setShowImageManipulation] = useState(false)
 
   const selectedImagesRef = useRef<TCanvasAddImagesToChatEvent>([])
   const selectedElementsRef = useRef<OrderedExcalidrawElement[]>([])
+  const [showEditPrompt, setShowEditPrompt] = useState(false)
+  const [editPromptData, setEditPromptData] = useState<{
+    image: TCanvasAddImagesToChatEvent[0]
+    position: { x: number; y: number }
+    onClose: () => void
+    onGenerate: (prompt: string, selectedTool: ToolInfo | null) => void
+  } | null>(null)
+  const editPromptImageIdRef = useRef<string | null>(null) // Track which image is being edited
 
   excalidrawAPI?.onChange((elements, appState, files) => {
     const selectedIds = appState.selectedElementIds
     if (Object.keys(selectedIds).length === 0) {
-      setPos(null)
+      setTopPos(null)
+      setBottomPos(null)
       setShowAddToChat(false)
       setShowMagicGenerate(false)
       setShowImageManipulation(false)
+      // Hide edit prompt when selection is cleared
+      if (showEditPrompt) {
+        eventBus.emit('Canvas::HideImageEditPrompt', {})
+      }
       return
     }
 
@@ -47,7 +63,8 @@ const CanvasPopbarWrapper = () => {
 
     // If there are no selected images and the selected count is less than 2, hide the pop-up
     if (!hasSelectedImages && selectedCount < 2 && !showImageManipulation) {
-      setPos(null)
+      setTopPos(null)
+      setBottomPos(null)
       return
     }
 
@@ -80,8 +97,9 @@ const CanvasPopbarWrapper = () => {
       (element) => selectedIds[element.id] && element.index !== null
     ) as OrderedExcalidrawElement[]
 
-    // Calculate the position: if there are images, use images; otherwise, use all selected elements
+    // Calculate positions: top (above image) and bottom (below image)
     let centerX: number
+    let topY: number
     let bottomY: number
 
     if (hasSelectedImages) {
@@ -89,6 +107,11 @@ const CanvasPopbarWrapper = () => {
       centerX =
         selectedImages.reduce((acc, image) => acc + image.x + image.width / 2, 0) /
         selectedImages.length
+
+      topY = selectedImages.reduce(
+        (acc, image) => Math.min(acc, image.y),
+        Number.POSITIVE_INFINITY
+      )
 
       bottomY = selectedImages.reduce(
         (acc, image) => Math.max(acc, image.y + image.height),
@@ -104,6 +127,11 @@ const CanvasPopbarWrapper = () => {
           0
         ) / selectedElements.length
 
+      topY = selectedElements.reduce(
+        (acc, element) => Math.min(acc, element.y),
+        Number.POSITIVE_INFINITY
+      )
+
       bottomY = selectedElements.reduce(
         (acc, element) => Math.max(acc, element.y + (element.height || 0)),
         Number.NEGATIVE_INFINITY
@@ -114,17 +142,87 @@ const CanvasPopbarWrapper = () => {
     const scrollY = appState.scrollY
     const zoom = appState.zoom.value
     const offsetX = (scrollX + centerX) * zoom
-    const offsetY = (scrollY + bottomY) * zoom
-    setPos({ x: offsetX, y: offsetY })
-    // console.log(offsetX, offsetY)
+    const topOffsetY = (scrollY + topY) * zoom
+    const bottomOffsetY = (scrollY + bottomY) * zoom
+
+    setTopPos(showImageManipulation ? { x: offsetX, y: topOffsetY } : null)
+    // Only show bottom button if edit prompt is not automatically shown
+    setBottomPos((showAddToChat || showMagicGenerate) && !(selectedImages.length === 1 && selectedCount === 1) ? { x: offsetX, y: bottomOffsetY } : null)
+
+    // Automatically show edit prompt box when a single image is selected
+    if (selectedImages.length === 1 && selectedCount === 1 && selectedImagesRef.current.length > 0) {
+      const imageData = selectedImagesRef.current[0]
+      const currentImageId = imageData.fileId
+
+      // Show edit prompt automatically if not already showing for this image
+      if (editPromptImageIdRef.current !== currentImageId) {
+        editPromptImageIdRef.current = currentImageId
+        eventBus.emit('Canvas::ShowImageEditPrompt', {
+          image: imageData,
+          position: { x: offsetX, y: bottomOffsetY },
+          onClose: () => {
+            editPromptImageIdRef.current = null
+            eventBus.emit('Canvas::HideImageEditPrompt', {})
+          },
+          onGenerate: (prompt: string, selectedTool: ToolInfo | null) => {
+            // Emit event to trigger message sending from ChatTextarea
+            eventBus.emit('Canvas::ImageEditPrompt', {
+              prompt,
+              selectedTool,
+              image: imageData,
+            })
+            editPromptImageIdRef.current = null
+            eventBus.emit('Canvas::HideImageEditPrompt', {})
+          },
+        })
+      } else if (editPromptData && editPromptImageIdRef.current === currentImageId) {
+        // Update position if already showing for this image (for when image moves)
+        setEditPromptData({
+          ...editPromptData,
+          position: { x: offsetX, y: bottomOffsetY },
+        })
+      }
+    } else if (editPromptImageIdRef.current !== null && (selectedImages.length !== 1 || selectedCount !== 1)) {
+      // Hide edit prompt if selection changes (multiple images or no images)
+      editPromptImageIdRef.current = null
+      eventBus.emit('Canvas::HideImageEditPrompt', {})
+    }
   })
+
+  // Listen for edit prompt events
+  useEffect(() => {
+    const handleShowEditPrompt = (data: {
+      image: TCanvasAddImagesToChatEvent[0]
+      position: { x: number; y: number }
+      onClose: () => void
+      onGenerate: (prompt: string, selectedTool: ToolInfo | null) => void
+    }) => {
+      setEditPromptData(data)
+      setShowEditPrompt(true)
+    }
+
+    const handleHideEditPrompt = () => {
+      setShowEditPrompt(false)
+      setEditPromptData(null)
+      editPromptImageIdRef.current = null
+    }
+
+    eventBus.on('Canvas::ShowImageEditPrompt', handleShowEditPrompt)
+    eventBus.on('Canvas::HideImageEditPrompt', handleHideEditPrompt)
+
+    return () => {
+      eventBus.off('Canvas::ShowImageEditPrompt', handleShowEditPrompt)
+      eventBus.off('Canvas::HideImageEditPrompt', handleHideEditPrompt)
+    }
+  }, [])
 
   return (
     <div className='absolute left-0 bottom-0 w-full h-full z-20 pointer-events-none'>
       <AnimatePresence>
-        {pos && (showAddToChat || showMagicGenerate || showImageManipulation) && (
+        {(topPos || bottomPos) && (showAddToChat || showMagicGenerate || showImageManipulation) && (
           <CanvasPopbarContainer
-            pos={pos}
+            topPos={topPos}
+            bottomPos={bottomPos}
             selectedImages={selectedImagesRef.current}
             selectedElements={selectedElementsRef.current}
             showAddToChat={showAddToChat}
@@ -133,6 +231,16 @@ const CanvasPopbarWrapper = () => {
           />
         )}
       </AnimatePresence>
+
+      {/* Image Edit Prompt Box - Rendered at canvas level */}
+      {showEditPrompt && editPromptData && (
+        <ImageEditPromptBox
+          image={editPromptData.image}
+          position={editPromptData.position}
+          onClose={editPromptData.onClose}
+          onGenerate={editPromptData.onGenerate}
+        />
+      )}
     </div>
   )
 }

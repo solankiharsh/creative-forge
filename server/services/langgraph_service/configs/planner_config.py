@@ -27,8 +27,7 @@ class PlannerAgentConfig(BaseAgentConfig):
             - Step 1. Analyze requirements for conversational ad campaigns (WhatsApp, Telegram, SMS)
             - Step 2. For campaign ideas, use enhanced_big_ideas_generator tool with enable_research=True to get research-backed ideas
             - Step 3. Transfer to image_video_creator agent for visual content generation
-            - Step 4. Use compliance_check_tool for regulatory review when needed
-            - Step 5. Provide strategic guidance on messaging psychology and conversion optimization
+            - Step 4. Provide strategic guidance on messaging psychology and conversion optimization
 
             **BIG IDEAS GENERATION:**
             - When user requests campaign ideas, big ideas, or creative concepts, use enhanced_big_ideas_generator tool
@@ -130,8 +129,6 @@ class PlannerAgentConfig(BaseAgentConfig):
                 {'id': 'web_search', 'provider': 'system'},
                 {'id': 'enhanced_intelligent_headline_tool', 'provider': 'system'},
                 {'id': 'enhanced_big_ideas_generator', 'provider': 'system'},
-                {'id': 'audience_analysis_tool', 'provider': 'system'},
-                {'id': 'compliance_check_tool', 'provider': 'system'}
             ],
             system_prompt=system_prompt,
             handoffs=handoffs,

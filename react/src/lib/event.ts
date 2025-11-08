@@ -38,6 +38,22 @@ export type TMaterialAddImagesToChatEvent = {
   height?: number
 }[]
 
+export type TCanvasImageEditPromptEvent = {
+  prompt: string
+  selectedTool: {
+    provider: string
+    id: string
+  } | null
+  image: TCanvasAddImagesToChatEvent[0]
+}
+
+export type TCanvasShowImageEditPromptEvent = {
+  image: TCanvasAddImagesToChatEvent[0]
+  position: { x: number; y: number }
+  onClose: () => void
+  onGenerate: (prompt: string, selectedTool: any) => void
+}
+
 export type TEvents = {
   // ********** Socket events - Start **********
   'Socket::Session::Error': ISocket.SessionErrorEvent
@@ -77,6 +93,9 @@ export type TEvents = {
   'Canvas::AddImagesToChat': TCanvasAddImagesToChatEvent
   'Canvas::MagicGenerate': TCanvasMagicGenerateEvent
   'Canvas::FrameGenerate': TCanvasFrameGenerateEvent
+  'Canvas::ImageEditPrompt': TCanvasImageEditPromptEvent
+  'Canvas::ShowImageEditPrompt': TCanvasShowImageEditPromptEvent
+  'Canvas::HideImageEditPrompt': {}
   // ********** Canvas events - End **********
 
   // ********** Material events - Start **********
