@@ -1,23 +1,53 @@
 # Creative Forge
 
-AI design agent web application for creating stunning visuals, videos, and designs.
+**World's first open-source AI design agent** - A powerful multimodal generation platform with unlimited creative canvas, flexible deployment, and privacy-first design.
 
 ## 🚀 Features
 
+### **Core Capabilities**
 - **AI-Powered Design**: Generate images, videos, and designs using state-of-the-art AI models
-- **Multi-Provider Support**: OpenAI, Google, LiteLLM, Anthropic, and more
+- **Multi-Provider Support**: OpenAI, Google Gemini, Freepik Seedream, LiteLLM, Anthropic, and more
 - **Real-time Collaboration**: WebSocket-based real-time updates and collaboration
-- **Modern Web Interface**: React-based frontend with responsive design
+- **Template System**: Create reusable AI-driven templates for repeated workflows
+- **Infinite Canvas**: Unlimited creative canvas with Excalidraw integration
+- **Asset Library**: Paginated gallery with "My Assets" view and image management
+
+### **Advanced Features**
+- **Streaming Responses**: Real-time streaming of AI responses and tool arguments
+- **Multi-Model Testing**: Test and compare multiple AI models side-by-side
+- **Image Editing**: Edit images using AI models (e.g., Google Gemini Nano Banana)
+- **Template Marketplace**: Share and discover community templates
+- **Modern UI Components**: Beautiful, responsive components with dark mode support
 - **Extensible Architecture**: Plugin-based system for custom tools and models
 
 ## 🛠️ Tech Stack
 
-- **Backend**: FastAPI, Python 3.13+, WebSocket support
-- **Frontend**: React 19, TypeScript, Tailwind CSS
-- **AI Providers**: OpenAI, Google Gemini, LiteLLM, Anthropic Claude
-- **Image Generation**: DALL-E, Imagen, Recraft
-- **Video Generation**: OpenAI Sora 2, Google Veo, Runway
-- **Development**: Poetry, Makefile automation
+### **Backend**
+- **Framework**: FastAPI with Python 3.13+
+- **Real-time**: WebSocket support for streaming responses
+- **Storage**: Supabase Storage for image and asset management
+- **Database**: Supabase PostgreSQL for templates and metadata
+- **AI Orchestration**: LangGraph for agentic workflows
+
+### **Frontend**
+- **Framework**: React 19 with TypeScript
+- **Styling**: Tailwind CSS with shadcn/ui components
+- **Routing**: TanStack Router
+- **State Management**: TanStack Query (React Query)
+- **Canvas**: Excalidraw for infinite canvas
+- **Animations**: Framer Motion for smooth animations
+- **3D Graphics**: Three.js with React Three Fiber
+
+### **AI Providers**
+- **Text Models**: OpenAI GPT, Google Gemini, Anthropic Claude, LiteLLM
+- **Image Generation**: DALL-E, Google Imagen, Freepik Seedream v4, Recraft
+- **Video Generation**: OpenAI Sora 2, Google Veo, Runway Gen-3
+- **Image Editing**: Google Gemini Nano Banana (2.5 Flash)
+
+### **Development Tools**
+- **Package Management**: Poetry (Python), npm (Node.js)
+- **Build Tools**: Vite for frontend, uvicorn for backend
+- **Automation**: Makefile for common tasks
 
 ## 📋 Prerequisites
 
@@ -31,8 +61,12 @@ To use Creative Forge, you'll need API keys from the following services:
 
 ### **Essential Providers**
 - **OpenAI**: For GPT models and DALL-E image generation
-- **Google**: For Gemini models and Imagen/Veo generation
-- **LiteLLM**: For additional model access (optional)
+- **Google**: For Gemini models, Imagen/Veo generation, and image editing
+- **Supabase**: For storage, authentication, and database (URL and anon key)
+
+### **Recommended Providers**
+- **Freepik**: For Seedream v4 image generation (high quality)
+- **LiteLLM**: For additional model access and unified API
 
 ### **Optional Providers**
 - **Anthropic**: For Claude models
@@ -50,11 +84,18 @@ cd creative_forge
 ### **2. Setup Environment**
 ```bash
 # Copy environment template
-cp .env.example .env
+cp env.template .env
 
 # Edit .env with your API keys
 nano .env
 ```
+
+**Required Environment Variables:**
+- `VITE_SUPABASE_URL`: Your Supabase project URL
+- `VITE_SUPABASE_ANON_KEY`: Your Supabase anonymous key
+- `SUPABASE_SERVICE_ROLE_KEY`: Your Supabase service role key (for backend)
+- `OPENAI_API_KEY`: Your OpenAI API key
+- `GOOGLE_API_KEY`: Your Google API key
 
 ### **3. Install Dependencies**
 ```bash
@@ -85,6 +126,12 @@ make frontend-dev # Frontend only
 Create a `.env` file in the project root:
 
 ```bash
+# Supabase Configuration (Required)
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+SUPABASE_STORAGE_BUCKET=images
+
 # OpenAI Configuration
 OPENAI_API_KEY=your_openai_api_key_here
 OPENAI_BASE_URL=https://api.openai.com/v1
@@ -92,42 +139,24 @@ OPENAI_BASE_URL=https://api.openai.com/v1
 # Google Configuration
 GOOGLE_API_KEY=your_google_api_key_here
 
-# LiteLLM Configuration
+# Freepik Configuration (Recommended for high-quality images)
+FREEPIK_API_KEY=your_freepik_api_key_here
+
+# LiteLLM Configuration (Optional)
 LITELLM_API_KEY=your_litellm_api_key_here
 LITELLM_BASE_URL=https://litellm.deriv.ai/v1
 
-# Anthropic Configuration
+# Anthropic Configuration (Optional)
+ANTHROPIC_API_KEY=your_anthropic_api_key_here
 
-# Discord Midjourney Configuration
-# Configure Discord Midjourney settings in config.toml file
-# Edit server/user_data/config.toml and set:
-# [discord_midjourney]
-# bot_token = "your_discord_bot_token_here"
-# application_id = "your_discord_application_id_here"
-# channel_id = "your_discord_channel_id_here"
-# guild_id = "your_discord_guild_id_here"
-# is_custom = true
-
-# Recraft Configuration
+# Recraft Configuration (Optional)
 RECRAFT_API_KEY=your_recraft_api_key_here
 
-# Freepik Configuration
-FREEPIK_API_KEY=your_freepik_api_key_here
-
-# ComfyUI Configuration
-COMFYUI_URL=http://127.0.0.1:8188
-COMFYUI_API_KEY=your_comfyui_api_key_here
-
-# Ollama Configuration
+# Ollama Configuration (Optional - for local models)
 OLLAMA_URL=http://localhost:11434
-OLLAMA_API_KEY=your_ollama_api_key_hereANTHROPIC_API_KEY=your_anthropic_api_key_here
 
-# Recraft Configuration
-RECRAFT_API_KEY=your_recraft_api_key_here
-
-# Custom Configuration
-CUSTOM_IMAGE_API_URL=https://your-api-endpoint.com
-CUSTOM_IMAGE_API_KEY=your_custom_api_key_here
+# Backend Configuration
+BACKEND_PORT=57988
 ```
 
 ### **Configuration File (config.toml)**
@@ -166,24 +195,40 @@ npm run test         # Run tests
 ## 📁 Project Structure
 
 ```
-creative_forge/
-├── server/                 # Backend Python code
-│   ├── user_data/         # User data and configuration
-│   │   ├── config.toml    # Main configuration file
-│   │   └── settings.json  # User settings
-│   ├── services/          # Business logic services
-│   ├── routers/           # API endpoints
-│   ├── tools/             # AI tools and integrations
-│   └── main.py           # Server entry point
-├── react/                 # Frontend React application
-│   ├── src/              # Source code
-│   ├── components/       # React components
-│   └── vite.config.ts    # Vite configuration
-├── .env                  # Environment variables (not in git)
-├── .env.example          # Environment template
-├── config_example.toml   # Configuration template
-├── Makefile              # Development commands
-└── README.md             # This file
+creative-forge-new/
+├── server/                      # Backend Python code
+│   ├── services/               # Business logic services
+│   │   ├── langgraph_service/ # LangGraph agent orchestration
+│   │   ├── storage_service.py # Supabase storage management
+│   │   ├── config_service.py  # Configuration management
+│   │   └── ...
+│   ├── routers/               # API endpoints
+│   │   ├── gallery_router.py  # Image gallery with pagination
+│   │   ├── template_router.py # Template management
+│   │   └── ...
+│   ├── tools/                 # AI tools and integrations
+│   │   ├── generate_image_by_*.py  # Image generation tools
+│   │   └── ...
+│   ├── prompts/               # Reusable prompt templates
+│   └── main.py               # Server entry point
+├── react/                     # Frontend React application
+│   ├── src/
+│   │   ├── routes/           # Page routes
+│   │   │   ├── index.tsx     # Homepage with chatbox
+│   │   │   ├── assets.tsx    # Asset library with pagination
+│   │   │   ├── templates.tsx # Template marketplace
+│   │   │   └── ...
+│   │   ├── components/       # React components
+│   │   │   ├── chat/         # Chat interface components
+│   │   │   ├── material/     # Material/asset manager
+│   │   │   ├── ui/           # UI components (shadcn)
+│   │   │   └── ...
+│   │   └── ...
+│   └── vite.config.ts        # Vite configuration
+├── .env                       # Environment variables (not in git)
+├── env.template              # Environment template
+├── Makefile                  # Development commands
+└── README.md                 # This file
 ```
 
 ## 🔐 Security & Best Practices
@@ -218,20 +263,31 @@ make test-coverage
 ### **Production Build**
 ```bash
 # Build frontend
-make build-frontend
+cd react && npm run build
 
 # Start production backend
-make run-prod
+cd server && python3 main.py
 ```
 
 ### **Docker Deployment**
 ```bash
 # Build Docker image
-make docker-build
+docker build -t creative-forge .
 
 # Run container
-make docker-run
+docker-compose up -d
 ```
+
+### **Supabase Setup**
+1. Create a new Supabase project
+2. Create a storage bucket named `images` (or update `SUPABASE_STORAGE_BUCKET`)
+3. Enable RLS (Row Level Security) policies as needed
+4. Copy your project URL and keys to `.env`
+
+### **Environment-Specific Configuration**
+- **Development**: Uses local file storage fallback
+- **Production**: Uses Supabase Storage with CDN URLs
+- **Environment variables take precedence** over config files
 
 ## 🤝 Contributing
 
@@ -296,25 +352,72 @@ make env-check
 
 ## 📚 Additional Resources
 
+### **Documentation**
 - [FastAPI Documentation](https://fastapi.tiangolo.com/)
 - [React Documentation](https://react.dev/)
+- [TanStack Router](https://tanstack.com/router)
+- [Supabase Documentation](https://supabase.com/docs)
+
+### **AI Provider APIs**
 - [OpenAI API Reference](https://platform.openai.com/docs/api-reference)
 - [Google AI Studio](https://aistudio.google.com/)
+- [Freepik API Documentation](https://developers.freepik.com/)
+- [Anthropic API Reference](https://docs.anthropic.com/)
+
+### **UI Components**
+- [shadcn/ui Components](https://ui.shadcn.com/)
+- [Tailwind CSS](https://tailwindcss.com/)
+- [Framer Motion](https://www.framer.com/motion/)
+- [Excalidraw](https://excalidraw.com/)
 
 ## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
+## 🎯 Key Features Explained
+
+### **Template System**
+Create reusable AI-driven templates that standardize your workflows:
+- Define prompts with `{{prompt}}` placeholders
+- Select specific AI models for each template
+- Share templates with your team or the community
+- Browse featured and public templates
+
+### **Asset Library**
+Manage your generated images with a powerful gallery:
+- **Pagination**: Load images in batches (20 per page)
+- **My Assets**: Default view showing your generated images
+- **Search & Filter**: Find images quickly
+- **Metadata**: View model information and prompts
+- **Add to Chat**: Use images as context for editing
+
+### **Infinite Canvas**
+Create complex designs with Excalidraw integration:
+- Unlimited canvas space
+- Multiple images side-by-side
+- Real-time collaboration
+- Export and share designs
+
+### **Streaming Responses**
+Experience real-time AI interactions:
+- See tool arguments stream in as they're generated
+- Watch prompts and aspect ratios appear live
+- Get immediate feedback on image generation progress
+
 ## 🙏 Acknowledgments
 
 - OpenAI for GPT and DALL-E models
-- Google for Gemini, Imagen, and Veo models
+- Google for Gemini, Imagen, Veo, and Nano Banana models
+- Freepik for Seedream v4 image generation
 - Anthropic for Claude models
+- Supabase for storage and database infrastructure
 - The open-source community for amazing tools and libraries
 
 ---
 
 **Happy creating! 🎨✨**
+
+*Creative Forge - Your intelligent creative partner*
 
 
 
