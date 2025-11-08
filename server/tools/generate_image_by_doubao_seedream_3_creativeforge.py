@@ -16,11 +16,11 @@ class GenerateImageByDoubaoSeedream3InputSchema(BaseModel):
 
 
 @tool(
-    "generate_image_by_doubao_seedream_3_jaaz",
+    "generate_image_by_doubao_seedream_3_creativeforge",
     description="Generate high-quality images using Creative Forge's image generation powered by Freepik Seedream v4. This tool creates stunning, professional images from text prompts. Supports various aspect ratios (1:1, 16:9, 4:3, 3:4, 9:16) with automatic quality optimization. Use this for any image generation request - it's fast, reliable, and produces excellent results. Does NOT support input images for reference or editing (use this for text-to-image only).",
     args_schema=GenerateImageByDoubaoSeedream3InputSchema,
 )
-async def generate_image_by_doubao_seedream_3_jaaz(
+async def generate_image_by_doubao_seedream_3_creativeforge(
     prompt: str,
     aspect_ratio: str,
     config: RunnableConfig,
@@ -49,4 +49,4 @@ async def generate_image_by_doubao_seedream_3_jaaz(
 
 
 # Export the tool for easy import
-__all__ = ["generate_image_by_doubao_seedream_3_jaaz"]
+__all__ = ["generate_image_by_doubao_seedream_3_creativeforge"]

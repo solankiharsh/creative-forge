@@ -82,10 +82,14 @@ class AgentManager:
 
         # get business tools
         business_tools: List[BaseTool] = []
+        missing_tools = []
         for tool_json in config.tools:
-            tool = tool_service.get_tool(tool_json['id'])
+            tool_id = tool_json['id']
+            tool = tool_service.get_tool(tool_id)
             if tool:
                 business_tools.append(tool)
+            else:
+                missing_tools.append(tool_id)
         
         # 🔍 DEBUG: Log agent creation details
         print("\n" + "=" * 80)
@@ -94,15 +98,31 @@ class AgentManager:
         print(f"System prompt length: {len(config.system_prompt)} chars")
         print(f"System prompt preview (first 500 chars):")
         print(config.system_prompt[:500])
-        print(f"\nAvailable tools ({len(business_tools)}):")
+        print(f"\nRequested tools ({len(config.tools)}):")
+        for tool_json in config.tools:
+            print(f"  - {tool_json['id']}")
+        print(f"\nSuccessfully loaded tools ({len(business_tools)}):")
         for tool in business_tools:
             tool_name = getattr(tool, 'name', 'unknown')
             tool_desc = getattr(tool, 'description', 'no description')[:100]
-            print(f"  - {tool_name}: {tool_desc}...")
+            print(f"  ✅ {tool_name}: {tool_desc}...")
             # Check if it's the nano banana tool
             if 'gemini' in tool_name.lower() or 'nano' in tool_name.lower() or 'banana' in tool_name.lower():
                 print(f"    ✅ NANO BANANA TOOL FOUND!")
                 print(f"    Full description: {tool_desc}")
+            # Check if it's Recraft v3
+            if 'recraft' in tool_name.lower():
+                print(f"    ✅ RECRAFT V3 TOOL FOUND!")
+        if missing_tools:
+            print(f"\n⚠️  MISSING TOOLS ({len(missing_tools)}):")
+            for tool_id in missing_tools:
+                print(f"  ❌ {tool_id}")
+                # Check if tool exists in tool_service
+                all_tools = tool_service.get_all_tools()
+                if tool_id in all_tools:
+                    print(f"      Tool exists in tool_service but get_tool() returned None")
+                else:
+                    print(f"      Tool NOT found in tool_service.get_all_tools()")
         print("=" * 80 + "\n")
         
         # create and return LangGraph agent

@@ -20,11 +20,11 @@ class GenerateImageByFluxKontextProInputSchema(BaseModel):
 
 
 @tool(
-    "generate_image_by_flux_kontext_pro_jaaz",
+    "generate_image_by_flux_kontext_pro_creativeforge",
     description="Generate an image by Flux Kontext Pro model using text prompt or optionally pass an image for reference or editing. Good for object removal, image editing, etc. Only one input image is allowed.",
     args_schema=GenerateImageByFluxKontextProInputSchema,
 )
-async def generate_image_by_flux_kontext_pro_jaaz(
+async def generate_image_by_flux_kontext_pro_creativeforge(
     prompt: str,
     aspect_ratio: str,
     config: RunnableConfig,
@@ -46,4 +46,4 @@ async def generate_image_by_flux_kontext_pro_jaaz(
 
 
 # Export the tool for easy import
-__all__ = ["generate_image_by_flux_kontext_pro_jaaz"]
+__all__ = ["generate_image_by_flux_kontext_pro_creativeforge"]

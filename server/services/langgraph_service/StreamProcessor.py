@@ -306,13 +306,35 @@ class StreamProcessor:
                             # Clean the JSON by removing common malformed endings
                             cleaned_args = args_text.strip()
                             
-                            # Remove trailing semicolons and closing braces/parentheses
-                            cleaned_args = cleaned_args.rstrip(';)}').strip()
+                            # More robust JSON cleaning - find the last valid JSON object
+                            # Count braces to find where valid JSON ends
+                            brace_count = 0
+                            last_valid_index = -1
+                            for i, char in enumerate(cleaned_args):
+                                if char == '{':
+                                    brace_count += 1
+                                elif char == '}':
+                                    brace_count -= 1
+                                    if brace_count == 0:
+                                        last_valid_index = i
+                                        # Continue to check if there are extra characters
+                                    elif brace_count < 0:
+                                        # Extra closing brace found
+                                        break
                             
-                            # Handle specific case of extra closing brace
-                            if cleaned_args.endswith('}') and cleaned_args.count('{') < cleaned_args.count('}'):
-                                # Remove the extra closing brace
-                                cleaned_args = cleaned_args[:-1].strip()
+                            # If we found a valid JSON object, extract it
+                            if last_valid_index >= 0:
+                                cleaned_args = cleaned_args[:last_valid_index + 1]
+                            else:
+                                # Fallback: remove trailing semicolons and extra closing braces
+                                cleaned_args = cleaned_args.rstrip(';)}').strip()
+                                # If still has extra closing brace, remove it
+                                open_braces = cleaned_args.count('{')
+                                close_braces = cleaned_args.count('}')
+                                if close_braces > open_braces:
+                                    # Remove extra closing braces from the end
+                                    extra_braces = close_braces - open_braces
+                                    cleaned_args = cleaned_args.rstrip('}')[:len(cleaned_args) - extra_braces]
                             
                             # Try to parse as JSON to validate
                             parsed_json = json.loads(cleaned_args)
@@ -333,8 +355,39 @@ class StreamProcessor:
                                 print(f'🟠 Skipping invalid JSON structure: {cleaned_args[:100]}...')
                         except json.JSONDecodeError as e:
                             print(f'🟠 Invalid JSON in tool call arguments: {e}')
-                            print(f'🟠 Malformed args_text: {args_text[:200]}...')
-                            # Don't send anything to frontend if JSON is invalid
+                            print(f'🟠 Raw args_text: {args_text[:200]}...')
+                            print(f'🟠 Cleaned args: {cleaned_args[:200] if "cleaned_args" in locals() else "N/A"}...')
+                            # Try to extract valid JSON from the malformed string
+                            try:
+                                # Find the first complete JSON object
+                                start_idx = args_text.find('{')
+                                if start_idx >= 0:
+                                    brace_count = 0
+                                    end_idx = start_idx
+                                    for i in range(start_idx, len(args_text)):
+                                        if args_text[i] == '{':
+                                            brace_count += 1
+                                        elif args_text[i] == '}':
+                                            brace_count -= 1
+                                            if brace_count == 0:
+                                                end_idx = i
+                                                break
+                                    
+                                    if end_idx > start_idx:
+                                        extracted_json = args_text[start_idx:end_idx + 1]
+                                        parsed_json = json.loads(extracted_json)
+                                        print(f'🔧 Extracted valid JSON: {extracted_json[:100]}...')
+                                        await self.websocket_service(
+                                            self.session_id,
+                                            {
+                                                'type': 'tool_call_arguments',
+                                                'id': self.last_streaming_tool_call_id,
+                                                'text': extracted_json,
+                                            },
+                                        )
+                            except Exception as extract_error:
+                                print(f'🟠 Failed to extract JSON: {extract_error}')
+                                # Don't send anything to frontend if JSON is invalid
                     else:
                         print('🟠 Empty args_text in tool call chunk')
                 else:

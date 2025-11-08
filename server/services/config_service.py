@@ -121,6 +121,15 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'api_key': os.getenv('FREEPIK_API_KEY', ''),
         'is_custom': True,
     },
+    'replicate': {
+        'models': {
+            'qwen/qwen-image': {'type': 'image'},
+            'recraft-ai/recraft-v3': {'type': 'image'},
+        },
+        'url': 'https://api.replicate.com/v1/',
+        'api_key': os.getenv('REPLICATE_API_KEY', ''),
+        'is_custom': True,
+    },
 }
 
 SERVER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -129,10 +138,6 @@ USER_DATA_DIR = os.path.abspath(os.getenv(
     os.path.join(SERVER_DIR, "user_data"),
 ))
 FILES_DIR = os.path.abspath(os.path.join(USER_DATA_DIR, "files"))
-logger.info(f"🔧 config_service paths:")
-logger.info(f"   SERVER_DIR: {SERVER_DIR}")
-logger.info(f"   USER_DATA_DIR: {USER_DATA_DIR}")
-logger.info(f"   FILES_DIR: {FILES_DIR}")
 
 
 IMAGE_FORMATS = (
@@ -230,6 +235,15 @@ class ConfigService:
             self.app_config['freepik']['api_key'] = freepik_key
             masked_key = freepik_key[:10] + '...' if len(freepik_key) > 10 else '***'
             logger.info(f"✅ Loaded Freepik API key from environment: {masked_key}")
+        
+        # Replicate
+        replicate_key = os.getenv('REPLICATE_API_KEY')
+        if replicate_key:
+            if 'replicate' not in self.app_config:
+                self.app_config['replicate'] = copy.deepcopy(DEFAULT_PROVIDERS_CONFIG.get('replicate', {}))
+            self.app_config['replicate']['api_key'] = replicate_key
+            masked_key = replicate_key[:10] + '...' if len(replicate_key) > 10 else '***'
+            logger.info(f"✅ Loaded Replicate API key from environment: {masked_key}")
 
     async def initialize(self) -> None:
         try:
