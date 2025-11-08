@@ -9,10 +9,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 # Import the tools directly (only the working ones)
-from tools.generate_image_by_flux_1_1_pro_jaaz import generate_image_by_flux_1_1_pro
-from tools.generate_image_by_ideogram3_bal_jaaz import generate_image_by_ideogram3_bal_jaaz
-from tools.generate_image_by_imagen_4_jaaz import generate_image_by_imagen_4_jaaz
-from tools.generate_image_by_gpt_image_1_jaaz import generate_image_by_gpt_image_1_jaaz
+from tools.generate_image_by_flux_1_1_pro_creativeforge import generate_image_by_flux_1_1_pro
+from tools.generate_image_by_ideogram3_bal_creativeforge import generate_image_by_ideogram3_bal_creativeforge
+from tools.generate_image_by_imagen_4_creativeforge import generate_image_by_imagen_4_creativeforge
+from tools.generate_image_by_gpt_image_1_creativeforge import generate_image_by_gpt_image_1_creativeforge
 from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 
 from utils.logger_config import logger
@@ -73,7 +73,7 @@ async def generate_image_flux_1_1_pro(request: ImageGenerationRequest):
             }
         }
         
-        result = await generate_image_by_flux_1_1_pro(
+        result = await generate_image_by_flux_1_1_pro_creativeforge(
             prompt=request.prompt,
             aspect_ratio=request.aspect_ratio,
             config=config,
@@ -102,7 +102,7 @@ async def generate_image_ideogram3(request: ImageGenerationRequest):
             }
         }
         
-        result = await generate_image_by_ideogram3_bal_jaaz(
+        result = await generate_image_by_ideogram3_bal_creativeforge(
             prompt=request.prompt,
             aspect_ratio=request.aspect_ratio,
             config=config,
@@ -131,7 +131,7 @@ async def generate_image_imagen_4_jaaz(request: ImageGenerationRequest):
             }
         }
         
-        result = await generate_image_by_imagen_4_jaaz(
+        result = await generate_image_by_imagen_4_creativeforge(
             prompt=request.prompt,
             aspect_ratio=request.aspect_ratio,
             config=config,
@@ -160,7 +160,7 @@ async def generate_image_gpt_image_1(request: ImageGenerationRequest):
             }
         }
         
-        result = await generate_image_by_gpt_image_1_jaaz(
+        result = await generate_image_by_gpt_image_1_creativeforge(
             prompt=request.prompt,
             aspect_ratio=request.aspect_ratio,
             config=config,

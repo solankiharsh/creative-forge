@@ -7,22 +7,22 @@ from tools.write_plan import write_plan_tool
 from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 from tools.overlay_text_on_image import overlay_text_on_image
 from loguru import logger
-from tools.generate_image_by_gpt_image_1_jaaz import generate_image_by_gpt_image_1_jaaz
-from tools.generate_image_by_imagen_4_jaaz import generate_image_by_imagen_4_jaaz
-from tools.generate_image_by_ideogram3_bal_jaaz import (
-    generate_image_by_ideogram3_bal_jaaz,
+from tools.generate_image_by_gpt_image_1_creativeforge import generate_image_by_gpt_image_1_creativeforge
+from tools.generate_image_by_imagen_4_creativeforge import generate_image_by_imagen_4_creativeforge
+from tools.generate_image_by_ideogram3_bal_creativeforge import (
+    generate_image_by_ideogram3_bal_creativeforge,
 )
 from tools.generate_fintech_3d_icon import generate_fintech_3d_icon
 
 # from tools.generate_image_by_flux_1_1_pro import generate_image_by_flux_1_1_pro
-from tools.generate_image_by_flux_kontext_pro_jaaz import (
-    generate_image_by_flux_kontext_pro_jaaz,
+from tools.generate_image_by_flux_kontext_pro_creativeforge import (
+    generate_image_by_flux_kontext_pro_creativeforge,
 )
-from tools.generate_image_by_flux_kontext_max_jaaz import (
-    generate_image_by_flux_kontext_max,
+from tools.generate_image_by_flux_kontext_max_creativeforge import (
+    generate_image_by_flux_kontext_max_creativeforge,
 )
-from tools.generate_image_by_doubao_seedream_3_jaaz import (
-    generate_image_by_doubao_seedream_3_jaaz,
+from tools.generate_image_by_doubao_seedream_3_creativeforge import (
+    generate_image_by_doubao_seedream_3_creativeforge,
 )
 from tools.generate_image_by_freepik_seedream_v4 import (
     generate_image_by_freepik_seedream_v4,
@@ -44,21 +44,23 @@ from tools.generate_image_by_google_gemini_2_5_flash import generate_image_by_go
 from tools.generate_video_by_freepik_wan_v2_2_720p import generate_video_by_freepik_wan_v2_2_720p
 from tools.generate_video_by_freepik_wan_v2_2_580p import generate_video_by_freepik_wan_v2_2_580p
 from tools.generate_video_by_freepik_wan_v2_2_480p import generate_video_by_freepik_wan_v2_2_480p
+from tools.generate_image_by_qwen_image import generate_image_by_qwen_image
+from tools.generate_image_by_recraft_v3 import generate_image_by_recraft_v3
 from services.config_service import config_service
 from services.db_service import db_service
 
 TOOL_MAPPING: Dict[str, ToolInfo] = {
-    "generate_image_by_gpt_image_1_jaaz": {
+    "generate_image_by_gpt_image_1_creativeforge": {
         "display_name": "GPT Image 1",
         "type": "image",
         "provider": "openai",
-        "tool_function": generate_image_by_gpt_image_1_jaaz,
+        "tool_function": generate_image_by_gpt_image_1_creativeforge,
     },
-    "generate_image_by_imagen_4_jaaz": {
+    "generate_image_by_imagen_4_creativeforge": {
         "display_name": "Imagen 4",
         "type": "image",
         "provider": "google",
-        "tool_function": generate_image_by_imagen_4_jaaz,
+        "tool_function": generate_image_by_imagen_4_creativeforge,
     },
     "generate_fintech_3d_icon": {
         "display_name": "Fintech 3D Icon Designer",
@@ -66,35 +68,35 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "provider": "creativeforge",
         "tool_function": generate_fintech_3d_icon,
     },
-    "generate_image_by_ideogram3_bal_jaaz": {
+    "generate_image_by_ideogram3_bal_creativeforge": {
         "display_name": "Ideogram 3 Balanced",
         "type": "image",
         "provider": "creativeforge",
-        "tool_function": generate_image_by_ideogram3_bal_jaaz,
+        "tool_function": generate_image_by_ideogram3_bal_creativeforge,
     },
-    # "generate_image_by_flux_1_1_pro_jaaz": {
+    # "generate_image_by_flux_1_1_pro_creativeforge": {
     #     "display_name": "Flux 1.1 Pro",
     #     "type": "image",
     #     "provider": "creativeforge",
     #     "tool_function": generate_image_by_flux_1_1_pro,
     # },
-    "generate_image_by_flux_kontext_pro_jaaz": {
+    "generate_image_by_flux_kontext_pro_creativeforge": {
         "display_name": "Flux Kontext Pro",
         "type": "image",
         "provider": "creativeforge",
-        "tool_function": generate_image_by_flux_kontext_pro_jaaz,
+        "tool_function": generate_image_by_flux_kontext_pro_creativeforge,
     },
-    "generate_image_by_flux_kontext_max_jaaz": {
+    "generate_image_by_flux_kontext_max_creativeforge": {
         "display_name": "Flux Kontext Max",
         "type": "image",
         "provider": "creativeforge",
-        "tool_function": generate_image_by_flux_kontext_max,
+        "tool_function": generate_image_by_flux_kontext_max_creativeforge,
     },
-    "generate_image_by_doubao_seedream_3_jaaz": {
+    "generate_image_by_doubao_seedream_3_creativeforge": {
         "display_name": "Doubao Seedream 3 (Freepik)",
         "type": "image",
         "provider": "creativeforge",
-        "tool_function": generate_image_by_doubao_seedream_3_jaaz,
+        "tool_function": generate_image_by_doubao_seedream_3_creativeforge,
     },
     "generate_image_by_freepik_seedream_v4": {
         "display_name": "Freepik Seedream v4",
@@ -212,6 +214,19 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "video",
         "provider": "freepik",
         "tool_function": generate_video_by_freepik_wan_v2_2_480p,
+    },
+    # Replicate models
+    "generate_image_by_qwen_image": {
+        "display_name": "Qwen Image",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_qwen_image,
+    },
+    "generate_image_by_recraft_v3": {
+        "display_name": "Recraft v3",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_recraft_v3,
     },
 }
 

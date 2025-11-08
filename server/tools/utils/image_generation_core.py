@@ -13,6 +13,7 @@ from ..image_providers.openai_provider import OpenAIImageProvider
 from ..image_providers.google_provider import GoogleImageProvider
 from ..image_providers.freepik_provider import FreepikImageProvider
 from ..image_providers.gemini_provider import GeminiImageProvider
+from ..image_providers.replicate_provider import ReplicateImageProvider
 
 # from ..image_providers.comfyui_provider import ComfyUIProvider
 from services.canvas_saving_service import save_image_to_canvas
@@ -26,6 +27,7 @@ IMAGE_PROVIDERS: dict[str, ImageProviderBase] = {
     "google": GoogleImageProvider(),
     "freepik": FreepikImageProvider(),
     "gemini": GeminiImageProvider(),
+    "replicate": ReplicateImageProvider(),
 }
 
 

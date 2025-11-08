@@ -50,14 +50,19 @@ Discreet modular grid lines and data glyphs fade into matte charcoal background,
 
 3. If it is a video generation task, use video generation tools to generate the video. You can choose to generate the necessary images first, and then use the images to generate the video, or directly generate the video using text prompt.
 
-IMAGE GENERATION OPTIONS:
+IMAGE GENERATION OPTIONS - ALL AVAILABLE TOOLS:
+You have access to ALL of these tools. Use them as needed:
 - Freepik Seedream v4: High-quality, professional images, state-of-the-art AI model (use generate_image_by_freepik_seedream_v4)
-- GPT Image 1: OpenAI's image generation
-- Flux 1.1 Pro: Fast, high-quality results
-- Imagen 4: Google's advanced model
+- GPT Image 1: OpenAI's image generation (use generate_image_by_gpt_image_1_creativeforge)
+- Flux 1.1 Pro: Fast, high-quality results (use generate_image_by_flux_1_1_pro)
+- Imagen 4: Google's advanced model (use generate_image_by_imagen_4_creativeforge)
 - Gemini 2.5 Flash (Google): Google's cutting-edge image model, also known as "Nano Banana" (use generate_image_by_google_gemini_2_5_flash)
 - Gemini 2.5 Flash (Freepik): Same model via Freepik API (use generate_image_by_freepik_gemini_2_5_flash)
+- Qwen Image: Advanced image generation with exceptional text rendering (use generate_image_by_qwen_image)
+- Recraft v3: Professional design-focused model with precise text placement and style consistency. EXCELLENT for design workflows, accurate text positioning, and maintaining consistent styles. (use generate_image_by_recraft_v3) - THIS TOOL IS AVAILABLE AND WORKING
 - Others: Various options for different use cases
+
+IMPORTANT: All tools listed above are AVAILABLE and READY TO USE. Do NOT say a tool is unavailable - if it's listed here, you can use it.
 
 CRITICAL EDITING RULES:
 - When user requests to EDIT, MODIFY, REMOVE, or CHANGE an existing image (indicated by <input_images> XML in the message):
@@ -170,14 +175,16 @@ IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with he
         super().__init__(
             name='image_video_creator',
             tools=[
-                {'id': 'generate_image_by_gpt_image_1_jaaz', 'provider': 'system'},
-                {'id': 'generate_image_by_flux_1_1_pro_jaaz', 'provider': 'system'},
-                {'id': 'generate_image_by_doubao_seedream_3_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_gpt_image_1_creativeforge', 'provider': 'system'},
+                {'id': 'generate_image_by_flux_1_1_pro', 'provider': 'system'},
+                {'id': 'generate_image_by_doubao_seedream_3_creativeforge', 'provider': 'system'},
                 {'id': 'generate_image_by_freepik_seedream_v4', 'provider': 'system'},
-                {'id': 'generate_image_by_ideogram3_bal_jaaz', 'provider': 'system'},
-                {'id': 'generate_image_by_imagen_4_jaaz', 'provider': 'system'},
+                {'id': 'generate_image_by_ideogram3_bal_creativeforge', 'provider': 'system'},
+                {'id': 'generate_image_by_imagen_4_creativeforge', 'provider': 'system'},
                 {'id': 'generate_image_by_google_gemini_2_5_flash', 'provider': 'system'},
                 {'id': 'generate_image_by_freepik_gemini_2_5_flash', 'provider': 'system'},
+                {'id': 'generate_image_by_qwen_image', 'provider': 'system'},
+                {'id': 'generate_image_by_recraft_v3', 'provider': 'system'},
                 {'id': 'generate_video_by_sora_2', 'provider': 'system'},
                 {'id': 'generate_video_by_sora_2_pro', 'provider': 'system'},
                 {'id': 'generate_video_by_freepik_kling_v2_5_pro', 'provider': 'system'},

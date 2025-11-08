@@ -48,6 +48,7 @@ async def get_comfyui_model_list(base_url: str) -> List[str]:
         logger.error(f"Error querying ComfyUI: {e}")
         return []
 
+
 # List all LLM models
 @router.get("/list_models")
 async def get_models() -> list[ModelInfo]:
@@ -103,7 +104,9 @@ async def list_tools() -> list[ToolInfoJson]:
         if tool_info.get('provider') == 'system':
             continue
         provider = tool_info['provider']
-        provider_api_key = config[provider].get('api_key', '').strip()
+        # Handle providers that might not be in config yet
+        provider_config = config.get(provider, {})
+        provider_api_key = provider_config.get('api_key', '').strip()
         if provider != 'comfyui' and not provider_api_key:
             continue
         res.append({
@@ -134,6 +137,7 @@ async def list_tools() -> list[ToolInfoJson]:
 @router.get("/list_chat_sessions")
 async def list_chat_sessions():
     return await db_service.list_sessions()
+
 
 @router.get("/list_products")
 async def list_products():
