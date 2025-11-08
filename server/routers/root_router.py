@@ -138,12 +138,8 @@ async def list_chat_sessions():
 @router.get("/list_products")
 async def list_products():
     """Get hierarchical list of available products and their subcategories"""
-    try:
-        from tools.simple_platform_rag import get_available_products
-        products = get_available_products()
-        return {"success": True, "products": products}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
+    # RAG functionality removed - return empty list
+    return {"success": True, "products": {}}
 
 
 @router.get("/chat_session/{session_id}")

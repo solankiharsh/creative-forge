@@ -245,12 +245,18 @@ async def get_image_info_and_save(
 # Notification functions moved to tools/image_generation/image_canvas_utils.py
 
 
-async def process_input_image(input_image: str | None) -> str | None:
+async def process_input_image(
+    input_image: str | None,
+    canvas_id: str | None = None,
+    session_id: str | None = None
+) -> str | None:
     """
     Process input image and convert to base64 format
 
     Args:
-        input_image: Image file path, ID, or base64 data URL
+        input_image: Image file path, file_id, base64 data URL, or HTTP/HTTPS URL
+        canvas_id: Optional canvas ID to look up file_id in canvas files
+        session_id: Optional session ID for context
 
     Returns:
         Base64 encoded image with data URL, or None if no image
@@ -271,6 +277,80 @@ async def process_input_image(input_image: str | None) -> str | None:
         if input_image.startswith('data:image/'):
             logger.info("Input image is already a data URL, using as-is")
             return input_image
+        
+        # If it's a URL (HTTP/HTTPS), download it first
+        if input_image.startswith('http://') or input_image.startswith('https://'):
+            logger.info(f"Downloading image from URL: {input_image[:100]}...")
+            try:
+                import aiohttp
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(input_image) as response:
+                        if response.status == 200:
+                            image_data = await response.read()
+                            # Try to determine mime type from response headers
+                            content_type = response.headers.get('Content-Type', 'image/png')
+                            if not content_type.startswith('image/'):
+                                # Fallback: try to detect from file extension or magic bytes
+                                if input_image.lower().endswith(('.jpg', '.jpeg')):
+                                    content_type = 'image/jpeg'
+                                elif input_image.lower().endswith('.webp'):
+                                    content_type = 'image/webp'
+                                else:
+                                    content_type = 'image/png'
+                            
+                            b64_data = base64.b64encode(image_data).decode('utf-8')
+                            data_url = f"data:{content_type};base64,{b64_data}"
+                            logger.info(f"✅ Successfully downloaded and converted image from URL ({len(image_data)} bytes)")
+                            return data_url
+                        else:
+                            logger.error(f"Failed to download image: HTTP {response.status}")
+                            return None
+            except Exception as e:
+                logger.error(f"Error downloading image from URL {input_image}: {e}")
+                return None
+        
+        # Check if it's a file_id that needs to be looked up in canvas files
+        # file_ids typically start with 'im_' and have .png extension
+        is_likely_file_id = (
+            (input_image.startswith('im_') or input_image.startswith('im')) and
+            ('.png' in input_image or '.jpg' in input_image or '.jpeg' in input_image or '.' not in input_image)
+        )
+        
+        if is_likely_file_id and canvas_id:
+            # Try to look up file_id in canvas files
+            try:
+                from services.db_service import db_service
+                canvas = await db_service.get_canvas_data(canvas_id)
+                if canvas:
+                    canvas_data = canvas.get('data', {})
+                    files = canvas_data.get('files', {})
+                    
+                    # Extract file_id (with and without extension)
+                    file_id_with_ext = input_image
+                    file_id_no_ext = input_image.split('.')[0]
+                    
+                    # Look up in canvas files
+                    file_data = None
+                    if file_id_with_ext in files:
+                        file_data = files[file_id_with_ext]
+                    elif file_id_no_ext in files:
+                        file_data = files[file_id_no_ext]
+                    else:
+                        # Try partial match
+                        for fid, fdata in files.items():
+                            if fid.startswith(file_id_no_ext) or file_id_no_ext in fid:
+                                file_data = fdata
+                                break
+                    
+                    if file_data:
+                        url = file_data.get('dataURL', '')
+                        if url:
+                            logger.info(f"📁 Found file_id {input_image} in canvas, using URL: {url[:100]}...")
+                            # Recursively call with the URL (will download and convert)
+                            return await process_input_image(url, canvas_id, session_id)
+            except Exception as e:
+                logger.warning(f"⚠️ Failed to look up file_id in canvas: {e}")
+                # Continue to try as local file path
         
         # Try the input as-is first (file path)
         full_path = os.path.join(FILES_DIR, input_image)

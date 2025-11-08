@@ -13,7 +13,7 @@ import re
 import json
 import logging
 
-logger = logging.getLogger(__name__)
+from utils.logger_config import logger
 
 class ClaudeService:
     def __init__(self):

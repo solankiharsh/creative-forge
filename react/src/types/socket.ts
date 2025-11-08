@@ -10,6 +10,8 @@ export enum SessionEventType {
   ImageGenerated = 'image_generated',
   VideoGenerated = 'video_generated',
   VideoGenerationStarted = 'video_generation_started',
+  ImagePlaceholderCreated = 'image_placeholder_created',
+  ImagePlaceholderUpdated = 'image_placeholder_updated',
   Delta = 'delta',
   ToolCall = 'tool_call',
   ToolCallArguments = 'tool_call_arguments',
@@ -64,6 +66,20 @@ export interface SessionVideoGeneratedEvent extends SessionBaseEvent {
 export interface SessionVideoGenerationStartedEvent extends SessionBaseEvent {
   type: SessionEventType.VideoGenerationStarted
   message: string
+}
+export interface SessionImagePlaceholderCreatedEvent extends SessionBaseEvent {
+  type: SessionEventType.ImagePlaceholderCreated
+  element: ExcalidrawImageElement
+  file: BinaryFileData
+  canvas_id: string
+  original_element_id: string
+}
+export interface SessionImagePlaceholderUpdatedEvent extends SessionBaseEvent {
+  type: SessionEventType.ImagePlaceholderUpdated
+  element: ExcalidrawImageElement
+  file: BinaryFileData
+  canvas_id: string
+  placeholder_element_id: string
 }
 
 export interface SessionDeltaEvent extends SessionBaseEvent {
@@ -121,6 +137,8 @@ export type SessionUpdateEvent =
   | SessionImageGeneratedEvent
   | SessionVideoGeneratedEvent
   | SessionVideoGenerationStartedEvent
+  | SessionImagePlaceholderCreatedEvent
+  | SessionImagePlaceholderUpdatedEvent
   | SessionAllMessagesEvent
   | SessionDoneEvent
   | SessionErrorEvent

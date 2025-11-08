@@ -57,6 +57,8 @@ export type TEvents = {
       error?: string;
     };
   }
+  'Socket::Session::ImagePlaceholderCreated': ISocket.SessionImagePlaceholderCreatedEvent
+  'Socket::Session::ImagePlaceholderUpdated': ISocket.SessionImagePlaceholderUpdatedEvent
   'Socket::Session::VideoGenerated': ISocket.SessionVideoGeneratedEvent
   'Socket::Session::Delta': ISocket.SessionDeltaEvent
   'Socket::Session::ToolCall': ISocket.SessionToolCallEvent

@@ -119,6 +119,12 @@ export class SocketIOManager {
       case ISocket.SessionEventType.ImageGenerated:
         eventBus.emit('Socket::Session::ImageGenerated', data)
         break
+      case ISocket.SessionEventType.ImagePlaceholderCreated:
+        eventBus.emit('Socket::Session::ImagePlaceholderCreated', data)
+        break
+      case ISocket.SessionEventType.ImagePlaceholderUpdated:
+        eventBus.emit('Socket::Session::ImagePlaceholderUpdated', data)
+        break
       case ISocket.SessionEventType.VideoGenerated:
         eventBus.emit('Socket::Session::VideoGenerated', data)
         break

@@ -15,7 +15,7 @@ from tools.generate_image_by_imagen_4_jaaz import generate_image_by_imagen_4_jaa
 from tools.generate_image_by_gpt_image_1_jaaz import generate_image_by_gpt_image_1_jaaz
 from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
 
-logger = logging.getLogger(__name__)
+from utils.logger_config import logger
 router = APIRouter(prefix="/api/internal-tools", tags=["internal-tools"])
 
 # Request/Response Models

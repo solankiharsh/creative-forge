@@ -5,7 +5,6 @@ from models.tool_model import ToolInfo
 from tools.comfy_dynamic import build_tool
 from tools.write_plan import write_plan_tool
 from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
-from tools.enhanced_image_generation_tool import enhanced_image_generation_tool
 from tools.overlay_text_on_image import overlay_text_on_image
 from loguru import logger
 from tools.generate_image_by_gpt_image_1_jaaz import generate_image_by_gpt_image_1_jaaz
@@ -182,13 +181,6 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "provider": "system",
         "tool_function": overlay_text_on_image,
     },
-    # Alias so orchestrator calls of enhanced_image_generation_tool succeed
-    "enhanced_image_generation_tool": {
-        "display_name": "Enhanced Image Generation (Overlay)",
-        "type": "image",
-        "provider": "system",
-        "tool_function": overlay_text_on_image,
-    },
     # Gemini 2.5 Flash Image
     "generate_image_by_freepik_gemini_2_5_flash": {
         "display_name": "Gemini 2.5 Flash (Freepik)",
@@ -264,15 +256,6 @@ class ToolService:
             }
         except ImportError as e:
             logger.error(f"❌ Failed to register web_search tool: {e}")
-
-        # Temporarily disable enhanced_image_generation_tool to debug "Thinking..." issue
-        # try:
-        #     self.tools["enhanced_image_generation_tool"] = {
-        #         "provider": "system",
-        #         "tool_function": enhanced_image_generation_tool,
-        #     }
-        # except ImportError as e:
-        #     print(f"❌ Failed to register required tools enhanced_image_generation_tool: {e}")
 
     def register_tool(self, tool_id: str, tool_info: ToolInfo):
         """Register a single tool"""

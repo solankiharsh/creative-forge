@@ -96,6 +96,22 @@ class StreamProcessor:
             await self._handle_values_chunk(chunk[1])
         else:
             await self._handle_message_chunk(chunk[1][0])
+            
+        # 🔍 DEBUG: Check for refusals in agent responses
+        try:
+            from utils.debug_agent_refusal import detect_refusal_in_response, log_agent_message
+            if chunk_type != 'values' and len(chunk) > 1 and len(chunk[1]) > 0:
+                message = chunk[1][0]
+                if hasattr(message, 'content') and message.content:
+                    content = str(message.content)
+                    if detect_refusal_in_response(content):
+                        print("\n" + "🚫" * 40)
+                        print("🚫 AGENT REFUSAL DETECTED IN STREAM!")
+                        print("🚫" * 40)
+                        print(f"Content: {content[:500]}...")
+                        print("🚫" * 40 + "\n")
+        except Exception as e:
+            pass  # Don't break stream processing if debug fails
 
     async def _handle_values_chunk(self, chunk_data: Dict[str, Any]) -> None:
         """Process values type chunk"""
@@ -131,6 +147,42 @@ class StreamProcessor:
 
     async def _handle_message_chunk(self, ai_message_chunk: AIMessageChunk) -> None:
         """Process message type chunk"""
+        # 🔍 DEBUG: Log all message chunks
+        try:
+            from utils.debug_agent_refusal import detect_refusal_in_response, log_tool_call
+            import re
+            
+            # Check for tool calls
+            has_tool_calls = (
+                hasattr(ai_message_chunk, 'tool_calls') 
+                and ai_message_chunk.tool_calls 
+                and len(ai_message_chunk.tool_calls) > 0
+            )
+            
+            if has_tool_calls:
+                print("\n" + "=" * 80)
+                print("🔧 TOOL CALL DETECTED IN STREAM")
+                print("=" * 80)
+                for tc in ai_message_chunk.tool_calls:
+                    tool_name = tc.get('name', 'unknown')
+                    tool_args = tc.get('args', {})
+                    print(f"Tool: {tool_name}")
+                    print(f"Args: {json.dumps(tool_args, indent=2)}")
+                    log_tool_call(tool_name, tool_args, "Stream chunk")
+                print("=" * 80 + "\n")
+            
+            # Check content for refusals
+            content = ai_message_chunk.content
+            if content and isinstance(content, str):
+                if detect_refusal_in_response(content):
+                    print("\n" + "🚫" * 40)
+                    print("🚫 REFUSAL IN MESSAGE CHUNK!")
+                    print("🚫" * 40)
+                    print(f"Full content: {content}")
+                    print("🚫" * 40 + "\n")
+        except Exception as e:
+            print(f"⚠️ Debug error (non-fatal): {e}")
+        
         # print('👇ai_message_chunk', ai_message_chunk)
         try:
             content = ai_message_chunk.content
@@ -186,6 +238,23 @@ class StreamProcessor:
         """Process tool calls"""
         self.tool_calls = [tc for tc in tool_calls if tc.get('name')]
         print('😘tool_call event', tool_calls)
+        
+        # 🔍 DEBUG: Log tool calls with detailed info
+        try:
+            from utils.debug_agent_refusal import log_tool_call
+            print("\n" + "=" * 80)
+            print("🔧 HANDLING TOOL CALLS")
+            print("=" * 80)
+            for tc in tool_calls:
+                tool_name = tc.get('name', 'unknown')
+                tool_args = tc.get('args', {})
+                tool_id = tc.get('id', 'unknown')
+                print(f"Tool: {tool_name} (ID: {tool_id})")
+                print(f"Args: {json.dumps(tool_args, indent=2)}")
+                log_tool_call(tool_name, tool_args, f"Tool call {tool_id}")
+            print("=" * 80 + "\n")
+        except Exception as e:
+            print(f"⚠️ Debug error in _handle_tool_calls (non-fatal): {e}")
 
         # tools requiring confirmation
         TOOLS_REQUIRING_CONFIRMATION = {

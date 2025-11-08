@@ -5,7 +5,7 @@ Handles prompt source selection between Langfuse (prod) and local prompts (dev)
 
 import os
 from typing import Callable, Any, Dict
-from loguru import logger
+from utils.logger_config import logger
 
 
 def should_use_langfuse() -> bool:

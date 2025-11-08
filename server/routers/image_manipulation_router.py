@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from services.freepik_image_service import freepik_image_service
 
-logger = logging.getLogger(__name__)
+from utils.logger_config import logger
 router = APIRouter(prefix="/api/image-manipulation", tags=["image-manipulation"])
 
 # Request/Response Models

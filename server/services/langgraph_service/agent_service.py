@@ -98,12 +98,46 @@ async def langgraph_multi_agent(
         system_prompt: system_prompt
     """
     try:
+        # 🔍 DEBUG: Import debug utilities
+        from utils.debug_agent_refusal import (
+            log_agent_message, 
+            log_tool_call, 
+            detect_refusal_in_response,
+            log_system_prompt_check
+        )
+        import re
+        
         print('🚀 langgraph_multi_agent called')
         print(f'🚀 messages: {len(messages)}')
         print(f'🚀 text_model: {text_model}')
         print(f'🚀 tool_list: {len(tool_list)}')
         print(f'🚀 session_id: {session_id}')
         print(f'🚀 canvas_id: {canvas_id}')
+        
+        # 🔍 DEBUG: Log system prompt
+        if system_prompt:
+            log_system_prompt_check(system_prompt)
+        
+        # 🔍 DEBUG: Log all messages, especially looking for file_id
+        print("\n" + "=" * 80)
+        print("🔍 DEBUG: ANALYZING MESSAGES FOR FILE_ID")
+        print("=" * 80)
+        for i, msg in enumerate(messages):
+            role = msg.get('role', 'unknown')
+            content = msg.get('content', '')
+            print(f"\nMessage {i+1} (role: {role}):")
+            if isinstance(content, str):
+                # Check for file_id
+                file_id_pattern = r'file_id=["\']([^"\']+)["\']'
+                file_ids = re.findall(file_id_pattern, content)
+                if file_ids:
+                    print(f"  ✅ FOUND file_ids: {file_ids}")
+                    print(f"  Content snippet: {content[:200]}...")
+                else:
+                    print(f"  ⚠️ No file_id found")
+                    print(f"  Content preview: {content[:100]}...")
+            log_agent_message(msg, f"Message {i+1}")
+        print("=" * 80 + "\n")
         
         # 0. fix message history
         fixed_messages = _fix_chat_history(messages)

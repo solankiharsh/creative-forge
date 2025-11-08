@@ -120,12 +120,66 @@ class SupabaseStorageService:
         """
         Get public URL for a file in Supabase Storage
         
+        For Freepik CDN URLs (stored in .cdn.txt files), returns the CDN URL directly.
+        Otherwise, constructs Supabase Storage URL.
+        Falls back to local file service if file exists locally but Supabase upload may have failed.
+        
         Args:
-            file_path: Path within bucket
+            file_path: Path within bucket (e.g., "canvases/abc123.jpg") or filename (e.g., "abc123.jpg")
             
         Returns:
-            Public URL
+            Public URL (CDN URL, Supabase Storage URL, or local file service URL as fallback)
         """
+        # Check if this is a Freepik CDN-backed file
+        # CDN URLs are stored in a .cdn.txt file with the same base name
+        try:
+            from services.config_service import FILES_DIR
+            import os
+            
+            # Extract filename without directory prefix
+            filename = os.path.basename(file_path)
+            # Remove extension to get base name
+            base_name = os.path.splitext(filename)[0]
+            
+            # Check for CDN metadata file
+            cdn_metadata_path = os.path.join(FILES_DIR, f'{base_name}.cdn.txt')
+            if os.path.exists(cdn_metadata_path):
+                with open(cdn_metadata_path, 'r') as f:
+                    cdn_url = f.read().strip()
+                if cdn_url and ('cdn-magnific.freepik.com' in cdn_url or 'freepik.com' in cdn_url):
+                    logger.debug(f"🌐 Returning Freepik CDN URL for {file_path}: {cdn_url[:100]}...")
+                    return cdn_url
+        except Exception as e:
+            logger.debug(f"Could not check for CDN URL: {e}")
+        
+        # Check if file exists locally - if so, use local file service as fallback
+        # This handles cases where Supabase upload failed but file was saved locally
+        # Only use local fallback for recently created files (within last 10 minutes)
+        # to avoid always using local URLs for old files
+        try:
+            from services.config_service import FILES_DIR
+            import os
+            import time
+            
+            # Extract filename without directory prefix
+            filename = os.path.basename(file_path)
+            local_file_path = os.path.join(FILES_DIR, filename)
+            
+            # Check if file exists locally and was created recently
+            if os.path.exists(local_file_path):
+                file_mtime = os.path.getmtime(local_file_path)
+                current_time = time.time()
+                # Only use local fallback if file was created within last 10 minutes
+                if current_time - file_mtime < 600:  # 10 minutes
+                    # Use local file service URL as fallback
+                    backend_port = os.getenv('BACKEND_PORT', '57988')
+                    local_url = f"http://localhost:{backend_port}/api/file/{filename}"
+                    logger.info(f"⚠️ Using local file service fallback for {filename} (file created {int(current_time - file_mtime)}s ago)")
+                    return local_url
+        except Exception as e:
+            logger.debug(f"Could not check for local file fallback: {e}")
+        
+        # Default: return Supabase Storage URL
         return f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
     
     async def get_signed_url(self, file_path: str, expires_in: int = 3600) -> str:

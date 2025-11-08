@@ -320,23 +320,53 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
   })
 
   useEffect(() => {
-    const handleAddImagesToChat = (data: TCanvasAddImagesToChatEvent) => {
-      data.forEach(async (image) => {
-        if (image.base64) {
-          const file = dataURLToFile(image.base64, image.fileId)
-          uploadImageMutation(file)
-        } else {
-          setImages(
-            produce((prev) => {
-              prev.push({
-                file_id: image.fileId,
-                width: image.width,
-                height: image.height,
+    const handleAddImagesToChat = async (data: TCanvasAddImagesToChatEvent) => {
+      for (const image of data) {
+        try {
+          if (image.base64) {
+            // Check if it's a data URL (starts with 'data:')
+            if (image.base64.startsWith('data:')) {
+              // It's already a data URL, use it directly
+              const file = dataURLToFile(image.base64, image.fileId)
+              uploadImageMutation(file)
+            } else {
+              // It's a regular URL, fetch it and convert to base64
+              try {
+                const response = await fetch(image.base64)
+                const blob = await response.blob()
+                const reader = new FileReader()
+                reader.onloadend = () => {
+                  const base64data = reader.result as string
+                  const file = dataURLToFile(base64data, image.fileId)
+                  uploadImageMutation(file)
+                }
+                reader.onerror = () => {
+                  console.error('Failed to convert image URL to base64:', image.base64)
+                  toast.error('Failed to load image from URL')
+                }
+                reader.readAsDataURL(blob)
+              } catch (error) {
+                console.error('Failed to fetch image from URL:', error)
+                toast.error('Failed to fetch image from URL')
+              }
+            }
+          } else {
+            // No base64 or URL, just add file_id
+            setImages(
+              produce((prev) => {
+                prev.push({
+                  file_id: image.fileId,
+                  width: image.width,
+                  height: image.height,
+                })
               })
-            })
-          )
+            )
+          }
+        } catch (error) {
+          console.error('Error processing image for chat:', error)
+          toast.error('Failed to add image to chat')
         }
-      })
+      }
 
       textareaRef.current?.focus()
     }

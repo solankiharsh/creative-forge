@@ -5,110 +5,30 @@ from pathlib import Path
 from dotenv import load_dotenv
 from utils.logger_config import logger
 
+# Load .env file before anything else to ensure environment variables are available
+env_paths = [
+    Path(__file__).parent.parent / ".env",  # Project root
+    Path(__file__).parent / ".env",  # Server directory
+    Path(".env"),  # Current working directory
+]
+
+loaded_env_file = None
+for env_path in env_paths:
+    if env_path.exists():
+        load_dotenv(dotenv_path=env_path, override=True)
+        loaded_env_file = env_path
+        logger.info(f"✅ Loaded environment variables from {env_path}")
+        break
+
+if not loaded_env_file:
+    logger.debug("⚠️ No .env file found, using system environment variables only")
+
 logger.info("🚀 Starting Creative Forge server...")
 logger.info(f"📍 Current working directory: {os.getcwd()}")
 logger.info(f"📍 Script location: {__file__}")
 logger.info(f"📍 Script parent: {Path(__file__).parent}")
 logger.info(f"📍 Project root: {Path(__file__).parent.parent}")
 
-# Log filesystem structure for debugging deployment
-logger.info("\n📁 Filesystem structure analysis:")
-current_path = Path(__file__).parent
-logger.info(f"📂 Server directory ({current_path}):")
-try:
-    for item in current_path.iterdir():
-        logger.info(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
-except Exception as e:
-    logger.error(f"   ❌ Error reading server directory: {e}")
-
-project_root = Path(__file__).parent.parent
-logger.info(f"📂 Project root ({project_root}):")
-try:
-    for item in project_root.iterdir():
-        logger.info(f"   - {item.name} ({'dir' if item.is_dir() else 'file'})")
-except Exception as e:
-    logger.error(f"   ❌ Error reading project root: {e}")
-
-# Check if we're in a container
-logger.info(f"\n🐳 Container detection:")
-logger.info(f"   - Is /app directory: {Path('/app').exists()}")
-logger.info(f"   - Is /app/.env file: {Path('/app/.env').exists()}")
-logger.info(f"   - Current user: {os.getenv('USER', 'unknown')}")
-logger.info(f"   - Home directory: {os.getenv('HOME', 'unknown')}")
-
-# Log environment variables for AWS debugging
-logger.info(f"\n🔐 Environment variables analysis:")
-all_env = dict(os.environ)
-logger.info(f"   - Total environment variables: {len(all_env)}")
-
-# Check for AWS-specific environment variables
-aws_vars = {k: v for k, v in all_env.items() if any(keyword in k.upper() for keyword in ['AWS', 'ECS', 'TASK', 'CONTAINER'])}
-if aws_vars:
-    logger.info(f"   - AWS/ECS variables found: {len(aws_vars)}")
-    for k, v in aws_vars.items():
-        # Don't log sensitive values, just show they exist
-        logger.info(f"     • {k}: {'***' if 'SECRET' in k or 'KEY' in k or 'TOKEN' in k else v}")
-else:
-    logger.info(f"   - No AWS/ECS variables found")
-
-# Check for our expected API keys
-api_key_vars = ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY', 'LITELLM_API_KEY', 'FREEPIK_API_KEY']
-logger.info(f"   - API Key availability:")
-for var in api_key_vars:
-    value = os.getenv(var)
-    if value:
-        logger.info(f"     ✅ {var}: {value[:10]}...")
-    else:
-        logger.warning(f"     ❌ {var}: Not found")
-
-# Load environment variables from .env file - try multiple locations
-logger.info(f"\n📄 .env file loading:")
-env_paths = [
-    Path(__file__).parent.parent / ".env",  # Project root (../env from server/main.py)
-    Path(__file__).parent / ".env",  # Server directory
-    Path("/app/.env"),  # Docker container
-    Path(".env"),  # Current working directory
-]
-
-logger.info(f"   - Checking .env file locations:")
-for i, env_path in enumerate(env_paths, 1):
-    exists = env_path.exists()
-    logger.info(f"     {i}. {env_path}: {'✅ EXISTS' if exists else '❌ Not found'}")
-    if exists:
-        try:
-            size = env_path.stat().st_size
-            logger.info(f"        📊 Size: {size} bytes")
-        except Exception as e:
-            logger.error(f"        ❌ Error reading file stats: {e}")
-
-env_loaded = False
-for env_path in env_paths:
-    if env_path.exists():
-        try:
-            load_dotenv(env_path)
-            logger.success(f"✅ Loaded environment variables from {env_path}")
-            env_loaded = True
-            break
-        except Exception as e:
-            logger.error(f"❌ Error loading {env_path}: {e}")
-            continue
-
-if not env_loaded:
-    # If no .env file found, that's okay - use environment variables from container
-    logger.info("ℹ️ No .env file found, using container environment variables")
-    
-    # In deployment, let's check if we have the expected variables anyway
-    found_vars = []
-    for var in api_key_vars:
-        if os.getenv(var):
-            found_vars.append(var)
-    
-    if found_vars:
-        logger.success(f"✅ Found {len(found_vars)} API keys in environment: {found_vars}")
-    else:
-        logger.warning("⚠️ No API keys found in environment variables")
-
-logger.info("🎯 Environment loading complete, starting application...\n")
 
 # Ensure stdout and stderr use utf-8 encoding to prevent emoji logs from crashing python server
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
@@ -124,18 +44,14 @@ from routers import (
     root_router,
     workspace,
     canvas,
-    ssl_test,
     chat_router,
     settings,
     tool_confirmation,
     template_router,
     file_router,
-    ad_generation_router,
-    compliance_monitoring_router,
     image_manipulation_router,
     gallery_router,
 )
-from routers.custom_gpt_router import router as custom_gpt_router
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, HTTPException
@@ -244,14 +160,10 @@ app.include_router(root_router.router)
 app.include_router(canvas.router)
 app.include_router(workspace.router)
 app.include_router(image_router.router)
-app.include_router(ssl_test.router)
 app.include_router(chat_router.router)
 app.include_router(tool_confirmation.router)
 app.include_router(template_router.router)
 app.include_router(file_router.router)
-app.include_router(ad_generation_router.router)
-app.include_router(compliance_monitoring_router.router)
-app.include_router(custom_gpt_router)
 app.include_router(internal_tools_router.router)
 app.include_router(image_manipulation_router.router)
 app.include_router(gallery_router.router)
