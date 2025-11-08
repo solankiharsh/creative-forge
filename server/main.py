@@ -52,7 +52,7 @@ from routers import (
     image_manipulation_router,
     gallery_router,
 )
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -172,18 +172,66 @@ app.include_router(gallery_router.router)
 # Add serve_file endpoint at root /api level for frontend compatibility
 @app.get("/api/serve_file")
 async def serve_file_compatibility(file_path: str, request: Request):
-    """Compatibility endpoint for /api/serve_file requests"""
+    """Compatibility endpoint for /api/serve_file requests with graceful Range handling"""
     from services.file_service import file_service
+    from fastapi.responses import StreamingResponse
+    from fastapi import HTTPException
+    import re
     
     logger.debug(f"🌐 /api/serve_file: {file_path}")
     
     try:
         result = await file_service.handle_serve_file_request(file_path)
+        
+        # If result is a RedirectResponse (Supabase), return it as-is
+        if isinstance(result, RedirectResponse):
+            return result
+        
+        # If result is a FileResponse, handle Range requests gracefully
+        if isinstance(result, FileResponse):
+            range_header = request.headers.get("range")
+            
+            if range_header:
+                # Parse Range header (e.g., "bytes=0-1023")
+                match = re.match(r"bytes=(\d+)-(\d*)", range_header)
+                if match:
+                    start = int(match.group(1))
+                    end = int(match.group(2)) if match.group(2) else None
+                    
+                    # Get file path from FileResponse
+                    # FileResponse.path is a Path object or string
+                    file_path_obj = Path(result.path) if hasattr(result, 'path') else None
+                    
+                    if file_path_obj and file_path_obj.exists():
+                        file_size = file_path_obj.stat().st_size
+                        
+                        # Validate range
+                        if start >= file_size or (end is not None and end >= file_size) or (end is not None and start > end):
+                            # Invalid range - serve full file instead of 416
+                            logger.debug(f"⚠️ Invalid Range header ({range_header}), serving full file")
+                            result.headers.pop("Content-Range", None)
+                            result.headers["Content-Length"] = str(file_size)
+                            return result
+                        
+                        # Valid range - FileResponse will handle it automatically
+                        # Just ensure Content-Length is set correctly
+                        if end is None:
+                            end = file_size - 1
+                        content_length = end - start + 1
+                        result.headers["Content-Length"] = str(content_length)
+                        result.headers["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+                        result.status_code = 206  # Partial Content
+                    else:
+                        # File path not accessible or doesn't exist - serve full file
+                        logger.debug(f"⚠️ File path not accessible, serving full file")
+        
         return result
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"❌ Error in serve_file_compatibility: {str(e)}")
         logger.exception("Full exception details:")
-        raise
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 # Add this after your existing routes, around line 100

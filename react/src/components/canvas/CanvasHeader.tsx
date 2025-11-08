@@ -1,5 +1,5 @@
 import { Input } from '@/components/ui/input'
-import TopMenu from '../TopMenu'
+import { MiniNavbar } from '../ui/mini-navbar'
 
 type CanvasHeaderProps = {
   canvasName: string
@@ -17,7 +17,7 @@ const CanvasHeader: React.FC<CanvasHeaderProps> = ({
 
   return (
     <>
-      <TopMenu
+      <MiniNavbar
         middle={
           <Input
             className="text-sm text-muted-foreground text-center bg-transparent border-none shadow-none w-fit h-7 hover:bg-primary-foreground transition-all"

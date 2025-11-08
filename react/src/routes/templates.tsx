@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Sparkles, Trash2, FileText, Plus, ExternalLink } from 'lucide-react'
-import TopMenu from '@/components/TopMenu'
+import { MiniNavbar } from '@/components/ui/mini-navbar'
 import { motion, AnimatePresence } from 'motion/react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useTranslation } from 'react-i18next'
@@ -168,7 +168,7 @@ function TemplatesPage() {
     return (
         <div className='flex flex-col h-screen bg-gray-50'>
             <ScrollArea className='h-full'>
-                <TopMenu />
+                <MiniNavbar />
 
                 <div className="max-w-[1400px] mx-auto px-8 py-6">
                     {/* My Templates Section - Compact */}

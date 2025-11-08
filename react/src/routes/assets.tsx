@@ -1,5 +1,5 @@
 import MaterialManager from '@/components/material/MaterialManager'
-import TopMenu from '@/components/TopMenu'
+import { MiniNavbar } from '@/components/ui/mini-navbar'
 import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { createFileRoute } from '@tanstack/react-router'
 
@@ -10,7 +10,7 @@ export const Route = createFileRoute('/assets')({
 function Home() {
   return (
     <div className="flex flex-col w-screen h-screen">
-      <TopMenu />
+      <MiniNavbar />
       <ResizablePanelGroup
         direction="horizontal"
         className="w-screen h-screen"

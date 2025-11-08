@@ -14,7 +14,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import TopMenu from '@/components/TopMenu'
+import { MiniNavbar } from '@/components/ui/mini-navbar'
 import ModelSelectorV3 from '@/components/chat/ModelSelectorV3'
 import { useConfigs } from '@/contexts/configs'
 import { Model } from '@/types/types'
@@ -280,7 +280,7 @@ function TemplatePage() {
 
     return (
         <div className="min-h-screen bg-gray-50/30">
-            <TopMenu />
+            <MiniNavbar />
 
             {/* Main Content */}
             <div className="max-w-[1400px] mx-auto px-6 py-6 pt-20">
