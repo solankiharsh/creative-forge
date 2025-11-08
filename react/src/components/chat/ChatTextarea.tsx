@@ -8,6 +8,7 @@ import {
   eventBus,
   TCanvasAddImagesToChatEvent,
   TMaterialAddImagesToChatEvent,
+  TCanvasImageEditPromptEvent,
 } from '@/lib/event'
 import { cn, dataURLToFile } from '@/lib/utils'
 import { Message, MessageContent, Model } from '@/types/types'
@@ -69,7 +70,7 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
   onCancelChat,
 }) => {
   const { t } = useTranslation()
-  const { textModel, selectedTools, textModels, allTools } = useConfigs()
+  const { textModel, selectedTools, setSelectedTools, textModels, allTools } = useConfigs()
   const { balance } = useBalance()
   const [prompt, setPrompt] = useState('')
   const textareaRef = useRef<TextAreaRef>(null)
@@ -395,13 +396,113 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
       textareaRef.current?.focus()
     }
 
+    const handleImageEditPrompt = async (data: TCanvasImageEditPromptEvent) => {
+      // Set the selected tool if provided
+      if (data.selectedTool) {
+        const tool = allTools.find(
+          (t) =>
+            t.provider === data.selectedTool!.provider &&
+            t.id === data.selectedTool!.id
+        )
+        if (tool) {
+          setSelectedTools([tool])
+          localStorage.setItem(
+            'disabled_tool_ids',
+            JSON.stringify(
+              allTools.filter((t) => t.id !== tool.id).map((t) => t.id)
+            )
+          )
+        }
+      }
+
+      // Add image to images array
+      setImages(
+        produce((prev) => {
+          // Check if image already exists
+          const exists = prev.some((img) => img.file_id === data.image.fileId)
+          if (!exists) {
+            prev.push({
+              file_id: data.image.fileId,
+              width: data.image.width,
+              height: data.image.height,
+            })
+          }
+        })
+      )
+
+      // Set the prompt
+      setPrompt(data.prompt)
+
+      // Focus the textarea and trigger send after state updates
+      setTimeout(() => {
+        textareaRef.current?.focus()
+        // Use a ref to access the latest handleSendPrompt
+        const sendPrompt = async () => {
+          if (pending) return
+          if (!textModel) {
+            toast.error(t('chat:textarea.selectModel'))
+            return
+          }
+          if (!selectedTools || selectedTools.length === 0) {
+            toast.warning(t('chat:textarea.selectTool'))
+          }
+          let text_content: MessageContent[] | string = data.prompt
+          if (data.prompt.length === 0 || data.prompt.trim() === '') {
+            toast.error(t('chat:textarea.enterPrompt'))
+            return
+          }
+
+          // Add input images info
+          const imageData = {
+            file_id: data.image.fileId,
+            width: data.image.width,
+            height: data.image.height,
+          }
+          text_content += `\n\n<input_images count="1">`
+          text_content += `\n<image index="1" file_id="${imageData.file_id}" width="${imageData.width}" height="${imageData.height}" />`
+          text_content += `\n</input_images>`
+
+          const final_content: Message[] = [
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: text_content as string,
+                },
+                {
+                  type: 'image_url',
+                  image_url: {
+                    url: data.image.base64
+                      ? data.image.base64
+                      : `/api/file/${data.image.fileId}`,
+                  },
+                },
+              ],
+            },
+          ]
+
+          onSendMessages(final_content, {
+            textModel: textModel!,
+            toolList: selectedTools || [],
+          })
+
+          setPrompt('')
+          setImages([])
+        }
+        setTimeout(sendPrompt, 100)
+      }, 50)
+    }
+
     eventBus.on('Canvas::AddImagesToChat', handleAddImagesToChat)
     eventBus.on('Material::AddImagesToChat', handleMaterialAddImagesToChat)
+    eventBus.on('Canvas::ImageEditPrompt', handleImageEditPrompt)
     return () => {
       eventBus.off('Canvas::AddImagesToChat', handleAddImagesToChat)
       eventBus.off('Material::AddImagesToChat', handleMaterialAddImagesToChat)
+      eventBus.off('Canvas::ImageEditPrompt', handleImageEditPrompt)
     }
-  }, [uploadImageMutation])
+  }, [uploadImageMutation, allTools, setSelectedTools, textModel, selectedTools, pending, onSendMessages, t])
 
 
   return (
