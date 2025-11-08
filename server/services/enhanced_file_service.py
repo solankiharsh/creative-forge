@@ -102,23 +102,25 @@ class EnhancedFileService:
         
         # DEV/PROD environment: Use Supabase Storage (enhanced behavior)
         try:
-            # Check if file exists locally first
-            local_path = os.path.join(self.files_dir, filename)
-            
-            if os.path.exists(local_path):
-                logger.info(f"📁 Serving from local storage: {local_path}")
-                return FileResponse(local_path)
-            
-            # If not found locally, redirect to Supabase Storage
-            logger.info(f"🔄 File not found locally, redirecting to Supabase Storage: {filename}")
-            
+            # In production, prefer Supabase Storage first (persistent, shared, CDN-backed)
+            # Local storage is ephemeral in containers and not shared across instances
             try:
                 storage_url = self.storage_service.get_public_url(f"canvases/{filename}")
                 logger.info(f"✅ Redirecting to Supabase Storage: {storage_url}")
                 return RedirectResponse(url=storage_url, status_code=307)
             except Exception as e:
-                logger.error(f"❌ Supabase Storage redirect failed: {e}")
-                raise HTTPException(status_code=404, detail="File not found")
+                logger.warning(f"⚠️ Supabase Storage unavailable for {filename}: {e}")
+                
+                # Fallback to local storage only if Supabase is unavailable
+                # This is a temporary fallback - files should be in Supabase Storage
+                local_path = os.path.join(self.files_dir, filename)
+                if os.path.exists(local_path):
+                    logger.warning(f"📁 Using local storage fallback (ephemeral): {local_path}")
+                    logger.warning(f"   ⚠️ This file should be in Supabase Storage for production use")
+                    return FileResponse(local_path)
+                else:
+                    logger.error(f"❌ File not found in Supabase Storage or local: {filename}")
+                    raise HTTPException(status_code=404, detail="File not found")
                 
         except Exception as e:
             logger.error(f"❌ Error serving file {filename}: {e}")
