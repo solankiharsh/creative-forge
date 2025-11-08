@@ -175,6 +175,7 @@ module "prod_service" {
           "ANTHROPIC_API_KEY", 
           "RECRAFT_API_KEY",
           "FREEPIK_API_KEY",
+          "REPLICATE_API_KEY",  # Replicate API key for Qwen Image and Recraft v3 models
           "DISCORD_MIDJOURNEY_BOT_TOKEN",
           "DISCORD_MIDJOURNEY_APPLICATION_ID", 
           "DISCORD_MIDJOURNEY_CHANNEL_ID",
