@@ -577,13 +577,24 @@ async def save_image_to_canvas(
         if 'files' not in canvas_data:
             canvas_data['files'] = {}
         
-        # Get Supabase URL
+        # Upload to Supabase Storage first (if not already there)
+        # This ensures files are available in production where local storage is ephemeral
         try:
+            # Try to get Supabase URL first (file might already be uploaded)
             url = storage_service.get_public_url(f"canvases/{filename}")
+            logger.info(f"✅ File already in Supabase Storage: {url[:100]}...")
         except Exception as e:
-            logger.error(f"❌ Supabase URL failed: {e}")
-            port = os.getenv('BACKEND_PORT', '57988')
-            url = f"http://localhost:{port}/api/file/{filename}"
+            logger.info(f"📤 File not in Supabase Storage yet, uploading: {filename}")
+            # File not in Supabase yet, upload it now
+            try:
+                url = await canvas_saving_service._upload_to_storage(filename, mime_type)
+                logger.info(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
+            except Exception as upload_error:
+                logger.error(f"❌ Supabase upload failed: {upload_error}")
+                # Fallback to local URL (only for local development)
+                port = os.getenv('BACKEND_PORT', '57988')
+                url = f"http://localhost:{port}/api/file/{filename}"
+                logger.warning(f"⚠️ Using local URL fallback: {url}")
         
         media_file.url = url
         
