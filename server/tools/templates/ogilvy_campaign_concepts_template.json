@@ -1,0 +1,93 @@
+{
+    "id": "ogilvy_campaign_concepts",
+    "name": "Ogilvy Campaign Concepts",
+    "description": "Generate Ogilvy-style campaign concepts with dominant photography, story appeal, and uncluttered composition. Creates believable, intriguing concepts that sell benefits through detail.",
+    "category": "Campaign Concepts",
+    "thumbnail": null,
+    "model": "freepik-seedream-v4",
+    "provider": "freepik",
+    "is_public": true,
+    "workflow": {
+        "model": "freepik-seedream-v4",
+        "provider": "freepik",
+        "template_type": "campaign_concepts",
+        "prompt_template": "Execute the following prompt. Ask for any info that you need:\n\n**Inputs**\n\n* Campaign/Article topic: {campaign_topic}\n* Single core benefit to show (max 2): {core_benefits}\n* Audience: {audience}\n* Proof element(s): {proof_elements}\n* Must-include / Must-avoid props or people: {props_requirements}\n* Placement (print, OOH, in-feed, article hero, etc.): {placement}\n* Allow symbolic prop? (Yes/No. If Yes, must be real-world, single prop, plausible scene): {allow_symbolic}\n* Number of concepts: {num_concepts}\n\n**Generation rules (Ogilvy look)**\n\n1. **Dominant, believable photograph**—no illustration/collage. One clear subject.\n2. **Story appeal** (the \"Big Idea\"): include exactly **one** odd-but-real prop or moment as a **pattern interrupt** that makes the viewer ask \"what's going on?\"\n3. **Uncluttered composition**: minimal background, shallow depth of field or clean set; list every item in frame.\n4. **Product/benefit connection** must be obvious from the scene; if it could be misread, add a **headline cue** (max 12 words) that makes the link explicit.\n5. **Symbolism standard (if used)**: concrete prop in a plausible setting; one hook only; no surreal effects; headline clarifies intent.\n\n**Output format per concept (use British English; 70–110 words each)**\n\n* **Title:** [short name]\n* **Image:** [subject, setting, focal point, hook; specify lens/angle/light for shootability]\n* **Why it intrigues:** [one sentence \"what's the question it raises?\"]\n* **Connection to topic/benefit:** [one sentence tying scene to product truth or article point]\n* **Elements in frame (max 5):** [bulleted list—keep it minimal]\n* **Headline cue (optional, ≤12 words):** [only if the link needs clarifying]\n* **Layout note:** [where copy/negative space sits for classic Ogilvy layout]\n\n**Audit (run after drafting each concept; revise until all ✓)**\n\n* **Intrigue test:** Does a single, real prop/moment create story appeal? [✓/✗]\n* **Uncluttered test:** Is there one subject and ≤5 objects with clean background? [✓/✗]\n* **Symbolism test (if applicable):** Concrete prop, plausible scene, one hook, no surreal effects? [✓/✗]\n* **Connection test:** Could a reader instantly link image to [TOPIC/BENEFIT], or does the headline cue fix it? [✓/✗]\n* **Placement readiness:** Is there clear negative space for headline/caption/body? [✓/✗]\n\n**Final instruction**\nOnly output **passing concepts** (all audit checks ✓). If any fail, revise silently and present the corrected version. Keep prose crisp, avoid arty abstraction, and prioritise photography that sells the benefit through believable detail.",
+        "negative_prompt": "",
+        "prompt_placeholder": "Enter campaign details (topic, benefits, audience, etc.)",
+        "supports_input_images": false,
+        "max_input_images": 0,
+        "input_fields": [
+            {
+                "name": "campaign_topic",
+                "label": "Campaign/Article Topic",
+                "type": "text",
+                "required": true,
+                "placeholder": "What are we selling/explaining?"
+            },
+            {
+                "name": "core_benefits",
+                "label": "Core Benefit(s) (max 2)",
+                "type": "text",
+                "required": true,
+                "placeholder": "Single core benefit to show"
+            },
+            {
+                "name": "audience",
+                "label": "Target Audience",
+                "type": "text",
+                "required": true,
+                "placeholder": "Who is the target audience?"
+            },
+            {
+                "name": "proof_elements",
+                "label": "Proof Element(s)",
+                "type": "text",
+                "required": false,
+                "placeholder": "Fact, feature, or evidence"
+            },
+            {
+                "name": "props_requirements",
+                "label": "Must-include / Must-avoid Props or People",
+                "type": "text",
+                "required": false,
+                "placeholder": "List any required or forbidden props/people"
+            },
+            {
+                "name": "placement",
+                "label": "Placement",
+                "type": "select",
+                "required": true,
+                "options": [
+                    "print",
+                    "OOH",
+                    "in-feed",
+                    "article hero",
+                    "social media",
+                    "other"
+                ],
+                "placeholder": "Where will this be placed?"
+            },
+            {
+                "name": "allow_symbolic",
+                "label": "Allow Symbolic Prop?",
+                "type": "select",
+                "required": true,
+                "options": [
+                    "Yes",
+                    "No"
+                ],
+                "placeholder": "Y/N"
+            },
+            {
+                "name": "num_concepts",
+                "label": "Number of Concepts",
+                "type": "number",
+                "required": true,
+                "default": 6,
+                "min": 1,
+                "max": 10,
+                "placeholder": "N, e.g., 6"
+            }
+        ]
+    }
+}
