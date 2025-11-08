@@ -262,16 +262,36 @@ async def save_image_to_canvas(
         # Use filename as file_id for Excalidraw compatibility
         file_id = filename  # This ensures fileId matches the actual filename
         
-        # 🎯 Always use Supabase Storage URL
+        # 🎯 Get URL from storage service (handles CDN URLs, Supabase, and local fallback)
         from services.storage_service import storage_service
         try:
             # get_public_url is NOT async and expects full path
+            # It will check for CDN URL first, then Supabase, then local fallback
             url = storage_service.get_public_url(f"canvases/{filename}")
-            print(f"✅ Using Supabase Storage URL: {url}")
+            print(f"✅ Using image URL: {url[:100]}...")
         except Exception as e:
-            # If Supabase fails, this is a critical error
-            print(f"❌ Supabase URL failed: {e}")
-            raise Exception(f"Failed to get Supabase URL for {filename}: {e}")
+            # If storage service fails, try to get CDN URL directly
+            print(f"⚠️ Storage service URL failed, checking for CDN URL: {e}")
+            try:
+                from services.config_service import FILES_DIR
+                import os
+                # Extract image_id from filename (remove extension)
+                image_id = os.path.splitext(filename)[0]
+                cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
+                if os.path.exists(cdn_metadata_path):
+                    with open(cdn_metadata_path, 'r') as f:
+                        cdn_url = f.read().strip()
+                    print(f"✅ Found CDN URL: {cdn_url[:100]}...")
+                    url = cdn_url
+                else:
+                    # Last resort: use local file service URL
+                    backend_port = os.getenv('BACKEND_PORT', '57988')
+                    url = f"http://localhost:{backend_port}/api/file/{filename}"
+                    print(f"⚠️ Using local file service URL as last resort: {url}")
+            except Exception as fallback_error:
+                print(f"❌ All URL resolution methods failed: {fallback_error}")
+                # Still raise to prevent silent failure
+                raise Exception(f"Failed to get URL for {filename}: {e}")
 
         file_data: Dict[str, Any] = {
             'mimeType': mime_type,
@@ -294,7 +314,10 @@ async def save_image_to_canvas(
         )
 
         print(
-            f"🎨 Generated image element: id={new_image_element.get('id')}, x={new_image_element.get('x')}, y={new_image_element.get('y')}"
+            f"🎨 Generated image element: id={new_image_element.get('id')}, "
+            f"x={new_image_element.get('x')}, y={new_image_element.get('y')}, "
+            f"width={new_image_element.get('width')}, height={new_image_element.get('height')}, "
+            f"fileId={new_image_element.get('fileId')}"
         )
 
         # Update the canvas data with the new element and file info
@@ -305,6 +328,7 @@ async def save_image_to_canvas(
         print(
             f"📝 Updated canvas data: elements={len(elements_list)}, files={len(canvas_data['files'])}"
         )
+        print(f"   New element added to position ({new_image_element.get('x')}, {new_image_element.get('y')})")
 
         # Use Supabase URL for the broadcast message
         image_url = url  # This is already the Supabase URL
@@ -314,17 +338,27 @@ async def save_image_to_canvas(
         print(f"💾 Saved canvas data to database")
 
         # Broadcast image generation message to frontend
+        broadcast_payload = {
+            'type': 'image_generated',
+            'element': new_image_element,
+            'file': file_data,
+            'image_url': image_url,
+            'canvas_id': canvas_id,  # Ensure canvas_id is included
+        }
+        print(f"📡 Broadcasting image_generated event:")
+        print(f"   session_id: {session_id}")
+        print(f"   canvas_id: {canvas_id}")
+        print(f"   element_id: {new_image_element.get('id')}")
+        print(f"   element_position: ({new_image_element.get('x')}, {new_image_element.get('y')})")
+        print(f"   file_id: {file_id}")
+        print(f"   image_url: {image_url[:100]}...")
+        
         await broadcast_session_update(
             session_id,
             canvas_id,
-            {
-                'type': 'image_generated',
-                'element': new_image_element,
-                'file': file_data,
-                'image_url': image_url,
-            },
+            broadcast_payload,
         )
-        print(f"📡 Broadcasted image_generated event to frontend")
+        print(f"✅ Image_generated event broadcasted successfully")
 
         # If this canvas is from a template, save to template_assets table
         if template_metadata:

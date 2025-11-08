@@ -28,7 +28,7 @@ from models.compliance_model import (
     ComplianceCategory,
     ComplianceSeverity
 )
-from services.cobocop_client import CobocopClient
+# Removed: from services.cobocop_client import CobocopClient
 from utils.logger_config import logger
 from services.storage_service import storage_service
 
@@ -300,171 +300,11 @@ async def check_image_compliance(request: ComplianceCheckRequest):
     """
     Check compliance for a single image.
     """
-    try:
-        cobocop_client = CobocopClient()
-        
-        if request.image_path:
-            # Check using file path
-            compliance_response = cobocop_client.check_image_compliance(
-                request.image_path, 
-                request.guidelines
-            )
-        elif request.image_base64:
-            # Check using base64 data
-            compliance_response = cobocop_client.check_image_base64_compliance(
-                request.image_base64, 
-                request.guidelines
-            )
-        else:
-            raise HTTPException(
-                status_code=400, 
-                detail="Either image_path or image_base64 must be provided"
-            )
-        
-        # Convert response to our compliance model with proper error handling
-        try:
-            # Handle prefixed categories with either ": " or " - " separators
-            category_str = compliance_response["category"]
-            
-            # Strip any prefix before the actual category name
-            if " - " in category_str or ": " in category_str:
-                # Normalize both separators to " - " then split
-                parts = category_str.replace(": ", " - ").split(" - ", 1)
-                if len(parts) == 2:
-                    category_str = parts[1].strip()
-            
-            category = ComplianceCategory(category_str)
-        except ValueError as e:
-            raise ValueError(f"Unknown compliance category '{compliance_response['category']}' returned by Cobocop API. Supported categories: {[c.value for c in ComplianceCategory]}")
-        
-        try:
-            severity_value = compliance_response.get("severity")
-            if severity_value is None:
-                severity = ComplianceSeverity.NONE
-            else:
-                severity = ComplianceSeverity(severity_value)
-        except ValueError as e:
-            raise ValueError(f"Unknown compliance severity '{severity_value}' returned by Cobocop API. Supported severities: {[s.value for s in ComplianceSeverity]}")
-        
-        try:
-            status = ComplianceStatus(compliance_response["status"])
-        except ValueError as e:
-            raise ValueError(f"Unknown compliance status '{compliance_response['status']}' returned by Cobocop API. Supported statuses: {[s.value for s in ComplianceStatus]}")
-        
-        compliance_result = ComplianceResult(
-            status=status,
-            category=category,
-            evidence=compliance_response["evidence"],
-            severity=severity,
-            recommendation=compliance_response.get("recommendation"),
-            guidelines=request.guidelines,
-            checked_at=datetime.now().isoformat(),
-            raw_response=compliance_response.get("raw_response")
-        )
-        
-        return ComplianceCheckResponse(
-            success=True,
-            image_id=request.image_id,
-            compliance_result=compliance_result
-        )
-        
-    except Exception as e:
-        return ComplianceCheckResponse(
-            success=False,
-            image_id=request.image_id,
-            error=str(e)
-        )
-
-
-@router.post("/compliance/check-multiple")
-async def check_multiple_images_compliance(
-    image_requests: List[ComplianceCheckRequest]
-):
-    """
-    Check compliance for multiple images.
-    """
-    try:
-        cobocop_client = CobocopClient()
-        results = []
-        
-        for request in image_requests:
-            try:
-                if request.image_path:
-                    compliance_response = cobocop_client.check_image_compliance(
-                        request.image_path, 
-                        request.guidelines
-                    )
-                elif request.image_base64:
-                    compliance_response = cobocop_client.check_image_base64_compliance(
-                        request.image_base64, 
-                        request.guidelines
-                    )
-                else:
-                    results.append(ComplianceCheckResponse(
-                        success=False,
-                        image_id=request.image_id,
-                        error="Either image_path or image_base64 must be provided"
-                    ))
-                    continue
-                
-                # Convert response to our compliance model with proper error handling
-                try:
-                    # Handle prefixed categories with either ": " or " - " separators
-                    category_str = compliance_response["category"]
-                    
-                    # Strip any prefix before the actual category name
-                    if " - " in category_str or ": " in category_str:
-                        # Normalize both separators to " - " then split
-                        parts = category_str.replace(": ", " - ").split(" - ", 1)
-                        if len(parts) == 2:
-                            category_str = parts[1].strip()
-                    
-                    category = ComplianceCategory(category_str)
-                except ValueError as e:
-                    raise ValueError(f"Unknown compliance category '{compliance_response['category']}' returned by Cobocop API. Supported categories: {[c.value for c in ComplianceCategory]}")
-                
-                try:
-                    severity_value = compliance_response.get("severity")
-                    if severity_value is None:
-                        severity = ComplianceSeverity.NONE
-                    else:
-                        severity = ComplianceSeverity(severity_value)
-                except ValueError as e:
-                    raise ValueError(f"Unknown compliance severity '{severity_value}' returned by Cobocop API. Supported severities: {[s.value for s in ComplianceSeverity]}")
-                
-                try:
-                    status = ComplianceStatus(compliance_response["status"])
-                except ValueError as e:
-                    raise ValueError(f"Unknown compliance status '{compliance_response['status']}' returned by Cobocop API. Supported statuses: {[s.value for s in ComplianceStatus]}")
-                
-                compliance_result = ComplianceResult(
-                    status=status,
-                    category=category,
-                    evidence=compliance_response["evidence"],
-                    severity=severity,
-                    recommendation=compliance_response.get("recommendation"),
-                    guidelines=request.guidelines,
-                    checked_at=datetime.now().isoformat(),
-                    raw_response=compliance_response.get("raw_response")
-                )
-                
-                results.append(ComplianceCheckResponse(
-                    success=True,
-                    image_id=request.image_id,
-                    compliance_result=compliance_result
-                ))
-                
-            except Exception as e:
-                results.append(ComplianceCheckResponse(
-                    success=False,
-                    image_id=request.image_id,
-                    error=str(e)
-                ))
-        
-        return {"results": results}
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to check compliance: {str(e)}")
+    # Removed: CobocopClient integration
+    raise HTTPException(
+        status_code=501,
+        detail="Compliance checking via Cobocop has been removed. Please use alternative compliance checking methods."
+    )
 
 
 @router.get("/compliance/overview", response_model=ComplianceOverviewResponse)

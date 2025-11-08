@@ -203,7 +203,7 @@ class CanvasElementFactory:
     """Factory for creating canvas elements based on media type"""
     
     @staticmethod
-    def create_element(
+    async def create_element(
         media_file: MediaFile,
         canvas_id: str,
         canvas_data: Dict[str, Any],
@@ -214,11 +214,12 @@ class CanvasElementFactory:
         # Generate unique element ID
         element_id = f"{media_file.media_type.value}_{media_file.file_id}"
         
-        # Calculate position (avoid overlapping with existing elements)
-        x, y = CanvasElementFactory._calculate_position(
+        # Calculate position using improved algorithm (async)
+        x, y = await CanvasElementFactory._calculate_position(
             canvas_data.get('elements', []),
             media_file.width,
-            media_file.height
+            media_file.height,
+            frame_metadata
         )
         
         # Base element properties
@@ -271,23 +272,43 @@ class CanvasElementFactory:
         return CanvasElement(**base_props)
     
     @staticmethod
-    def _calculate_position(
+    async def _calculate_position(
         existing_elements: List[Dict[str, Any]], 
         width: int, 
-        height: int
+        height: int,
+        frame_metadata: Optional[Dict[str, Any]] = None
     ) -> Tuple[float, float]:
-        """Calculate position for new element to avoid overlaps"""
-        if not existing_elements:
-            return 0.0, 0.0
+        """
+        Calculate position for new element using improved positioning algorithm
         
-        # Simple grid-based positioning
-        cols = 3
-        row = len(existing_elements) // cols
-        col = len(existing_elements) % cols
+        Uses find_next_best_element_position for proper row-based placement
+        """
+        # If frame metadata is provided, use frame position
+        if frame_metadata:
+            frame_x = frame_metadata.get('frame_x', 0)
+            frame_y = frame_metadata.get('frame_y', 0)
+            frame_width = frame_metadata.get('frame_width', width)
+            frame_height = frame_metadata.get('frame_height', height)
+            
+            # Center the content within the frame
+            centered_x = frame_x + (frame_width - width) / 2
+            centered_y = frame_y + (frame_height - height) / 2
+            
+            logger.info(f"📐 Frame positioning: x={centered_x}, y={centered_y}")
+            return float(centered_x), float(centered_y)
         
-        x = col * (width + 50)  # 50px spacing
-        y = row * (height + 50)
+        # Use improved positioning algorithm
+        from utils.canvas import find_next_best_element_position
         
+        # Prepare canvas_data structure for positioning function
+        canvas_data = {
+            'elements': existing_elements
+        }
+        
+        # Calculate position using the improved algorithm
+        x, y = await find_next_best_element_position(canvas_data)
+        
+        logger.info(f"📐 Calculated position: x={x}, y={y} for element {width}x{height}")
         return float(x), float(y)
 
 
@@ -434,12 +455,24 @@ class CanvasSavingService:
             if 'files' not in canvas_data:
                 canvas_data['files'] = {}
             
-            # Create canvas element
-            element = self.element_factory.create_element(
+            logger.info(
+                f"📊 Canvas data loaded: elements={len(canvas_data.get('elements', []))}, "
+                f"files={len(canvas_data.get('files', {}))}"
+            )
+            
+            # Create canvas element (async)
+            logger.info(f"🎨 Creating canvas element for {media_file.media_type.value}: {media_file.filename}")
+            element = await self.element_factory.create_element(
                 media_file, 
                 canvas_id, 
                 canvas_data, 
                 frame_metadata
+            )
+            
+            logger.info(
+                f"✅ Created element: id={element.id}, type={element.type}, "
+                f"position=({element.x}, {element.y}), size={element.width}x{element.height}, "
+                f"fileId={element.fileId}"
             )
             
             # Create file data
@@ -454,8 +487,14 @@ class CanvasSavingService:
             canvas_data['elements'].append(element.__dict__)
             canvas_data['files'][media_file.file_id] = file_data
             
+            logger.info(
+                f"📝 Updated canvas data: elements={len(canvas_data['elements'])}, "
+                f"files={len(canvas_data['files'])}"
+            )
+            
             # Save to database
             await db_service.save_canvas_data(canvas_id, json.dumps(canvas_data))
+            logger.info(f"💾 Saved canvas data to database")
             
             # Send WebSocket notification
             await self._send_notification(session_id, canvas_id, element, file_data, media_file)
@@ -472,16 +511,28 @@ class CanvasSavingService:
         
         event_type = f"{media_file.media_type.value}_generated"
         
-        await send_to_websocket(session_id, {
+        # Match the expected frontend format (SessionImageGeneratedEvent)
+        payload = {
             'type': event_type,
             'session_id': session_id,
             'canvas_id': canvas_id,
             'element': element.__dict__,
             'file': file_data,
-            'url': media_file.url,
-        })
+            'image_url': media_file.url,  # Use 'image_url' for images to match frontend expectation
+            'url': media_file.url,  # Keep 'url' for backward compatibility
+        }
         
-        logger.info(f"📡 Sent {event_type} notification to frontend")
+        logger.info(f"📡 Broadcasting {event_type} event:")
+        logger.info(f"   session_id: {session_id}")
+        logger.info(f"   canvas_id: {canvas_id}")
+        logger.info(f"   element_id: {element.id}")
+        logger.info(f"   element_position: ({element.x}, {element.y})")
+        logger.info(f"   file_id: {media_file.file_id}")
+        logger.info(f"   url: {media_file.url[:100]}...")
+        
+        await send_to_websocket(session_id, payload)
+        
+        logger.info(f"✅ {event_type} notification sent successfully")
 
 
 # Global service instance
@@ -537,7 +588,7 @@ async def save_image_to_canvas(
         media_file.url = url
         
         # Create element and file data
-        element = canvas_saving_service.element_factory.create_element(
+        element = await canvas_saving_service.element_factory.create_element(
             media_file, canvas_id, canvas_data, frame_metadata
         )
         

@@ -334,7 +334,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         })
       )
 
-      // 自动展开需要确认的工具调用
+      // Auto-expand tool calls that require confirmation
       setExpandingToolCalls(
         produce((prev) => {
           if (!prev.includes(data.id)) {
@@ -381,15 +381,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         })
       )
 
-      // 更新工具调用的状态
+      // Update tool call status
       setMessagesWithLogging(
         produce((prev) => {
           prev.forEach((msg) => {
             if (msg.role === 'assistant' && msg.tool_calls) {
               msg.tool_calls.forEach((tc) => {
                 if (tc.id === data.id) {
-                  // 添加取消状态标记
-                  tc.result = '工具调用已取消'
+                  // Add cancelled status marker
+                  tc.result = 'call cancelled'
                 }
               })
             }
@@ -427,7 +427,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               (t) => t.id == data.id
             )
             if (toolCall) {
-              // 检查是否是待确认的工具调用，如果是则跳过参数追加
+              // Check if this is a pending confirmation tool call, if so skip argument appending
               if (pendingToolConfirmations.includes(data.id)) {
                 return
               }
@@ -464,7 +464,29 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         )
       }
 
-      // Note: We don't clear pending here as the 'done' event should handle it
+      // Check if this is an image generation tool result
+      // Clear pending as a fallback if 'done' event doesn't arrive
+      const toolName = data.message.content?.toString().toLowerCase() || ''
+      const isImageGenerationResult = toolName.includes('image generated') ||
+        toolName.includes('image_id') ||
+        toolName.includes('generated successfully')
+
+      // If this is an image generation result, clear pending after a short delay
+      // This is a fallback in case the 'done' event doesn't arrive
+      if (isImageGenerationResult) {
+        console.log('✅ Image generation tool result received, will clear pending if done event doesn\'t arrive')
+        // Set a timeout to clear pending if 'done' doesn't come within 2 seconds
+        setTimeout(() => {
+          // Only clear if still pending (done event might have cleared it)
+          setPending((currentPending) => {
+            if (currentPending) {
+              console.log('⚠️ Clearing pending state (fallback - done event may not have arrived)')
+              return false
+            }
+            return currentPending
+          })
+        }, 2000)
+      }
     },
     [canvasId, sessionId]
   )
@@ -480,7 +502,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }
 
       console.log('⭐️dispatching image_generated', data)
-      setPending('image')
+      // Image generation is complete - don't set pending here
+      // The 'done' event will clear the pending state
+      // Setting pending here causes "Thinking..." to persist after generation
     },
     [canvasId, sessionId]
   )
@@ -506,6 +530,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const handleImageGenerationProgress = useCallback(
     (data: TEvents['Socket::Session::ImageGenerationProgress']) => {
       console.log('🖼️ Image generation progress:', data.data)
+
+      // Handle errors in image generation
+      if (data.data.status === 'error' && data.data.error) {
+        setPending(false)
+        toast.error(`Image generation failed: ${data.data.error}`, {
+          closeButton: true,
+          duration: 10000,
+          style: { color: 'red' },
+        })
+        return
+      }
+
+      // Clear pending when generation is completed
+      if (data.data.status === 'completed' || data.data.progress === 100) {
+        console.log('✅ Image generation completed, clearing pending state')
+        setPending(false)
+        return
+      }
 
       // Update the UI with real-time metadata
       if (data.data.prompt) {
@@ -900,7 +942,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                             })
                           }}
                           onCancel={() => {
-                            // 发送取消事件到后端
+                            // Send cancel event to backend
                             fetch('/api/tool_confirmation', {
                               method: 'POST',
                               headers: {

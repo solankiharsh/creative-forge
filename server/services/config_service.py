@@ -175,8 +175,7 @@ class ConfigService:
         Load OpenAI and Google API keys from environment variables.
         This ensures WhatsApp ad generation works immediately on startup.
         
-        Other providers (Anthropic, Freepik) still require manual configuration
-        through the settings UI.
+        Environment variables take precedence over config file values.
         
         Environment variables checked:
         - OPENAI_API_KEY: Maps to openai.api_key
@@ -190,24 +189,47 @@ class ConfigService:
         if openai_key:
             self.app_config['openai']['api_key'] = openai_key
             masked_key = openai_key[:10] + '...' if len(openai_key) > 10 else '***'
-            logger.info(f"Loaded OpenAI API key from environment: {masked_key}")
+            logger.info(f"✅ Loaded OpenAI API key from environment: {masked_key}")
         else:
-            logger.warning("OPENAI_API_KEY not found in environment variables")
+            logger.debug("OPENAI_API_KEY not found in environment variables")
         
         if google_key:
             self.app_config['google']['api_key'] = google_key
             masked_key = google_key[:10] + '...' if len(google_key) > 10 else '***'
-            logger.info(f"Loaded Google API key from environment: {masked_key}")
+            logger.info(f"✅ Loaded Google API key from environment: {masked_key}")
         else:
-            logger.warning("GOOGLE_API_KEY not found in environment variables")
+            logger.debug("GOOGLE_API_KEY not found in environment variables")
         
         # Load template-specific Google API key
         if google_template_key:
             self.app_config['google']['template_api_key'] = google_template_key
             masked_key = google_template_key[:10] + '...' if len(google_template_key) > 10 else '***'
-            logger.info(f"Loaded Google Template API key from environment: {masked_key}")
+            logger.info(f"✅ Loaded Google Template API key from environment: {masked_key}")
         else:
-            logger.info("GOOGLE_TEMPLATE_API_KEY not set - templates will use regular Google API key")
+            logger.debug("GOOGLE_TEMPLATE_API_KEY not set - templates will use regular Google API key")
+    
+    def _load_other_providers_from_env(self) -> None:
+        """
+        Load other provider API keys from environment variables.
+        Environment variables take precedence over config file values.
+        """
+        # Anthropic
+        anthropic_key = os.getenv('ANTHROPIC_API_KEY')
+        if anthropic_key:
+            if 'anthropic' not in self.app_config:
+                self.app_config['anthropic'] = copy.deepcopy(DEFAULT_PROVIDERS_CONFIG.get('anthropic', {}))
+            self.app_config['anthropic']['api_key'] = anthropic_key
+            masked_key = anthropic_key[:10] + '...' if len(anthropic_key) > 10 else '***'
+            logger.info(f"✅ Loaded Anthropic API key from environment: {masked_key}")
+        
+        # Freepik (already loaded in DEFAULT_PROVIDERS_CONFIG, but override if env var exists)
+        freepik_key = os.getenv('FREEPIK_API_KEY')
+        if freepik_key:
+            if 'freepik' not in self.app_config:
+                self.app_config['freepik'] = copy.deepcopy(DEFAULT_PROVIDERS_CONFIG.get('freepik', {}))
+            self.app_config['freepik']['api_key'] = freepik_key
+            masked_key = freepik_key[:10] + '...' if len(freepik_key) > 10 else '***'
+            logger.info(f"✅ Loaded Freepik API key from environment: {masked_key}")
 
     async def initialize(self) -> None:
         try:
@@ -233,7 +255,7 @@ class ConfigService:
                 self.initialized = True
                 return
 
-            # Config file exists - load it (file values take precedence over env vars)
+            # Config file exists - load it first, then env vars will override
             logger.info(f"Loading existing config file from {self.config_file}")
             async with aiofiles.open(self.config_file, "r") as f:
                 content = await f.read()
@@ -260,7 +282,13 @@ class ConfigService:
                 self.app_config[provider]['models'] = provider_models
 
             logger.info("Config file loaded successfully")
-            logger.info("Note: Config file values override environment variables")
+            
+            # Now load env vars again to override config file values (env vars take precedence)
+            logger.info("Loading environment variables (will override config file values)")
+            self._load_openai_google_from_env()
+            
+            # Also load other provider keys from env if they exist
+            self._load_other_providers_from_env()
 
             # ensure creativeforge URL is always correct
             if 'creativeforge' in self.app_config:

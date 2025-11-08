@@ -58,9 +58,18 @@ const CanvasPopbarWrapper = () => {
         const file = files[image.fileId!]
         const isBase64 = file.dataURL.startsWith('data:')
         const id = isBase64 ? file.id : file.dataURL.split('/').at(-1)!
+
+        // If it's already a data URL, use it directly
+        // Otherwise, we'll need to convert the URL to base64 in the handler
+        const imageUrl = file.dataURL.startsWith('data:')
+          ? file.dataURL
+          : file.dataURL.startsWith('http')
+            ? file.dataURL
+            : `${window.location.origin}${file.dataURL}`
+
         return {
           fileId: id,
-          base64: file.dataURL.startsWith('data:') ? file.dataURL : `${window.location.origin}${file.dataURL}`, // Convert relative URLs to full URLs
+          base64: imageUrl,
           width: image.width,
           height: image.height,
         }

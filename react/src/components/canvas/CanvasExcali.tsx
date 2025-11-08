@@ -364,23 +364,48 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
 
   const handleImageGenerated = useCallback(
     (imageData: ISocket.SessionImageGeneratedEvent) => {
-      console.log('👇 CanvasExcali received image_generated:', imageData)
+      console.log('👇 CanvasExcali received image_generated event:', {
+        canvas_id: imageData.canvas_id,
+        current_canvas_id: canvasId,
+        element_id: imageData.element?.id,
+        element_position: imageData.element ? `(${imageData.element.x}, ${imageData.element.y})` : 'N/A',
+        element_size: imageData.element ? `${imageData.element.width}x${imageData.element.height}` : 'N/A',
+        file_id: imageData.file?.id,
+        image_url: imageData.image_url?.substring(0, 100),
+      })
 
       // Only handle if it's for this canvas
       if (imageData.canvas_id !== canvasId) {
-        console.log('👇 Image not for this canvas, ignoring')
+        console.log(`⚠️ Image canvas_id (${imageData.canvas_id}) doesn't match current canvas (${canvasId}), ignoring`)
         return
       }
 
       // Check if this is actually a video generation event that got mislabeled
       if (imageData.file?.mimeType?.startsWith('video/')) {
         console.log(
-          '👇 This appears to be a video, not an image. Ignoring in image handler.'
+          '⚠️ This appears to be a video, not an image. Ignoring in image handler.'
         )
         return
       }
 
-      addImageToExcalidraw(imageData.element, imageData.file)
+      // Validate element data
+      if (!imageData.element) {
+        console.error('❌ Image element data is missing!')
+        return
+      }
+
+      if (!imageData.file) {
+        console.error('❌ Image file data is missing!')
+        return
+      }
+
+      console.log('✅ Adding image to Excalidraw canvas...')
+      try {
+        addImageToExcalidraw(imageData.element, imageData.file)
+        console.log('✅ Image successfully added to Excalidraw')
+      } catch (error) {
+        console.error('❌ Error adding image to Excalidraw:', error)
+      }
     },
     [addImageToExcalidraw, canvasId]
   )
@@ -401,6 +426,110 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
     [addVideoEmbed, canvasId]
   )
 
+  const handlePlaceholderCreated = useCallback(
+    (placeholderData: ISocket.SessionImagePlaceholderCreatedEvent) => {
+      console.log('🎨 CanvasExcali received placeholder_created event:', {
+        canvas_id: placeholderData.canvas_id,
+        element_id: placeholderData.element?.id,
+        original_element_id: placeholderData.original_element_id,
+      })
+
+      if (placeholderData.canvas_id !== canvasId) {
+        console.log(`⚠️ Placeholder canvas_id (${placeholderData.canvas_id}) doesn't match current canvas (${canvasId}), ignoring`)
+        return
+      }
+
+      if (!placeholderData.element || !placeholderData.file) {
+        console.error('❌ Placeholder element or file data is missing!')
+        return
+      }
+
+      // Add placeholder with blur effect and loading animation
+      // The placeholder uses the original image but will be blurred via CSS
+      try {
+        addImageToExcalidraw(placeholderData.element, placeholderData.file)
+        console.log('✅ Placeholder added to Excalidraw with loading state')
+
+        // Apply blur and loading animation via CSS
+        // This will be handled by Excalidraw's custom rendering or CSS classes
+        setTimeout(() => {
+          const element = document.querySelector(`[data-id="${placeholderData.element.id}"]`)
+          if (element) {
+            element.classList.add('image-placeholder-loading')
+          }
+        }, 100)
+      } catch (error) {
+        console.error('❌ Error adding placeholder to Excalidraw:', error)
+      }
+    },
+    [addImageToExcalidraw, canvasId]
+  )
+
+  const handlePlaceholderUpdated = useCallback(
+    (updateData: ISocket.SessionImagePlaceholderUpdatedEvent) => {
+      console.log('🔄 CanvasExcali received placeholder_updated event:', {
+        canvas_id: updateData.canvas_id,
+        placeholder_element_id: updateData.placeholder_element_id,
+        new_file_id: updateData.file?.id,
+      })
+
+      if (updateData.canvas_id !== canvasId) {
+        console.log(`⚠️ Update canvas_id (${updateData.canvas_id}) doesn't match current canvas (${canvasId}), ignoring`)
+        return
+      }
+
+      if (!updateData.element || !updateData.file) {
+        console.error('❌ Updated element or file data is missing!')
+        return
+      }
+
+      // Update the placeholder element with the new image
+      if (!excalidrawAPI) return
+
+      try {
+        const currentElements = excalidrawAPI.getSceneElements()
+        const placeholderElement = currentElements.find(
+          (el) => el.id === updateData.placeholder_element_id
+        )
+
+        if (placeholderElement && placeholderElement.type === 'image') {
+          // Update the file
+          excalidrawAPI.addFiles([updateData.file])
+
+          // Update the element to use the new file
+          const updatedElements = currentElements.map((el) => {
+            if (el.id === updateData.placeholder_element_id) {
+              return {
+                ...el,
+                ...updateData.element,
+                fileId: updateData.file.id as any,
+              }
+            }
+            return el
+          })
+
+          excalidrawAPI.updateScene({ elements: updatedElements })
+
+          // Remove loading class
+          setTimeout(() => {
+            const element = document.querySelector(`[data-id="${updateData.placeholder_element_id}"]`)
+            if (element) {
+              element.classList.remove('image-placeholder-loading')
+            }
+          }, 100)
+
+          console.log('✅ Placeholder updated with new image')
+        } else {
+          console.warn('⚠️ Placeholder element not found, adding as new image')
+          addImageToExcalidraw(updateData.element, updateData.file)
+        }
+      } catch (error) {
+        console.error('❌ Error updating placeholder:', error)
+      }
+    },
+    [addImageToExcalidraw, canvasId, excalidrawAPI]
+  )
+
   const handleMaterialAddToChat = useCallback(
     (files: Array<{
       filePath: string
@@ -414,8 +543,8 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
       files.forEach((file) => {
         if (file.fileType === 'image') {
           // Create image element for canvas
-          const imageElement: ExcalidrawImageElement = {
-            type: 'image',
+          const imageElement = {
+            type: 'image' as const,
             id: `image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
             x: Math.random() * 200 + 100, // Random position
             y: Math.random() * 200 + 100,
@@ -424,26 +553,34 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
             angle: 0,
             strokeColor: '#000000',
             backgroundColor: 'transparent',
-            fillStyle: 'solid',
+            fillStyle: 'solid' as const,
             strokeWidth: 1,
-            strokeStyle: 'solid',
+            strokeStyle: 'solid' as const,
             roughness: 1,
             opacity: 100,
             groupIds: [],
             frameId: null,
-            scale: [1, 1],
+            scale: [1, 1] as [number, number],
             isDeleted: false,
             boundElements: null,
             updated: 1,
             link: null,
             locked: false,
-          }
+            roundness: null,
+            seed: Math.floor(Math.random() * 1000000),
+            versionNonce: Math.floor(Math.random() * 1000000),
+            version: 1,
+            index: 'a0' as any,
+            fileId: null as any,
+            status: 'saved' as const,
+            crop: null,
+          } as ExcalidrawImageElement
 
           // Create file data for the image
           const fileData: BinaryFileData = {
-            id: imageElement.id,
+            id: imageElement.id as any,
             mimeType: 'image/png', // Default mime type
-            dataURL: file.filePath.startsWith('http') ? file.filePath : getFileServiceUrl(file.filePath),
+            dataURL: (file.filePath.startsWith('http') ? file.filePath : getFileServiceUrl(file.filePath)) as any,
             created: Date.now(),
           }
 
@@ -460,13 +597,17 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
   useEffect(() => {
     eventBus.on('Socket::Session::ImageGenerated', handleImageGenerated)
     eventBus.on('Socket::Session::VideoGenerated', handleVideoGenerated)
+    eventBus.on('Socket::Session::ImagePlaceholderCreated', handlePlaceholderCreated)
+    eventBus.on('Socket::Session::ImagePlaceholderUpdated', handlePlaceholderUpdated)
     eventBus.on('Material::AddImagesToChat', handleMaterialAddToChat)
     return () => {
       eventBus.off('Socket::Session::ImageGenerated', handleImageGenerated)
       eventBus.off('Socket::Session::VideoGenerated', handleVideoGenerated)
+      eventBus.off('Socket::Session::ImagePlaceholderCreated', handlePlaceholderCreated)
+      eventBus.off('Socket::Session::ImagePlaceholderUpdated', handlePlaceholderUpdated)
       eventBus.off('Material::AddImagesToChat', handleMaterialAddToChat)
     }
-  }, [handleImageGenerated, handleVideoGenerated, handleMaterialAddToChat])
+  }, [handleImageGenerated, handleVideoGenerated, handlePlaceholderCreated, handlePlaceholderUpdated, handleMaterialAddToChat])
 
   return (
     <Excalidraw

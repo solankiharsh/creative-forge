@@ -5,7 +5,8 @@ Handles API interactions with Freepik's Seedream v4 text-to-image API
 
 import asyncio
 import aiohttp
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Callable, Coroutine
+from collections.abc import Coroutine as CoroutineABC
 from utils.http_client import HttpClient
 from services.config_service import config_service
 from utils.logger_config import logger
@@ -173,6 +174,7 @@ class FreepikSeedreamService:
         task_id: str,
         max_attempts: int = 150,
         interval: float = 2.0,
+        progress_callback: Optional[Callable[[str, int], CoroutineABC[Any, Any, None]]] = None,
     ) -> Dict[str, Any]:
         """
         Poll for task completion with retry logic
@@ -181,6 +183,7 @@ class FreepikSeedreamService:
             task_id: The task ID to poll
             max_attempts: Maximum number of poll attempts (default 150 = 5 minutes)
             interval: Seconds between polls (default 2.0)
+            progress_callback: Optional callback function(status, progress) for progress updates
             
         Returns:
             Dict with result URLs and status:
@@ -200,10 +203,26 @@ class FreepikSeedreamService:
                 task_data = await self.get_task_status(task_id)
                 status = task_data.get('status')
 
+                # Calculate progress percentage (0-90, leaving 10% for download)
+                progress = min(90, int((attempt / max_attempts) * 90))
+                
+                # Send progress update if callback provided
+                if progress_callback:
+                    try:
+                        await progress_callback(status, progress)
+                    except Exception as e:
+                        logger.debug(f"   Progress callback error: {e}")
+
                 if status == 'COMPLETED':
                     generated = task_data.get('generated', [])
                     if generated and len(generated) > 0:
                         logger.success(f"✅ Seedream v4 task completed: {len(generated)} image(s) generated")
+                        # Send final progress update
+                        if progress_callback:
+                            try:
+                                await progress_callback('completed', 95)
+                            except:
+                                pass
                         return {"result_urls": generated, "status": "succeeded"}
                     else:
                         raise Exception("Task completed but no image URLs found")
@@ -211,12 +230,18 @@ class FreepikSeedreamService:
                 elif status == 'FAILED':
                     error_msg = task_data.get('error', 'Unknown error')
                     logger.error(f"❌ Seedream v4 task failed: {error_msg}")
+                    # Send error progress update
+                    if progress_callback:
+                        try:
+                            await progress_callback('failed', 0)
+                        except:
+                            pass
                     raise Exception(f"Task failed: {error_msg}")
                     
                 elif status in ['CREATED', 'IN_PROGRESS']:
                     # Still processing - continue polling
                     if attempt % 10 == 0:  # Log progress every 20 seconds
-                        logger.debug(f"   Status: {status} (attempt {attempt + 1}/{max_attempts})")
+                        logger.info(f"   Status: {status} (attempt {attempt + 1}/{max_attempts}, {progress}%)")
                     await asyncio.sleep(interval)
                     continue
                     
@@ -228,12 +253,24 @@ class FreepikSeedreamService:
             except Exception as e:
                 # Log but continue polling unless it's the last attempt
                 if attempt < max_attempts - 1:
-                    logger.debug(f"   Polling error (attempt {attempt + 1}): {e}")
+                    logger.warning(f"   Polling error (attempt {attempt + 1}): {e}")
                     await asyncio.sleep(interval)
                     continue
                 else:
+                    # Send error progress update
+                    if progress_callback:
+                        try:
+                            await progress_callback('error', 0)
+                        except:
+                            pass
                     raise
 
+        # Send timeout progress update
+        if progress_callback:
+            try:
+                await progress_callback('timeout', 0)
+            except:
+                pass
         raise Exception(f"Task polling timeout after {max_attempts} attempts ({max_attempts * interval}s)")
 
     async def create_edit_task(
@@ -313,6 +350,7 @@ class FreepikSeedreamService:
         guidance_scale: float = 2.5,
         seed: Optional[int] = None,
         reference_images: Optional[List[str]] = None,
+        progress_callback: Optional[Callable[[str, int], CoroutineABC[Any, Any, None]]] = None,
     ) -> Dict[str, Any]:
         """
         Complete orchestration: Create task, poll for completion, return result
@@ -364,8 +402,8 @@ class FreepikSeedreamService:
         if not task_id:
             raise Exception("Failed to create Seedream v4 task")
 
-        # Step 2: Wait for completion
-        result = await self.poll_for_completion(task_id)
+        # Step 2: Wait for completion with progress updates
+        result = await self.poll_for_completion(task_id, progress_callback=progress_callback)
         if not result:
             raise Exception("Seedream v4 generation failed")
 

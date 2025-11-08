@@ -130,11 +130,12 @@ class ImageOrchestrationService:
             logger.warning(f"⚠️ Failed to stream generation progress: {e}")
     
     async def _stream_generation_error(self, session_id: str, error: str):
-        """Stream generation error"""
+        """Stream generation error - send both progress and error events"""
         if not self.websocket_service:
             return
             
         try:
+            # Send error via image_generation_progress (for UI updates)
             await self.websocket_service(session_id, {
                 'type': 'image_generation_progress',
                 'data': {
@@ -142,6 +143,12 @@ class ImageOrchestrationService:
                     'error': error,
                     'progress': 0
                 }
+            })
+            
+            # Also send as a proper error event (for error handler)
+            await self.websocket_service(session_id, {
+                'type': 'error',
+                'error': error
             })
         except Exception as e:
             logger.warning(f"⚠️ Failed to stream generation error: {e}")

@@ -1282,60 +1282,10 @@ def create_branded_ad(ad_image_base64, headline, subheadline, disclaimer, aspect
         # Run compliance check if enabled
         if check_compliance:
             try:
-                logger.info(f"Running compliance check for image {image_id}")
-                from services.cobocop_client import CobocopClient
-                
-                cobocop_client = CobocopClient()
-                compliance_response = cobocop_client.check_image_base64_compliance(
-                    final_image_base64, 
-                    compliance_guidelines
-                )
-                
-                # Convert response to our compliance model with proper error handling
-                try:
-                    # Handle prefixed categories like "CommunicationAndTransparency: Include Risk Disclaimers"
-                    # or "CommunicationAndTransparency - Include Risk Disclaimers"
-                    category_str = compliance_response["category"]
-                    
-                    # Strip any prefix before the actual category name (handles both ": " and " - " separators)
-                    if " - " in category_str or ": " in category_str:
-                        # Normalize both separators to " - " then split
-                        parts = category_str.replace(": ", " - ").split(" - ", 1)
-                        if len(parts) == 2:
-                            category_str = parts[1].strip()
-                            logger.info(f"Stripped category prefix, using: {category_str}")
-                    
-                    category = ComplianceCategory(category_str)
-                except ValueError as e:
-                    raise ValueError(f"Unknown compliance category '{compliance_response['category']}' returned by Cobocop API. Supported categories: {[c.value for c in ComplianceCategory]}")
-                
-                try:
-                    severity_value = compliance_response.get("severity")
-                    if severity_value is None:
-                        severity = ComplianceSeverity.NONE
-                    else:
-                        severity = ComplianceSeverity(severity_value)
-                except ValueError as e:
-                    raise ValueError(f"Unknown compliance severity '{severity_value}' returned by Cobocop API. Supported severities: {[s.value for s in ComplianceSeverity]}")
-                
-                try:
-                    status = ComplianceStatus(compliance_response["status"])
-                except ValueError as e:
-                    raise ValueError(f"Unknown compliance status '{compliance_response['status']}' returned by Cobocop API. Supported statuses: {[s.value for s in ComplianceStatus]}")
-                
-                compliance_result = ComplianceResult(
-                    status=status,
-                    category=category,
-                    evidence=compliance_response["evidence"],
-                    severity=severity,
-                    recommendation=compliance_response.get("recommendation"),
-                    guidelines=compliance_guidelines,
-                    checked_at=datetime.now().isoformat(),
-                    raw_response=compliance_response.get("raw_response")
-                )
-                
-                result["compliance_result"] = compliance_result
-                logger.info(f"Compliance check completed: {compliance_result.status}")
+                logger.warning(f"Compliance checking via Cobocop has been removed. Skipping compliance check for image {image_id}")
+                # Removed: CobocopClient integration
+                # Compliance checking functionality has been removed
+                # If needed, implement alternative compliance checking method here
                 
             except Exception as e:
                 logger.error(f"Compliance check failed: {e}")

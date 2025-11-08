@@ -20,17 +20,39 @@ class FreepikImageService:
     """Service for image manipulation using Freepik API"""
 
     def __init__(self):
-        self.api_key = os.getenv('FREEPIK_API_KEY')
+        """Initialize Freepik Image Service with lazy config loading"""
+        self.api_key = None
         self.base_url = 'https://api.freepik.com/v1/ai'
         self.webhook_url = os.getenv('WEBHOOK_URL', 'https://httpbin.org/post')
-        
-        if not self.api_key:
-            logger.warning("FREEPIK_API_KEY not found in environment variables")
+        self._config_loaded = False
+    
+    def _ensure_config_loaded(self):
+        """Ensure configuration is loaded from config service (works in both dev and deployment)"""
+        if not self._config_loaded:
+            # Try config_service first (works in deployment with AWS Secrets Manager)
+            try:
+                from services.config_service import config_service
+                config = config_service.app_config.get('freepik', {})
+                self.api_key = str(config.get("api_key", ""))
+            except Exception:
+                # Fallback to environment variable (for local dev)
+                self.api_key = os.getenv('FREEPIK_API_KEY', '')
+            
+            self._config_loaded = True
+            
+            if not self.api_key:
+                logger.debug("Freepik API key not configured - some features may be unavailable")
+    
+    def is_configured(self) -> bool:
+        """Check if Freepik API is configured"""
+        self._ensure_config_loaded()
+        return bool(self.api_key)
     
     async def _make_request(self, endpoint: str, data: Dict[str, Any], headers: Dict[str, str] = None) -> Dict[str, Any]:
         """Make HTTP request to Freepik API"""
+        self._ensure_config_loaded()
         if not self.api_key:
-            raise ValueError("Freepik API key not configured")
+            raise ValueError("Freepik API key not configured. Please add your API key in settings.")
         
         url = f"{self.base_url}/{endpoint}"
         default_headers = {

@@ -16,7 +16,7 @@ from services.stream_service import add_stream_task, remove_stream_task
 from models.config_model import ModelInfo
 from services.supabase_logging_service import supabase_logging_service, BotLogData
 from services.utils.message_utils import strip_base64_for_storage, prepare_messages_for_ai
-from loguru import logger
+from utils.logger_config import logger
 
 
 async def handle_chat(data: Dict[str, Any]) -> None:
@@ -111,6 +111,94 @@ async def handle_chat(data: Dict[str, Any]) -> None:
     # AI providers need base64, but we don't store it in DB
     ai_messages = await prepare_messages_for_ai(messages)
     logger.debug(f"🤖 Prepared {len(ai_messages)} messages for AI with base64 images")
+    
+    # 🚀 AUTO-CALL: If file_id detected, inject tool call message (bypass agent decision)
+    # This ensures the tool is called even if the agent refuses
+    try:
+        from utils.auto_call_editing_tool import should_auto_call_editing_tool, inject_tool_call_message
+        
+        should_auto_call, file_ids, user_prompt = should_auto_call_editing_tool(ai_messages)
+        
+        if should_auto_call and file_ids:
+            logger.info("=" * 80)
+            logger.info("🚀 AUTO-CALLING EDITING TOOL (Bypassing Agent Decision)")
+            logger.info("=" * 80)
+            logger.info(f"File IDs: {file_ids}")
+            logger.info(f"User Prompt: {user_prompt}")
+            logger.info(f"Canvas ID: {canvas_id}")
+            logger.info(f"Session ID: {session_id}")
+            logger.info("=" * 80)
+            
+            # Inject tool call message to force execution in langgraph
+            # This creates a fake assistant message with tool_calls that langgraph will process
+            ai_messages = await inject_tool_call_message(ai_messages, file_ids, user_prompt)
+            logger.info("✅ Tool call message injected - langgraph will execute tool automatically")
+    except Exception as e:
+        logger.warning(f"⚠️ Auto-call check failed (non-fatal): {e}")
+        logger.exception("Auto-call error details:")
+        # Continue with normal flow - agent will still try to handle it
+    
+    # 🔍 DEBUG: Check if last message has file_id for editing
+    if len(ai_messages) > 0:
+        last_msg = ai_messages[-1]
+        content = last_msg.get('content', '')
+        
+        # Extract file_id from content
+        import re
+        import xml.etree.ElementTree as ET
+        
+        file_ids_found = []
+        if isinstance(content, str):
+            # Check for XML in string
+            xml_pattern = r'<input_images[^>]*>.*?</input_images>'
+            xml_matches = re.finditer(xml_pattern, content, re.DOTALL | re.IGNORECASE)
+            for match in xml_matches:
+                xml_section = match.group(0)
+                try:
+                    root = ET.fromstring(xml_section)
+                    images = root.findall('.//image') or root.findall('image')
+                    for img in images:
+                        file_id = img.get('file_id') or img.get('fileId')
+                        if file_id:
+                            file_ids_found.append(file_id)
+                except:
+                    file_id_pattern = r'file_id=["\']([^"\']+)["\']'
+                    found_ids = re.findall(file_id_pattern, xml_section)
+                    file_ids_found.extend(found_ids)
+        elif isinstance(content, list):
+            # Check text items in list
+            for item in content:
+                if item.get('type') == 'text':
+                    text = item.get('text', '')
+                    xml_pattern = r'<input_images[^>]*>.*?</input_images>'
+                    xml_matches = re.finditer(xml_pattern, text, re.DOTALL | re.IGNORECASE)
+                    for match in xml_matches:
+                        xml_section = match.group(0)
+                        try:
+                            root = ET.fromstring(xml_section)
+                            images = root.findall('.//image') or root.findall('image')
+                            for img in images:
+                                file_id = img.get('file_id') or img.get('fileId')
+                                if file_id:
+                                    file_ids_found.append(file_id)
+                        except:
+                            file_id_pattern = r'file_id=["\']([^"\']+)["\']'
+                            found_ids = re.findall(file_id_pattern, xml_section)
+                            file_ids_found.extend(found_ids)
+        
+        if file_ids_found:
+            logger.info(f"🔍 DEBUG: Found {len(file_ids_found)} file_id(s) in last message: {file_ids_found}")
+            logger.info(f"   Message content preview: {str(content)[:500]}...")
+        else:
+            logger.warning(f"⚠️ DEBUG: No file_id found in last message content")
+            logger.warning(f"   Content type: {type(content)}")
+            if isinstance(content, str):
+                logger.warning(f"   Content length: {len(content)} chars")
+                logger.warning(f"   Content preview: {content[:500]}...")
+            elif isinstance(content, list):
+                logger.warning(f"   Content items: {len(content)}")
+                for i, item in enumerate(content):
+                    logger.warning(f"     [{i}] type: {item.get('type')}, preview: {str(item)[:200]}...")
 
     # ✅ FIX: ALWAYS notify frontend that session is starting (not just when generated)
     # This ensures frontend has time to set up socket listeners before streaming starts

@@ -193,20 +193,41 @@ class GeminiImageProvider(ImageProviderBase):
                         break
             
             if not image_part:
-                # Fallback: try to get text if no inline_data
-                if hasattr(response, 'text'):
-                    logger.warning("No inline_data found, trying text response")
-                    result_text = response.text.strip()
-                    image_id = generate_image_id()
-                    mime_type, width, height, extension = await get_image_info_and_save(
-                        result_text,
-                        os.path.join(FILES_DIR, f'{image_id}'),
-                        is_b64=True,
-                    )
-                    filename = f'{image_id}.{extension}'
-                    return mime_type, width, height, filename
+                # Check if Gemini returned text instead of image (usually means input image failed)
+                if hasattr(response, 'text') and response.text:
+                    error_text = response.text.strip()
+                    
+                    # Enhanced logging for text responses
+                    logger.error("=" * 80)
+                    logger.error("⚠️ GEMINI RETURNED TEXT INSTEAD OF IMAGE")
+                    logger.error("=" * 80)
+                    logger.error(f"Full text response ({len(error_text)} chars):")
+                    logger.error(f"{error_text}")
+                    logger.error("=" * 80)
+                    logger.error("This usually indicates:")
+                    logger.error("  1. Input image could not be processed")
+                    logger.error("  2. API returned a text explanation instead of image")
+                    logger.error("  3. Content policy violation (text response instead of image)")
+                    logger.error("=" * 80)
+                    
+                    # Check if this is an error message
+                    if any(keyword in error_text.lower() for keyword in ['error', 'failed', 'cannot', "can't", 'unable', 'invalid']):
+                        raise Exception(f"Gemini API error: {error_text[:200]}")
+                    else:
+                        # If it's just a text response (like "Got it! I will remove..."), it means the model couldn't process the input image
+                        raise Exception(
+                            f"Gemini returned text instead of generating an image. "
+                            f"This usually means the input image could not be processed. "
+                            f"Response: {error_text[:200]}..."
+                        )
                 else:
-                    raise Exception("No inline_data or text found in Gemini response")
+                    logger.error("=" * 80)
+                    logger.error("⚠️ GEMINI RETURNED NO IMAGE DATA")
+                    logger.error("=" * 80)
+                    logger.error("Response had no inline_data and no text content")
+                    logger.error(f"Response parts: {len(response.parts) if hasattr(response, 'parts') else 'N/A'}")
+                    logger.error("=" * 80)
+                    raise Exception("No image data found in Gemini response. The API may have failed silently.")
             
             # Get the image data from the found image part
             inline_data = image_part.inline_data

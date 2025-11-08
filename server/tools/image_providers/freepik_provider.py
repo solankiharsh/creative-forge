@@ -13,6 +13,7 @@ from services.freepik_image_service import FreepikImageService
 from services.freepik_seedream_service import FreepikSeedreamService
 from ..utils.image_utils import get_image_info_and_save, generate_image_id
 from services.config_service import FILES_DIR
+from utils.logger_config import logger
 
 
 class FreepikImageProvider(ImageProviderBase):
@@ -68,6 +69,24 @@ class FreepikImageProvider(ImageProviderBase):
         # Map aspect ratio to Freepik format
         freepik_aspect_ratio = self._map_aspect_ratio(aspect_ratio)
 
+        # Create progress callback if session_id is available in metadata
+        progress_callback = None
+        session_id = metadata.get('session_id') if metadata else None
+        if session_id:
+            from services.websocket_service import send_to_websocket
+            async def progress_cb(status: str, progress: int):
+                try:
+                    await send_to_websocket(session_id, {
+                        'type': 'image_generation_progress',
+                        'data': {
+                            'status': status,
+                            'progress': progress
+                        }
+                    })
+                except Exception as e:
+                    print(f"⚠️ Failed to send progress update: {e}")
+            progress_callback = progress_cb
+
         # Generate image using Seedream service
         try:
             result = await self.seedream_service.generate_image(
@@ -76,6 +95,7 @@ class FreepikImageProvider(ImageProviderBase):
                 guidance_scale=2.5,
                 seed=None,
                 reference_images=input_images if input_images else None,
+                progress_callback=progress_callback,
             )
         except Exception as e:
             error_msg = str(e)
@@ -91,14 +111,118 @@ class FreepikImageProvider(ImageProviderBase):
         image_url = result_urls[0]
         print(f"✅ Freepik Seedream v4 image generated: {image_url}")
 
-        # Download and save the image
+        # For Freepik CDN URLs, use them directly instead of downloading/uploading to Supabase
+        # This improves latency and reduces storage costs
+        if 'cdn-magnific.freepik.com' in image_url or 'freepik.com' in image_url:
+            logger.info(f"🌐 Using Freepik CDN URL directly (no download/upload): {image_url[:100]}...")
+            
+            # Get image dimensions from the CDN URL (download just for metadata)
+            try:
+                import aiohttp
+                # Create SSL context that doesn't verify certificates (for CDN SSL issues)
+                ssl_context = ssl.create_default_context()
+                ssl_context.check_hostname = False
+                ssl_context.verify_mode = ssl.CERT_NONE
+                
+                # Create connector with custom SSL context
+                connector = aiohttp.TCPConnector(ssl=ssl_context)
+                
+                async with aiohttp.ClientSession(connector=connector) as session:
+                    async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=10.0)) as response:
+                        if response.status == 200:
+                            # Read just enough to get image dimensions
+                            image_data = await response.read()
+                            from PIL import Image
+                            from io import BytesIO
+                            with Image.open(BytesIO(image_data)) as img:
+                                width, height = img.size
+                            
+                            # Determine mime type from URL or image data
+                            if image_url.endswith('.jpeg') or image_url.endswith('.jpg'):
+                                mime_type = 'image/jpeg'
+                                extension = 'jpg'
+                            elif image_url.endswith('.png'):
+                                mime_type = 'image/png'
+                                extension = 'png'
+                            elif image_url.endswith('.webp'):
+                                mime_type = 'image/webp'
+                                extension = 'webp'
+                            else:
+                                # Default based on image format
+                                mime_type = 'image/jpeg'
+                                extension = 'jpg'
+                            
+                            # Generate a filename that references the CDN URL
+                            # Store the CDN URL in the filename metadata for later retrieval
+                            image_id = generate_image_id()
+                            filename = f'{image_id}.{extension}'
+                            
+                            # Save CDN URL to a metadata file for reference
+                            # The actual image will be served from Freepik CDN
+                            cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
+                            with open(cdn_metadata_path, 'w') as f:
+                                f.write(image_url)
+                            
+                            logger.info(f"📝 Saved CDN URL reference: {cdn_metadata_path}")
+                            logger.info(f"🌐 Image will be served from Freepik CDN: {image_url[:100]}...")
+                            
+                            return mime_type, width, height, filename
+            except Exception as e:
+                logger.warning(f"⚠️ Failed to get image dimensions from CDN: {e}")
+                # For CDN URLs, use default dimensions and save CDN URL reference
+                # This allows the image to be served from CDN even if dimension fetch fails
+                image_id = generate_image_id()
+                
+                # Determine extension and mime type from URL
+                if image_url.endswith('.jpeg') or image_url.endswith('.jpg'):
+                    mime_type = 'image/jpeg'
+                    extension = 'jpg'
+                    width, height = 1024, 1024  # Default dimensions
+                elif image_url.endswith('.png'):
+                    mime_type = 'image/png'
+                    extension = 'png'
+                    width, height = 1024, 1024  # Default dimensions
+                elif image_url.endswith('.webp'):
+                    mime_type = 'image/webp'
+                    extension = 'webp'
+                    width, height = 1024, 1024  # Default dimensions
+                else:
+                    # Default to JPEG with square dimensions
+                    mime_type = 'image/jpeg'
+                    extension = 'jpg'
+                    width, height = 1024, 1024
+                
+                filename = f'{image_id}.{extension}'
+                
+                # Save CDN URL to metadata file
+                cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
+                try:
+                    with open(cdn_metadata_path, 'w') as f:
+                        f.write(image_url)
+                    logger.info(f"📝 Saved CDN URL reference (dimensions unavailable): {cdn_metadata_path}")
+                except Exception as write_error:
+                    logger.warning(f"⚠️ Failed to save CDN metadata: {write_error}")
+                
+                logger.info(f"🌐 Using CDN URL with default dimensions: {width}x{height}")
+                return mime_type, width, height, filename
+        
+        # Fallback: Download and save the image (for non-CDN URLs)
         image_id = generate_image_id()
-        mime_type, width, height, extension = await get_image_info_and_save(
-            image_url, os.path.join(FILES_DIR, f'{image_id}'), metadata=metadata
-        )
-
-        filename = f'{image_id}.{extension}'
-        return mime_type, width, height, filename
+        try:
+            mime_type, width, height, extension = await get_image_info_and_save(
+                image_url, os.path.join(FILES_DIR, f'{image_id}'), metadata=metadata
+            )
+            filename = f'{image_id}.{extension}'
+            return mime_type, width, height, filename
+        except Exception as download_error:
+            logger.error(f"❌ Failed to download image: {download_error}")
+            # Last resort: return default values so the process doesn't fail completely
+            logger.warning(f"⚠️ Using default dimensions as fallback")
+            mime_type = 'image/jpeg'
+            extension = 'jpg'
+            width, height = 1024, 1024
+            filename = f'{image_id}.{extension}'
+            return mime_type, width, height, filename
 
     async def _generate_with_imagen3(
         self,

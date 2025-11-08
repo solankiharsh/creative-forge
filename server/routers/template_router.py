@@ -543,7 +543,21 @@ CANVAS_AD_TEMPLATES = [
     }
 ]
 
+# Load Ogilvy template from JSON
+import json
+import os
+_ogilvy_template_path = os.path.join(os.path.dirname(__file__), "..", "tools", "templates", "ogilvy_campaign_concepts_template.json")
+_ogilvy_template = None
+if os.path.exists(_ogilvy_template_path):
+    try:
+        with open(_ogilvy_template_path, 'r') as f:
+            _ogilvy_template = json.load(f)
+    except Exception as e:
+        print(f"⚠️  Could not load Ogilvy template: {e}")
+
 DEMO_TEMPLATES = [
+    # Ogilvy Campaign Concepts Template
+] + ([_ogilvy_template] if _ogilvy_template else []) + [
     {
         "id": "3d_generator",
         "name": "3D Generator",
@@ -988,18 +1002,45 @@ async def apply_template(template_id: str, request: Request):
     data = await request.json()
     user_prompt = data.get("prompt", "")
     
-    if not user_prompt:
-        raise HTTPException(status_code=400, detail="Prompt is required")
-    
     # Apply template to format prompt
     workflow = template.get("workflow", {})
+    template_type = workflow.get("template_type", "image")
     prompt_template = workflow.get("prompt_template", "{prompt}")
     
-    if "{prompt}" in prompt_template:
+    # Handle Ogilvy campaign concepts template with structured inputs
+    if template_type == "campaign_concepts" or template_id == "ogilvy_campaign_concepts":
+        # Extract structured inputs from request
+        campaign_topic = data.get("campaign_topic", user_prompt or "")
+        core_benefits = data.get("core_benefits", "")
+        audience = data.get("audience", "")
+        proof_elements = data.get("proof_elements", "")
+        props_requirements = data.get("props_requirements", "")
+        placement = data.get("placement", "print")
+        allow_symbolic = data.get("allow_symbolic", "No")
+        num_concepts = data.get("num_concepts", 6)
+        
+        # Replace all placeholders in the template
+        final_prompt = prompt_template.format(
+            campaign_topic=campaign_topic,
+            core_benefits=core_benefits,
+            audience=audience,
+            proof_elements=proof_elements,
+            props_requirements=props_requirements,
+            placement=placement,
+            allow_symbolic=allow_symbolic,
+            num_concepts=num_concepts
+        )
+    elif "{prompt}" in prompt_template:
+        if not user_prompt:
+            raise HTTPException(status_code=400, detail="Prompt is required")
         final_prompt = prompt_template.replace("{prompt}", user_prompt)
     elif "{subject}" in prompt_template:
+        if not user_prompt:
+            raise HTTPException(status_code=400, detail="Prompt is required")
         final_prompt = prompt_template.replace("{subject}", user_prompt)
     else:
+        if not user_prompt:
+            raise HTTPException(status_code=400, detail="Prompt is required")
         final_prompt = f"{prompt_template} {user_prompt}"
     
     return {

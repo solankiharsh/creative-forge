@@ -10,7 +10,8 @@ class GenerateImageByFreepikSeedreamV4InputSchema(BaseModel):
         description="Required. The prompt for image generation. Describe the image you want to create in detail."
     )
     aspect_ratio: str = Field(
-        description="Required. Aspect ratio of the image. Allowed values: 1:1 (square), 16:9 (widescreen), 4:3 (landscape), 3:4 (portrait), 9:16 (vertical). Choose based on the intended use."
+        default="1:1",
+        description="Optional. Aspect ratio of the image. Default: 1:1. Allowed values: 1:1 (square), 16:9 (widescreen), 4:3 (landscape), 3:4 (portrait), 9:16 (vertical). Choose based on the intended use. Use 1:1 if not specified."
     )
     tool_call_id: Annotated[str, InjectedToolCallId]
 

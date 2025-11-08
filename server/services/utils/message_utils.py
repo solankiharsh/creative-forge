@@ -8,7 +8,7 @@ import httpx
 import os
 from typing import Dict, Any, List
 from pathlib import Path
-from loguru import logger
+from utils.logger_config import logger
 
 
 async def prepare_messages_for_ai(
@@ -19,6 +19,9 @@ async def prepare_messages_for_ai(
     Convert file URLs to base64 for AI providers that require it.
     Only converts when sending to AI, not when storing.
     
+    CRITICAL: Ensures XML with file_id is always visible in text content
+    (like jaaz does) so the agent can extract file_id for editing.
+    
     Args:
         messages: List of messages with potential image URLs
         base_url: Base URL for fetching local files
@@ -26,6 +29,9 @@ async def prepare_messages_for_ai(
     Returns:
         Messages with base64-encoded images for AI providers
     """
+    import re
+    import xml.etree.ElementTree as ET
+    
     processed_messages = []
     
     for message in messages:
@@ -40,8 +46,103 @@ async def prepare_messages_for_ai(
         # Handle list content (mixed text/images)
         if isinstance(content, list):
             processed_content = []
+            text_content = None
+            file_ids_from_images = []
+            
+            # First pass: Extract text content and file_ids from images
             for item in content:
-                if item.get('type') == 'image_url':
+                if item.get('type') == 'text':
+                    text_content = item.get('text', '')
+                    # Extract file_ids from XML in text (like jaaz)
+                    if '<input_images' in text_content.lower():
+                        xml_pattern = r'<input_images[^>]*>.*?</input_images>'
+                        xml_matches = re.finditer(xml_pattern, text_content, re.DOTALL | re.IGNORECASE)
+                        for match in xml_matches:
+                            xml_section = match.group(0)
+                            try:
+                                root = ET.fromstring(xml_section)
+                                images = root.findall('.//image') or root.findall('image')
+                                for img in images:
+                                    file_id = img.get('file_id') or img.get('fileId')
+                                    if file_id:
+                                        file_ids_from_images.append(file_id)
+                            except:
+                                # Fallback regex
+                                file_id_pattern = r'file_id=["\']([^"\']+)["\']'
+                                found_ids = re.findall(file_id_pattern, xml_section)
+                                file_ids_from_images.extend(found_ids)
+                elif item.get('type') == 'image_url':
+                    # Extract file_id from image_url metadata if available
+                    metadata = item.get('_metadata', {})
+                    file_id = metadata.get('file_id')
+                    if file_id:
+                        file_ids_from_images.append(file_id)
+            
+            # Ensure XML is in text content (critical for agent to see file_id)
+            # CRITICAL: Put XML at the BEGINNING of text content (like jaaz) so agent sees it first
+            if file_ids_from_images and text_content:
+                # Check if XML already exists in text
+                if '<input_images' not in text_content.lower():
+                    # Add XML at the BEGINNING of text content (like jaaz does)
+                    # This ensures agent sees file_id immediately, before any other text
+                    xml_section = f'<input_images count="{len(file_ids_from_images)}">'
+                    for idx, file_id in enumerate(file_ids_from_images):
+                        xml_section += f'\n<image index="{idx + 1}" file_id="{file_id}" />'
+                    xml_section += '\n</input_images>\n\n'
+                    
+                    # Prepend XML to text content (not append) - agent reads from top
+                    text_content = xml_section + text_content
+                    
+                    logger.info(f"✅ Added XML with {len(file_ids_from_images)} file_id(s) at START of text content (jaaz-style)")
+                    logger.info(f"   File IDs: {file_ids_from_images}")
+                    logger.info(f"   Text preview: {text_content[:200]}...")
+                    
+                    # Update text item
+                    for item in content:
+                        if item.get('type') == 'text':
+                            item['text'] = text_content
+                            break
+                else:
+                    # XML exists, but ensure it's at the beginning
+                    xml_pattern = r'<input_images[^>]*>.*?</input_images>'
+                    xml_match = re.search(xml_pattern, text_content, re.DOTALL | re.IGNORECASE)
+                    if xml_match:
+                        xml_section = xml_match.group(0)
+                        # Remove XML from current position
+                        text_without_xml = text_content.replace(xml_section, '').strip()
+                        # Put XML at the beginning
+                        text_content = xml_section + '\n\n' + text_without_xml
+                        
+                        # Update text item
+                        for item in content:
+                            if item.get('type') == 'text':
+                                item['text'] = text_content
+                                break
+                        
+                        logger.info(f"✅ Moved XML to START of text content")
+                    else:
+                        logger.info(f"✅ XML already present in text content with file_ids")
+            elif file_ids_from_images:
+                # No text content, create it with XML
+                text_content = f'<input_images count="{len(file_ids_from_images)}">'
+                for idx, file_id in enumerate(file_ids_from_images):
+                    text_content += f'\n<image index="{idx + 1}" file_id="{file_id}" />'
+                text_content += '\n</input_images>'
+                
+                # Add text item at the beginning
+                processed_content.insert(0, {
+                    'type': 'text',
+                    'text': text_content
+                })
+                logger.info(f"✅ Created text content with XML for {len(file_ids_from_images)} file_id(s)")
+            
+            # Second pass: Process images and add all content items
+            for item in content:
+                if item.get('type') == 'text':
+                    # Add text content (which now includes XML if we added it)
+                    processed_content.append(item)
+                    continue
+                elif item.get('type') == 'image_url':
                     image_url = item.get('image_url', {}).get('url', '')
                     
                     # Skip if already base64

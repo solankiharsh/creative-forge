@@ -86,7 +86,25 @@ class AgentManager:
             tool = tool_service.get_tool(tool_json['id'])
             if tool:
                 business_tools.append(tool)
-
+        
+        # 🔍 DEBUG: Log agent creation details
+        print("\n" + "=" * 80)
+        print(f"🤖 CREATING AGENT: {config.name}")
+        print("=" * 80)
+        print(f"System prompt length: {len(config.system_prompt)} chars")
+        print(f"System prompt preview (first 500 chars):")
+        print(config.system_prompt[:500])
+        print(f"\nAvailable tools ({len(business_tools)}):")
+        for tool in business_tools:
+            tool_name = getattr(tool, 'name', 'unknown')
+            tool_desc = getattr(tool, 'description', 'no description')[:100]
+            print(f"  - {tool_name}: {tool_desc}...")
+            # Check if it's the nano banana tool
+            if 'gemini' in tool_name.lower() or 'nano' in tool_name.lower() or 'banana' in tool_name.lower():
+                print(f"    ✅ NANO BANANA TOOL FOUND!")
+                print(f"    Full description: {tool_desc}")
+        print("=" * 80 + "\n")
+        
         # create and return LangGraph agent
         return create_react_agent(
             name=config.name,
