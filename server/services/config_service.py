@@ -76,13 +76,19 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     },
     'google': {
         'models': {
+            # Text models
+            'gemini-2.5-flash': {'type': 'text'},
+            'gemini-2.5-pro': {'type': 'text'},
+            # Image models
             'imagen-4.0-generate-preview-06-06': {'type': 'image'},
             'gemini-2-5-flash-image-preview': {'type': 'image'},
+            # Video models
             'veo-3.0-generate-preview': {'type': 'video'},
         },
-        'url': 'https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-preview-06-06:predict',
+        'url': 'https://generativelanguage.googleapis.com/v1beta',
         'api_key': '',
         'is_custom': True,
+        'max_tokens': 8192,
     },
     'gemini': {
         'models': {
@@ -95,6 +101,8 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'models': {
             'claude-3-5-sonnet-20241022': {'type': 'text'},
             'claude-sonnet-4.5': {'type': 'text'},
+            'claude-sonnet-4': {'type': 'text'},
+            'claude-3.7-sonnet': {'type': 'text'},
             'claude-3-5-haiku-20241022': {'type': 'text'},
             'claude-3-opus-20240229': {'type': 'text'},
         },
