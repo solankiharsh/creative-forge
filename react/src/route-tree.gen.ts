@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TemplatesRouteImport } from './routes/templates'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AssetsRouteImport } from './routes/assets'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TemplateNewRouteImport } from './routes/template.new'
@@ -20,6 +21,11 @@ import { Route as CanvasSharedShareIdRouteImport } from './routes/canvas.shared.
 const TemplatesRoute = TemplatesRouteImport.update({
   id: '/templates',
   path: '/templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AssetsRoute = AssetsRouteImport.update({
@@ -56,6 +62,7 @@ const CanvasSharedShareIdRoute = CanvasSharedShareIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
+  '/auth': typeof AuthRoute
   '/templates': typeof TemplatesRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
+  '/auth': typeof AuthRoute
   '/templates': typeof TemplatesRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
+  '/auth': typeof AuthRoute
   '/templates': typeof TemplatesRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
@@ -86,6 +95,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/assets'
+    | '/auth'
     | '/templates'
     | '/canvas/$id'
     | '/template/$id'
@@ -95,6 +105,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/assets'
+    | '/auth'
     | '/templates'
     | '/canvas/$id'
     | '/template/$id'
@@ -104,6 +115,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/assets'
+    | '/auth'
     | '/templates'
     | '/canvas/$id'
     | '/template/$id'
@@ -114,6 +126,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AssetsRoute: typeof AssetsRoute
+  AuthRoute: typeof AuthRoute
   TemplatesRoute: typeof TemplatesRoute
   CanvasIdRoute: typeof CanvasIdRoute
   TemplateIdRoute: typeof TemplateIdRoute
@@ -128,6 +141,13 @@ declare module '@tanstack/react-router' {
       path: '/templates'
       fullPath: '/templates'
       preLoaderRoute: typeof TemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/assets': {
@@ -178,6 +198,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AssetsRoute: AssetsRoute,
+  AuthRoute: AuthRoute,
   TemplatesRoute: TemplatesRoute,
   CanvasIdRoute: CanvasIdRoute,
   TemplateIdRoute: TemplateIdRoute,

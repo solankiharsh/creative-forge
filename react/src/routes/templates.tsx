@@ -1,15 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Sparkles, Trash2, FileText, Plus, ExternalLink } from 'lucide-react'
+import { FileText, Plus } from 'lucide-react'
 import { MiniNavbar } from '@/components/ui/mini-navbar'
-import { motion, AnimatePresence } from 'motion/react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/contexts/AuthContext'
 import { BASE_API_URL } from '@/constants'
+import { Hero } from '@/components/ui/animated-hero'
+import GenerativeArtGallery from '@/components/ui/generative-art-gallery'
+import { FilterBadge } from '@/components/ui/filter-badge'
+import { useState, useMemo } from 'react'
 
 export const Route = createFileRoute('/templates')({
     component: TemplatesPage,
@@ -32,6 +34,8 @@ function TemplatesPage() {
     const { t } = useTranslation()
     const queryClient = useQueryClient()
     const { user } = useAuth()
+    const [activeTab, setActiveTab] = useState<'my' | 'featured' | 'public'>('my')
+    const [selectedCategories, setSelectedCategories] = useState<string[]>([])
 
     const { data: templates = [], isLoading } = useQuery({
         queryKey: ['templates'],
@@ -85,6 +89,16 @@ function TemplatesPage() {
         navigate({ to: '/template/new' })
     }
 
+    // Get all unique categories from templates
+    const allCategories = useMemo(() => {
+        const categories = new Set<string>()
+        templates.forEach(t => {
+            if (t.category) categories.add(t.category)
+            if (t.provider) categories.add(t.provider)
+        })
+        return Array.from(categories).sort()
+    }, [templates])
+
     // Filter user's own templates
     const myTemplates = templates.filter(t => t.id.startsWith('user_'))
     console.log('👤 My Templates:', myTemplates.length, myTemplates.map(t => t.name))
@@ -97,187 +111,198 @@ function TemplatesPage() {
     const publicTemplates = templates.filter(t => t.is_public === true)
     console.log('🌐 Public Templates:', publicTemplates.length, publicTemplates.map(t => ({ name: t.name, is_public: t.is_public })))
 
-    const renderTemplateCard = (template: Template, index: number) => (
-        <motion.div
-            key={template.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, delay: index * 0.02 }}
-            whileHover={{
-                scale: 1.03,
-                y: -6,
-                transition: { duration: 0.2, ease: [0.4, 0, 0.2, 1] }
-            }}
-            className="border border-gray-200 rounded-xl cursor-pointer hover:border-gray-300 transition-all duration-200 hover:shadow-2xl relative group overflow-hidden bg-white"
-            onClick={() => handleTemplateClick(template.id)}
-        >
-            {/* Hover overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+    // Get templates based on active tab
+    const getTemplatesByTab = (tab: 'my' | 'featured' | 'public') => {
+        switch (tab) {
+            case 'my':
+                return myTemplates
+            case 'featured':
+                return featuredTemplates
+            case 'public':
+                return publicTemplates
+            default:
+                return []
+        }
+    }
 
-            {/* Creator badge */}
-            {template.creator && (
-                <div className="absolute top-2 right-2 z-10 bg-gray-900 text-white text-xs px-2 py-1 rounded-full font-medium">
-                    {template.creator}
-                </div>
-            )}
+    // Apply category filters
+    const applyFilters = (templateList: Template[]) => {
+        if (selectedCategories.length === 0) return templateList
+        return templateList.filter(t =>
+            selectedCategories.includes(t.category) || selectedCategories.includes(t.provider)
+        )
+    }
 
-            {/* Action buttons */}
-            <div className="absolute top-2 left-2 z-10 flex gap-2">
-                {/* Delete button for user templates */}
-                {template.id.startsWith('user_') && (
-                    <button
-                        className="p-2 bg-red-500 hover:bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-lg hover:shadow-xl transform hover:scale-110"
-                        onClick={(e) => handleDeleteTemplate(template.id, e)}
-                        title="Delete template"
-                    >
-                        <Trash2 className="h-3 w-3" />
-                    </button>
-                )}
+    const filteredMyTemplates = applyFilters(myTemplates)
+    const filteredFeaturedTemplates = applyFilters(featuredTemplates)
+    const filteredPublicTemplates = applyFilters(publicTemplates)
 
-                {/* View template button */}
-                <button
-                    className="p-2 bg-white hover:bg-gray-100 text-gray-800 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-lg hover:shadow-xl transform hover:scale-110"
-                    onClick={(e) => {
-                        e.stopPropagation()
-                        handleTemplateClick(template.id)
-                    }}
-                    title="View template"
-                >
-                    <ExternalLink className="h-3 w-3" />
-                </button>
-            </div>
+    const handleRemoveCategoryFilter = (category: string) => {
+        setSelectedCategories(prev => prev.filter(c => c !== category))
+    }
 
-            {template.thumbnail ? (
-                <img
-                    src={template.thumbnail}
-                    alt={template.name}
-                    className="w-full h-48 object-cover"
-                />
-            ) : (
-                <div className="w-full h-48 bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center">
-                    <Sparkles className="w-10 h-10 text-white/90" />
-                </div>
-            )}
+    // Convert templates to gallery items format
+    const convertToGalleryItems = (templateList: Template[]) => {
+        return templateList.map(template => ({
+            id: template.id,
+            title: template.name,
+            category: template.category || template.provider,
+            image: template.thumbnail || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=400&auto=format&fit=crop',
+        }))
+    }
 
-            <div className="p-3">
-                <h3 className="text-base font-bold text-gray-900">{template.name}</h3>
-            </div>
-        </motion.div>
-    )
+    const myTemplatesGallery = convertToGalleryItems(filteredMyTemplates)
+    const featuredTemplatesGallery = convertToGalleryItems(filteredFeaturedTemplates)
+    const publicTemplatesGallery = convertToGalleryItems(filteredPublicTemplates)
 
     return (
-        <div className='flex flex-col h-screen bg-gray-50'>
+        <div className='flex flex-col h-screen bg-background'>
             <ScrollArea className='h-full'>
                 <MiniNavbar />
 
-                <div className="max-w-[1400px] mx-auto px-8 py-6">
-                    {/* My Templates Section - Compact */}
-                    <div className="mb-8">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-3">
-                                <FileText className="w-5 h-5" />
-                                <h2 className="text-xl font-bold">My Templates</h2>
-                            </div>
-                            <Button
-                                onClick={handleCreateTemplate}
-                                size="sm"
-                                className="gap-2 bg-gray-900 hover:bg-gray-800 h-9"
-                            >
-                                <Plus className="h-4 w-4" />
-                                Create Template
-                            </Button>
-                        </div>
+                {/* Hero Section with Animated Hero */}
+                <div className="w-full pt-32 pb-8 px-8 bg-background">
+                    <Hero
+                        titles={["collaborative", "intelligent", "powerful", "flexible", "scalable"]}
+                        description="Build with infinite canvas. Test with multiple AI models. Collaborate in real-time. Create templates that scale your workflow."
+                        onCreateTemplateClick={handleCreateTemplate}
+                        onBrowseClick={() => {
+                            // Scroll to templates section
+                            const templatesSection = document.getElementById('templates-section')
+                            if (templatesSection) {
+                                templatesSection.scrollIntoView({ behavior: 'smooth' })
+                            }
+                        }}
+                    />
+                </div>
 
-                        {isLoading ? (
-                            <div className="grid grid-cols-4 gap-4">
-                                {[1, 2, 3, 4].map((i) => (
-                                    <div key={i} className="h-64 animate-pulse bg-gray-200 rounded-xl" />
+                <div className="w-full -mt-[15vh]" id="templates-section">
+                    <div className="w-full">
+                        {/* Filter Badges as Primary Navigation - Replaces Tabs */}
+                        <div className="flex flex-col items-center gap-6 mb-8 pt-16 px-4">
+                            <div className="flex flex-wrap items-center gap-2 justify-center max-w-4xl px-4 w-full">
+                                {/* View Filter Badges - Clickable to change view */}
+                                {/* Active badge: no X icon, just clickable */}
+                                {/* Non-active badges: X icon to switch to that view */}
+                                <FilterBadge
+                                    variant="pill"
+                                    label="View"
+                                    value="My Templates"
+                                    onRemove={activeTab === 'my' ? undefined : () => setActiveTab('my')}
+                                    onClick={() => setActiveTab('my')}
+                                    className={`cursor-pointer transition-all ${activeTab === 'my'
+                                        ? 'bg-primary !text-white border-primary [&_span]:!text-white'
+                                        : 'hover:bg-muted !text-foreground [&_span]:!text-foreground'
+                                        }`}
+                                />
+                                <FilterBadge
+                                    variant="pill"
+                                    label="View"
+                                    value="Featured Templates"
+                                    onRemove={activeTab === 'featured' ? undefined : () => setActiveTab('featured')}
+                                    onClick={() => setActiveTab('featured')}
+                                    className={`cursor-pointer transition-all ${activeTab === 'featured'
+                                        ? 'bg-primary !text-white border-primary [&_span]:!text-white'
+                                        : 'hover:bg-muted !text-foreground [&_span]:!text-foreground'
+                                        }`}
+                                />
+                                <FilterBadge
+                                    variant="pill"
+                                    label="View"
+                                    value="Public Templates"
+                                    onRemove={activeTab === 'public' ? undefined : () => setActiveTab('public')}
+                                    onClick={() => setActiveTab('public')}
+                                    className={`cursor-pointer transition-all ${activeTab === 'public'
+                                        ? 'bg-primary !text-white border-primary [&_span]:!text-white'
+                                        : 'hover:bg-muted !text-foreground [&_span]:!text-foreground'
+                                        }`}
+                                />
+
+                                {/* Category Filters */}
+                                {selectedCategories.map(category => (
+                                    <FilterBadge
+                                        key={category}
+                                        variant="pill"
+                                        label="Category"
+                                        value={category}
+                                        onRemove={() => handleRemoveCategoryFilter(category)}
+                                    />
                                 ))}
                             </div>
-                        ) : myTemplates.length === 0 ? (
-                            <div className="border-2 border-dashed border-gray-300 rounded-2xl py-12 flex flex-col items-center justify-center">
-                                <FileText className="w-12 h-12 text-gray-400 mb-3" />
-                                <h3 className="text-lg font-semibold text-gray-900 mb-1">No templates yet</h3>
-                                <p className="text-sm text-gray-600 mb-4">Create your first template to start your AI journey</p>
-                                <Button onClick={handleCreateTemplate} size="sm" className="gap-2 bg-gray-900 hover:bg-gray-800">
-                                    <Plus className="h-4 w-4" />
-                                    Create Now
-                                </Button>
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-4 gap-4">
-                                {myTemplates.slice(0, 4).map((template, index) => renderTemplateCard(template, index))}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Discover Section - Compact */}
-                    <div>
-                        <div className="flex items-center gap-3 mb-4">
-                            <Sparkles className="w-5 h-5" />
-                            <h2 className="text-xl font-bold">Discover</h2>
                         </div>
 
-                        <Tabs defaultValue="featured" className="w-full">
-                            <div className="flex justify-center mb-6">
-                                <TabsList className="inline-flex h-10 items-center justify-center rounded-lg bg-gray-100 p-1">
-                                    <TabsTrigger
-                                        value="featured"
-                                        className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-6 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm"
-                                    >
-                                        ⭐ Featured Templates
-                                    </TabsTrigger>
-                                    <TabsTrigger
-                                        value="public"
-                                        className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-6 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm"
-                                    >
-                                        🌐 Public Templates
-                                    </TabsTrigger>
-                                </TabsList>
+                        {/* Content based on activeTab */}
+                        {activeTab === 'my' && (
+                            <div className="mt-8 w-full">
+                                {isLoading ? (
+                                    <div className="flex items-center justify-center py-32">
+                                        <div className="w-8 h-8 border-2 border-muted-foreground/30 border-t-foreground rounded-full animate-spin" />
+                                    </div>
+                                ) : filteredMyTemplates.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center py-32 text-center">
+                                        <FileText className="w-16 h-16 text-muted-foreground mb-4" />
+                                        <h3 className="text-xl font-semibold text-foreground mb-2">No templates yet</h3>
+                                        <p className="text-muted-foreground mb-6">Create your first template to start your AI journey</p>
+                                        <Button onClick={handleCreateTemplate} size="lg" className="gap-2">
+                                            <Plus className="h-4 w-4" />
+                                            Create Template
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <GenerativeArtGallery
+                                        items={myTemplatesGallery}
+                                        title="My Templates"
+                                        description="Your personal collection of AI-driven templates"
+                                        onItemClick={(item) => handleTemplateClick(item.id)}
+                                        className="min-h-[60vh]"
+                                    />
+                                )}
                             </div>
+                        )}
 
-                            <TabsContent value="featured" className="mt-0">
+                        {activeTab === 'featured' && (
+                            <div className="mt-8 w-full">
                                 {isLoading ? (
-                                    <div className="grid grid-cols-4 gap-4 pb-6">
-                                        {[1, 2, 3, 4].map((i) => (
-                                            <div key={i} className="h-64 animate-pulse bg-gray-200 rounded-xl" />
-                                        ))}
+                                    <div className="flex items-center justify-center py-32">
+                                        <div className="w-8 h-8 border-2 border-muted-foreground/30 border-t-foreground rounded-full animate-spin" />
+                                    </div>
+                                ) : filteredFeaturedTemplates.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center py-32 text-center">
+                                        <p className="text-muted-foreground text-lg">No featured templates available</p>
                                     </div>
                                 ) : (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ duration: 0.3 }}
-                                        className="grid grid-cols-4 gap-4 pb-6"
-                                    >
-                                        {featuredTemplates.map((template, index) =>
-                                            renderTemplateCard(template, index)
-                                        )}
-                                    </motion.div>
+                                    <GenerativeArtGallery
+                                        items={featuredTemplatesGallery}
+                                        title="Featured Templates"
+                                        description="Handpicked templates to inspire your next project"
+                                        onItemClick={(item) => handleTemplateClick(item.id)}
+                                        className="min-h-[60vh]"
+                                    />
                                 )}
-                            </TabsContent>
+                            </div>
+                        )}
 
-                            <TabsContent value="public" className="mt-0">
+                        {activeTab === 'public' && (
+                            <div className="mt-8 w-full">
                                 {isLoading ? (
-                                    <div className="grid grid-cols-4 gap-4 pb-6">
-                                        {[1, 2, 3, 4].map((i) => (
-                                            <div key={i} className="h-64 animate-pulse bg-gray-200 rounded-xl" />
-                                        ))}
+                                    <div className="flex items-center justify-center py-32">
+                                        <div className="w-8 h-8 border-2 border-muted-foreground/30 border-t-foreground rounded-full animate-spin" />
+                                    </div>
+                                ) : filteredPublicTemplates.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center py-32 text-center">
+                                        <p className="text-muted-foreground text-lg">No public templates available</p>
                                     </div>
                                 ) : (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ duration: 0.3 }}
-                                        className="grid grid-cols-4 gap-4 pb-6"
-                                    >
-                                        {publicTemplates.map((template, index) =>
-                                            renderTemplateCard(template, index)
-                                        )}
-                                    </motion.div>
+                                    <GenerativeArtGallery
+                                        items={publicTemplatesGallery}
+                                        title="Public Templates"
+                                        description="Community-shared templates for everyone to use"
+                                        onItemClick={(item) => handleTemplateClick(item.id)}
+                                        className="min-h-[60vh]"
+                                    />
                                 )}
-                            </TabsContent>
-                        </Tabs>
+                            </div>
+                        )}
                     </div>
                 </div>
             </ScrollArea>
