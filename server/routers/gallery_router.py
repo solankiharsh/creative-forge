@@ -16,24 +16,30 @@ from utils.logger_config import logger
 router = APIRouter(prefix="/api")
 
 @router.get("/gallery/images")
-async def get_gallery_images(limit: int = 50, offset: int = 0):
+async def get_gallery_images(limit: int = 20, offset: int = 0):
     """
-    Get images from Supabase Storage gallery
+    Get images from Supabase Storage gallery with pagination
     
     Args:
-        limit: Maximum number of images to return
-        offset: Pagination offset
+        limit: Maximum number of images to return (default: 20)
+        offset: Pagination offset (default: 0)
         
     Returns:
-        List of image objects with metadata
+        Dictionary with images, total_count, has_more, and pagination info
     """
     try:
         # List files from Supabase Storage canvases directory
+        # Request limit+1 to check if there are more pages
         files = await storage_service.list_files(
             prefix="canvases/", 
-            limit=limit, 
+            limit=limit + 1, 
             offset=offset
         )
+        
+        # Check if there are more pages
+        has_more = len(files) > limit
+        if has_more:
+            files = files[:limit]  # Remove the extra item
         
         # Filter for image files and format response
         images = []
@@ -78,8 +84,22 @@ async def get_gallery_images(limit: int = 50, offset: int = 0):
                 }
                 images.append(image_data)
         
-        logger.info(f"✅ Gallery: Found {len(images)} images in Supabase Storage")
-        return images
+        # Get total count for pagination info (simplified - use has_more for now)
+        # Total count can be expensive, so we'll calculate it only when needed
+        total_count = None  # Will be calculated separately if needed
+        
+        logger.info(f"✅ Gallery: Found {len(images)} images (offset={offset}, limit={limit}, has_more={has_more})")
+        
+        return {
+            "images": images,
+            "pagination": {
+                "offset": offset,
+                "limit": limit,
+                "total_count": total_count,
+                "has_more": has_more,
+                "next_offset": offset + limit if has_more else None
+            }
+        }
         
     except Exception as e:
         logger.error(f"❌ Error getting gallery images: {e}")

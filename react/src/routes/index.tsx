@@ -15,7 +15,7 @@ import { logger } from '@/lib/logger'
 import { SignInPage } from '@/components/ui/sign-in-flow-1'
 import { GLSLHills } from '@/components/ui/glsl-hills'
 import InteractiveImageBentoGallery from '@/components/ui/bento-gallery'
-import { useMemo } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { BASE_API_URL } from '@/constants'
 import { formatDate } from '@/utils/formatDate'
 
@@ -28,6 +28,15 @@ function Home() {
   const { t } = useTranslation()
   const { setInitCanvas } = useConfigs()
   const { user, loading: authLoading } = useAuth()
+  const [activeWord, setActiveWord] = useState(0)
+  const rotatingWords = ["intelligent", "multimodal", "unlimited", "privacy-first", "collaborative", "template-driven"]
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      setActiveWord((prev) => (prev === rotatingWords.length - 1 ? 0 : prev + 1))
+    }, 2000)
+    return () => clearTimeout(timeoutId)
+  }, [activeWord, rotatingWords.length])
 
   const { mutate: createCanvasMutation, isPending } = useMutation({
     mutationFn: createCanvas,
@@ -121,9 +130,32 @@ function Home() {
               className="relative z-10"
             >
               <h1 className='text-5xl font-bold mb-2 mt-8 text-center bg-background/80 backdrop-blur-sm px-6 py-3 rounded-2xl'>
-                <span className="italic text-4xl font-thin">AI-powered digital experiences</span>
+                <span className="italic text-4xl font-thin">AI-powered digital design agent</span>
                 <br />
-                <span className="font-semibold">that convert quickly</span>
+                <span className="relative inline-flex w-full justify-center overflow-hidden text-center">
+                  &nbsp;
+                  {rotatingWords.map((word, index) => (
+                    <motion.span
+                      key={index}
+                      className="absolute font-semibold"
+                      initial={{ opacity: 0, y: "-100" }}
+                      transition={{ type: "spring", stiffness: 50 }}
+                      animate={
+                        activeWord === index
+                          ? {
+                            y: 0,
+                            opacity: 1,
+                          }
+                          : {
+                            y: activeWord > index ? -150 : 150,
+                            opacity: 0,
+                          }
+                      }
+                    >
+                      {word}
+                    </motion.span>
+                  ))}
+                </span>
               </h1>
             </motion.div>
             <motion.div
@@ -133,7 +165,9 @@ function Home() {
               className="relative z-10"
             >
               <p className='text-xl text-gray-500 mb-8 text-center bg-background/80 backdrop-blur-sm px-6 py-3 rounded-2xl'>
-                Create content fast. Personalize with ease. Test, analyze, and repeat. Then scale it all with AI.
+                Powerful multimodal generation. Unlimited creative canvas. Collaboration with real-time feedback.
+                <br />
+                Template creation for repeated image generations. Your intelligent creative partner.
               </p>
             </motion.div>
 

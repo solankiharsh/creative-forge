@@ -295,23 +295,58 @@ export default function MaterialManager() {
   const myAssetsPath = useRef<string>('')
   const { t } = useTranslation()
 
-  // Load user directory when initializing
-  useEffect(() => {
-    loadSupabaseGallery()
-    loadSupabaseFolders()
-  }, [])
+  // Pagination state
+  const [pagination, setPagination] = useState<{
+    offset: number
+    limit: number
+    hasMore: boolean
+    totalCount?: number
+  }>({
+    offset: 0,
+    limit: 20,
+    hasMore: false,
+  })
 
-  // Load Supabase gallery images
-  const loadSupabaseGallery = useCallback(async () => {
+  // Load user directory when initializing - default to "My Assets" (gallery)
+  useEffect(() => {
+    // Set up "My Assets" folder first
+    const myAssetsFolder: FileSystemItem = {
+      name: t('canvas:myAssets', 'My Assets'),
+      path: 'my-assets',
+      type: 'folder',
+      mtime: Date.now() / 1000,
+      is_directory: true,
+      is_media: false,
+      has_thumbnail: false,
+    }
+    setSelectedFolder(myAssetsFolder)
+    setCurrentPath('My Assets')
+
+    // Load folders and gallery images
+    loadSupabaseFolders()
+    loadSupabaseGallery(0, 20, true) // Initial load, reset=true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // Only run once on mount
+
+  // Load Supabase gallery images with pagination
+  const loadSupabaseGallery = useCallback(async (offset: number = 0, limit: number = 20, reset: boolean = false) => {
     setLoading(true)
     setError(null)
 
     try {
-      const response = await fetch('/api/gallery/images?limit=100')
+      const response = await fetch(`/api/gallery/images?limit=${limit}&offset=${offset}`)
       if (!response.ok) {
         throw new Error('Failed to load gallery images')
       }
-      const images = await response.json()
+      const data = await response.json()
+
+      console.log('📦 Gallery API Response:', { data, isArray: Array.isArray(data) })
+
+      // Handle both old format (array) and new format (object with images and pagination)
+      const images = Array.isArray(data) ? data : (data.images || [])
+      const paginationInfo = Array.isArray(data) ? { has_more: false, offset, limit } : (data.pagination || { has_more: false, offset, limit })
+
+      console.log('🖼️ Parsed images:', images.length, 'pagination:', paginationInfo)
 
       // Convert gallery images to FileSystemItem format
       const fileSystemItems: FileSystemItem[] = images.map((image: any) => ({
@@ -327,8 +362,35 @@ export default function MaterialManager() {
         model_info: image.model_info // Include model information from Supabase
       }))
 
-      setMediaFiles(fileSystemItems)
-      setItems(fileSystemItems)
+      console.log('📁 Setting media files:', fileSystemItems.length, 'items')
+
+      if (reset) {
+        // Reset to first page
+        setMediaFiles(fileSystemItems)
+        setItems(fileSystemItems)
+        console.log('✅ Reset media files to', fileSystemItems.length, 'items')
+      } else {
+        // Append to existing items
+        setMediaFiles((prev) => {
+          const updated = [...prev, ...fileSystemItems]
+          console.log('✅ Appended media files. Total:', updated.length)
+          return updated
+        })
+        setItems((prev) => [...prev, ...fileSystemItems])
+      }
+
+      // Update pagination state
+      setPagination({
+        offset: paginationInfo.offset || offset,
+        limit: paginationInfo.limit || limit,
+        hasMore: paginationInfo.has_more || false,
+        totalCount: paginationInfo.total_count,
+      })
+
+      // Set current path to indicate we're viewing "My Assets"
+      setCurrentPath('My Assets')
+
+      console.log('✅ Gallery loaded. Media files:', fileSystemItems.length, 'Pagination:', paginationInfo)
     } catch (err) {
       console.error('Failed to load Supabase gallery:', err)
       setError('Failed to load gallery images')
@@ -336,6 +398,13 @@ export default function MaterialManager() {
       setLoading(false)
     }
   }, [])
+
+  // Load more images (next page)
+  const loadMoreImages = useCallback(() => {
+    if (!pagination.hasMore || loading) return
+    const nextOffset = pagination.offset + pagination.limit
+    loadSupabaseGallery(nextOffset, pagination.limit, false)
+  }, [pagination, loading, loadSupabaseGallery])
 
   // Load Supabase folders (virtual folders based on image categories)
   const loadSupabaseFolders = useCallback(async () => {
@@ -405,28 +474,12 @@ export default function MaterialManager() {
       try {
         // For Supabase, we'll load images based on the folder path
         if (path === 'canvases/' || path === '') {
-          // Load all images from Supabase
-          await loadSupabaseGallery()
+          // Load first page of images from Supabase
+          await loadSupabaseGallery(0, 20, true)
         } else if (path === 'recent/') {
-          // Load recent images (last 20)
-          const response = await fetch('/api/gallery/images?limit=20')
-          if (response.ok) {
-            const images = await response.json()
-            const fileSystemItems: FileSystemItem[] = images.map((image: any) => ({
-              name: image.name,
-              path: image.path,
-              type: 'image',
-              size: image.size || 0,
-              mtime: new Date(image.mtime || Date.now()).getTime(),
-              is_directory: false,
-              is_media: true,
-              has_thumbnail: true,
-              url: image.url,
-              model_info: image.model_info
-            }))
-            setItems(fileSystemItems)
-            setCurrentPath('Recent Images')
-          }
+          // Load recent images (first page)
+          await loadSupabaseGallery(0, 20, true)
+          setCurrentPath('Recent Images')
         } else if (path === 'favorites/') {
           // For now, show empty favorites (can be implemented later)
           setItems([])
@@ -530,25 +583,10 @@ export default function MaterialManager() {
           if (folder.path.startsWith('canvases/') || folder.path.startsWith('recent/') || folder.path.startsWith('favorites/')) {
             // For Supabase folders, load the appropriate images
             if (folder.path === 'canvases/') {
-              await loadSupabaseGallery()
+              await loadSupabaseGallery(0, 20, true)
             } else if (folder.path === 'recent/') {
-              const response = await fetch('/api/gallery/images?limit=20')
-              if (response.ok) {
-                const images = await response.json()
-                const fileSystemItems: FileSystemItem[] = images.map((image: any) => ({
-                  name: image.name,
-                  path: image.path,
-                  type: 'image',
-                  size: image.size || 0,
-                  mtime: new Date(image.mtime || Date.now()).getTime(),
-                  is_directory: false,
-                  is_media: true,
-                  has_thumbnail: true,
-                  url: image.url,
-                  model_info: image.model_info
-                }))
-                setMediaFiles(fileSystemItems)
-              }
+              // Load recent images (first page)
+              await loadSupabaseGallery(0, 20, true)
             } else if (folder.path === 'favorites/') {
               // For now, show empty favorites
               setMediaFiles([])
@@ -668,26 +706,31 @@ export default function MaterialManager() {
 
   const handleMyAssets = useCallback(async () => {
     try {
-      const result = await getMyAssetsDirPath()
-      if (result.success) {
-        myAssetsPath.current = result.path
-        const myAssetsFolder: FileSystemItem = {
-          name: t('canvas:myAssets', 'My Assets'),
-          path: result.path,
-          type: 'folder',
-          mtime: Date.now() / 1000,
-          is_directory: true,
-          is_media: false,
-          has_thumbnail: false,
-        }
-        await handleFolderClick(myAssetsFolder)
-      } else {
-        console.error('Failed to get My Assets directory path:', result.error)
+      // Reset pagination and load first page of gallery images
+      setPagination({
+        offset: 0,
+        limit: 20,
+        hasMore: false,
+      })
+      await loadSupabaseGallery(0, 20, true) // Reset to first page
+
+      // Set a virtual "My Assets" folder for UI consistency
+      const myAssetsFolder: FileSystemItem = {
+        name: t('canvas:myAssets', 'My Assets'),
+        path: 'my-assets',
+        type: 'folder',
+        mtime: Date.now() / 1000,
+        is_directory: true,
+        is_media: false,
+        has_thumbnail: false,
       }
+      setSelectedFolder(myAssetsFolder)
+      setCurrentPath('My Assets')
     } catch (error) {
-      console.error('Failed to load My Assets folder:', error)
+      console.error('Failed to load My Assets:', error)
+      setError('Failed to load My Assets')
     }
-  }, [handleFolderClick])
+  }, [loadSupabaseGallery, t])
 
   const getFileIcon = useCallback(
     (type: string, className: string = 'w-4 h-4') => {
@@ -845,70 +888,95 @@ export default function MaterialManager() {
 
   const renderMediaGrid = useCallback(() => {
     return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-        {filteredMediaFiles.map((file) => (
-          <div
-            key={file.path}
-            className={`group relative bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden border cursor-pointer ${selectedFile?.path === file.path
-              ? 'border-blue-500 ring-2 ring-blue-200 dark:ring-blue-800'
-              : 'border-gray-200 dark:border-gray-700'
-              }`}
-            onClick={() => handleFileClick(file)}
-          >
-            <div className="aspect-square bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 flex items-center justify-center overflow-hidden relative">
-              {/* Model Badge for images with model info */}
-              {file.model_info?.provider ? (
-                <div className="absolute top-2 left-2 z-10 bg-blue-500 text-white text-xs px-2 py-1 rounded-full font-medium truncate max-w-[calc(100%-1rem)]" title={file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}>
-                  {file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}
-                </div>
-              ) : (
-                <ImageModelBadge filePath={file.url || file.path} fileName={file.name} />
-              )}
+      <>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {filteredMediaFiles.map((file) => (
+            <div
+              key={file.path}
+              className={`group relative bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden border cursor-pointer ${selectedFile?.path === file.path
+                ? 'border-blue-500 ring-2 ring-blue-200 dark:ring-blue-800'
+                : 'border-gray-200 dark:border-gray-700'
+                }`}
+              onClick={() => handleFileClick(file)}
+            >
+              <div className="aspect-square bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 flex items-center justify-center overflow-hidden relative">
+                {/* Model Badge for images with model info */}
+                {file.model_info?.provider ? (
+                  <div className="absolute top-2 left-2 z-10 bg-blue-500 text-white text-xs px-2 py-1 rounded-full font-medium truncate max-w-[calc(100%-1rem)]" title={file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}>
+                    {file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}
+                  </div>
+                ) : (
+                  <ImageModelBadge filePath={file.url || file.path} fileName={file.name} />
+                )}
 
-              {file.type === 'image' ? (
-                <img
-                  src={file.url || getFileServiceUrl(file.path)}
-                  alt={file.name}
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none'
-                    e.currentTarget.nextElementSibling?.classList.remove(
-                      'hidden'
-                    )
-                  }}
-                />
-              ) : file.type === 'video' ? (
-                <VideoPreview
-                  src={file.url || getFileServiceUrl(file.path)}
-                  className="w-full h-full transition-transform duration-300 group-hover:scale-105"
-                  onClick={() => handlePreviewFile(file)}
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center text-gray-400">
+                {file.type === 'image' ? (
+                  <img
+                    src={file.url || getFileServiceUrl(file.path)}
+                    alt={file.name}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none'
+                      e.currentTarget.nextElementSibling?.classList.remove(
+                        'hidden'
+                      )
+                    }}
+                  />
+                ) : file.type === 'video' ? (
+                  <VideoPreview
+                    src={file.url || getFileServiceUrl(file.path)}
+                    className="w-full h-full transition-transform duration-300 group-hover:scale-105"
+                    onClick={() => handlePreviewFile(file)}
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-gray-400">
+                    {getFileIcon(file.type, 'w-8 h-8')}
+                    <span className="text-xs mt-1">
+                      {file.type.toUpperCase()}
+                    </span>
+                  </div>
+                )}
+                <div className="hidden flex flex-col items-center justify-center text-gray-400">
                   {getFileIcon(file.type, 'w-8 h-8')}
-                  <span className="text-xs mt-1">
-                    {file.type.toUpperCase()}
-                  </span>
+                  <span className="text-xs mt-1">{file.type.toUpperCase()}</span>
                 </div>
-              )}
-              <div className="hidden flex flex-col items-center justify-center text-gray-400">
-                {getFileIcon(file.type, 'w-8 h-8')}
-                <span className="text-xs mt-1">{file.type.toUpperCase()}</span>
               </div>
-            </div>
 
-            <div className="p-3">
-              <div className="text-sm font-medium truncate" title={file.name}>
-                {file.name}
-              </div>
-              <div className="flex justify-between items-center mt-2 text-xs text-gray-500">
-                <span>{formatFileSize(file.size || 0)}</span>
-                <span>{formatDate(file.mtime)}</span>
+              <div className="p-3">
+                <div className="text-sm font-medium truncate" title={file.name}>
+                  {file.name}
+                </div>
+                <div className="flex justify-between items-center mt-2 text-xs text-gray-500">
+                  <span>{formatFileSize(file.size || 0)}</span>
+                  <span>{formatDate(file.mtime)}</span>
+                </div>
               </div>
             </div>
+          ))}
+        </div>
+
+        {/* View More Button */}
+        {pagination.hasMore && (
+          <div className="flex justify-center mt-8">
+            <Button
+              onClick={loadMoreImages}
+              disabled={loading}
+              variant="outline"
+              className="min-w-[200px]"
+            >
+              {loading ? (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  Loading...
+                </>
+              ) : (
+                <>
+                  View More ({pagination.totalCount ? `${filteredMediaFiles.length} / ${pagination.totalCount}` : ''})
+                </>
+              )}
+            </Button>
           </div>
-        ))}
-      </div>
+        )}
+      </>
     )
   }, [
     filteredMediaFiles,
@@ -919,96 +987,124 @@ export default function MaterialManager() {
     handlePreviewFile,
     handleFileClick,
     handleAddToChat,
+    pagination,
+    loading,
+    loadMoreImages,
   ])
 
   const renderMediaList = useCallback(() => {
     return (
-      <div className="space-y-2 w-full overflow-hidden">
-        {filteredMediaFiles.map((file) => (
-          <div
-            key={file.path}
-            className={`flex items-center gap-4 p-3 bg-white dark:bg-gray-800 rounded-lg border hover:shadow-md transition-shadow min-w-0 cursor-pointer ${selectedFile?.path === file.path
-              ? 'border-blue-500 ring-2 ring-blue-200 dark:ring-blue-800'
-              : 'border-gray-200 dark:border-gray-700'
-              }`}
-            onClick={() => handleFileClick(file)}
-          >
-            <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0 relative">
-              {/* Model Badge for images in list view */}
-              {file.type === 'image' && file.model_info?.provider ? (
-                <div className="absolute -top-1 -right-1 z-10 bg-blue-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-medium truncate max-w-[calc(100%-0.25rem)]" title={file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}>
-                  {file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}
-                </div>
-              ) : file.type === 'image' &&
-                file.name.toLowerCase().endsWith('.png') ? (
-                <div className="absolute -top-1 -right-1 z-10">
-                  <ImageModelBadge
-                    filePath={file.url || file.path}
-                    fileName={file.name}
-                    variant="list"
-                  />
-                </div>
-              ) : null}
+      <>
+        <div className="space-y-2 w-full overflow-hidden">
+          {filteredMediaFiles.map((file) => (
+            <div
+              key={file.path}
+              className={`flex items-center gap-4 p-3 bg-white dark:bg-gray-800 rounded-lg border hover:shadow-md transition-shadow min-w-0 cursor-pointer ${selectedFile?.path === file.path
+                ? 'border-blue-500 ring-2 ring-blue-200 dark:ring-blue-800'
+                : 'border-gray-200 dark:border-gray-700'
+                }`}
+              onClick={() => handleFileClick(file)}
+            >
+              <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0 relative">
+                {/* Model Badge for images in list view */}
+                {file.type === 'image' && file.model_info?.provider ? (
+                  <div className="absolute -top-1 -right-1 z-10 bg-blue-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-medium truncate max-w-[calc(100%-0.25rem)]" title={file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}>
+                    {file.model_info.model ? `${file.model_info.provider}/${file.model_info.model}` : file.model_info.provider}
+                  </div>
+                ) : file.type === 'image' &&
+                  file.name.toLowerCase().endsWith('.png') ? (
+                  <div className="absolute -top-1 -right-1 z-10">
+                    <ImageModelBadge
+                      filePath={file.url || file.path}
+                      fileName={file.name}
+                      variant="list"
+                    />
+                  </div>
+                ) : null}
 
-              {file.type === 'image' ? (
-                <img
-                  src={file.url || getFileServiceUrl(file.path)}
-                  alt={file.name}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none'
-                    e.currentTarget.nextElementSibling?.classList.remove(
-                      'hidden'
-                    )
+                {file.type === 'image' ? (
+                  <img
+                    src={file.url || getFileServiceUrl(file.path)}
+                    alt={file.name}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none'
+                      e.currentTarget.nextElementSibling?.classList.remove(
+                        'hidden'
+                      )
+                    }}
+                  />
+                ) : file.type === 'video' ? (
+                  <VideoPreview
+                    src={file.url || getFileServiceUrl(file.path)}
+                    className="w-full h-full"
+                    onClick={() => handlePreviewFile(file)}
+                  />
+                ) : (
+                  getFileIcon(file.type)
+                )}
+                <div className="hidden">{getFileIcon(file.type)}</div>
+              </div>
+              <div className="flex-1 min-w-0 overflow-hidden">
+                <div className="font-medium truncate">{file.name}</div>
+                <div className="text-sm text-gray-500 flex items-center gap-4 overflow-hidden">
+                  <span className="whitespace-nowrap">
+                    {formatFileSize(file.size || 0)}
+                  </span>
+                  <span className="whitespace-nowrap">
+                    {formatDate(file.mtime)}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handlePreviewFile(file)
                   }}
-                />
-              ) : file.type === 'video' ? (
-                <VideoPreview
-                  src={file.url || getFileServiceUrl(file.path)}
-                  className="w-full h-full"
-                  onClick={() => handlePreviewFile(file)}
-                />
-              ) : (
-                getFileIcon(file.type)
-              )}
-              <div className="hidden">{getFileIcon(file.type)}</div>
-            </div>
-            <div className="flex-1 min-w-0 overflow-hidden">
-              <div className="font-medium truncate">{file.name}</div>
-              <div className="text-sm text-gray-500 flex items-center gap-4 overflow-hidden">
-                <span className="whitespace-nowrap">
-                  {formatFileSize(file.size || 0)}
-                </span>
-                <span className="whitespace-nowrap">
-                  {formatDate(file.mtime)}
-                </span>
+                  className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                  title="Preview"
+                >
+                  <Eye className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={(e) => handleAddToChat(file, e)}
+                  className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                  title="Add to chat"
+                >
+                  <Heart className="w-4 h-4" />
+                </button>
+                <button className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handlePreviewFile(file)
-                }}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                title="Preview"
-              >
-                <Eye className="w-4 h-4" />
-              </button>
-              <button
-                onClick={(e) => handleAddToChat(file, e)}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                title="Add to chat"
-              >
-                <Heart className="w-4 h-4" />
-              </button>
-              <button className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
-                <MoreHorizontal className="w-4 h-4" />
-              </button>
-            </div>
+          ))}
+        </div>
+
+        {/* View More Button */}
+        {pagination.hasMore && (
+          <div className="flex justify-center mt-8">
+            <Button
+              onClick={loadMoreImages}
+              disabled={loading}
+              variant="outline"
+              className="min-w-[200px]"
+            >
+              {loading ? (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  Loading...
+                </>
+              ) : (
+                <>
+                  View More ({pagination.totalCount ? `${filteredMediaFiles.length} / ${pagination.totalCount}` : ''})
+                </>
+              )}
+            </Button>
           </div>
-        ))}
-      </div>
+        )}
+      </>
     )
   }, [
     filteredMediaFiles,
@@ -1019,6 +1115,9 @@ export default function MaterialManager() {
     handlePreviewFile,
     handleFileClick,
     handleAddToChat,
+    pagination,
+    loading,
+    loadMoreImages,
   ])
 
   const renderFileDetailsPanel = useCallback(() => {
@@ -1316,7 +1415,14 @@ export default function MaterialManager() {
         <div className="flex-1 overflow-y-auto p-6 w-full min-w-0">
           {selectedFolder ? (
             <div className="w-full overflow-hidden">
-              {filteredMediaFiles.length > 0 ? (
+              {loading && mediaFiles.length === 0 ? (
+                <div className="flex items-center justify-center h-64 text-gray-500">
+                  <div className="text-center">
+                    <RefreshCw className="w-8 h-8 mx-auto mb-4 animate-spin opacity-30" />
+                    <p className="text-lg font-medium">Loading images...</p>
+                  </div>
+                </div>
+              ) : filteredMediaFiles.length > 0 ? (
                 <div>
                   {viewMode === 'grid' ? renderMediaGrid() : renderMediaList()}
                   {/* File Details Panel */}

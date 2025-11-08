@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { User, LogOut, Settings } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { Button } from '../ui/button'
@@ -11,21 +10,16 @@ import {
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
 import { Avatar } from '../ui/avatar'
-import { LoginDialog } from './LoginDialog'
-import { SignupDialog } from './SignupDialog'
 import { toast } from 'sonner'
+import { useNavigate } from '@tanstack/react-router'
 
 export function UserMenu() {
     const { user, signOut, loading } = useAuth()
-    const [showLogin, setShowLogin] = useState(false)
-    const [showSignup, setShowSignup] = useState(false)
+    const navigate = useNavigate()
 
     const handleSignOut = async () => {
         try {
             await signOut()
-            // Don't show dialogs after signout
-            setShowLogin(false)
-            setShowSignup(false)
             toast.success('Signed out successfully')
         } catch (error) {
             console.error('Sign out error:', error)
@@ -42,38 +36,8 @@ export function UserMenu() {
     }
 
     if (!user) {
-        return (
-            <>
-                <div className="flex items-center gap-2">
-                    <Button variant="ghost" onClick={() => setShowLogin(true)}>
-                        Sign In
-                    </Button>
-                    <Button onClick={() => setShowSignup(true)}>
-                        Sign Up
-                    </Button>
-                </div>
-
-                {showLogin && (
-                    <LoginDialog
-                        onClose={() => setShowLogin(false)}
-                        onSwitchToSignup={() => {
-                            setShowLogin(false)
-                            setShowSignup(true)
-                        }}
-                    />
-                )}
-
-                {showSignup && (
-                    <SignupDialog
-                        onClose={() => setShowSignup(false)}
-                        onSwitchToLogin={() => {
-                            setShowSignup(false)
-                            setShowLogin(true)
-                        }}
-                    />
-                )}
-            </>
-        )
+        // Don't show Sign In/Sign Up buttons - user can access auth through other means
+        return null
     }
 
     const userEmail = user.email || 'User'

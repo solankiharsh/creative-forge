@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, FileText, Upload, Info } from 'lucide-react'
+import { ArrowLeft, FileText, Upload, Info, CircleCheck } from 'lucide-react'
 import { MiniNavbar } from '@/components/ui/mini-navbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,6 +14,7 @@ import {
     SelectValue,
 } from '@/components/ui/select'
 import { Card, CardContent } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -170,271 +171,358 @@ function CreateTemplatePage() {
     }
 
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div className="min-h-screen bg-white">
             <MiniNavbar />
 
-            <div className="max-w-4xl mx-auto px-8 py-8">
-                {/* Header */}
-                <div className="mb-8 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <FileText className="w-8 h-8" />
-                        <h1 className="text-3xl font-bold">Create Template</h1>
+            <div className="flex items-start justify-center p-10 pt-32">
+                <form
+                    className="sm:mx-auto sm:max-w-7xl w-full"
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        handleSubmit()
+                    }}
+                >
+                    {/* Header */}
+                    <div className="mb-8 flex items-center justify-between">
+                        <h3 className="text-xl font-semibold text-foreground">
+                            Create new template
+                        </h3>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => navigate({ to: '/templates' })}
+                        >
+                            <ArrowLeft className="w-4 h-4 mr-2" />
+                            Back
+                        </Button>
                     </div>
-                    <Button
-                        variant="ghost"
-                        onClick={() => navigate({ to: '/templates' })}
-                    >
-                        <ArrowLeft className="w-4 h-4 mr-2" />
-                        Back to Template List
-                    </Button>
-                </div>
 
-                {/* Basic Information Section */}
-                <Card className="mb-6">
-                    <CardContent className="p-6">
-                        <h2 className="text-xl font-bold mb-6">Basic Information</h2>
+                    <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+                        {/* Main Form Section */}
+                        <div className="lg:col-span-7">
+                            <div className="space-y-4 md:space-y-6">
 
-                        {/* Template Name */}
-                        <div className="mb-4">
-                            <Label htmlFor="template-name" className="text-sm font-medium mb-2 block">
-                                Template Name <span className="text-red-500">*</span>
-                            </Label>
-                            <Input
-                                id="template-name"
-                                placeholder="Please enter template name"
-                                value={templateName}
-                                onChange={(e) => setTemplateName(e.target.value)}
-                                className="w-full"
-                            />
-                        </div>
+                                {/* Template Name */}
+                                <div>
+                                    <Label htmlFor="template-name" className="font-medium">
+                                        Template Name<span className="text-red-500">*</span>
+                                    </Label>
+                                    <Input
+                                        id="template-name"
+                                        name="template-name"
+                                        placeholder="Please enter template name"
+                                        value={templateName}
+                                        onChange={(e) => setTemplateName(e.target.value)}
+                                        className="mt-2"
+                                    />
+                                </div>
 
-                        {/* Model Type Selection */}
-                        <div className="mb-4">
-                            <Label className="text-sm font-medium mb-2 block">
-                                Model Type <span className="text-red-500">*</span>
-                            </Label>
-                            <div className="flex gap-2">
-                                <Button
-                                    type="button"
-                                    variant={modelType === 'image' ? 'default' : 'outline'}
-                                    className={`flex-1 ${modelType === 'image' ? 'bg-gray-900 hover:bg-gray-800' : ''}`}
-                                    onClick={() => {
-                                        setModelType('image')
-                                        setSelectedModel('') // Reset model selection
-                                    }}
-                                >
-                                    🖼️ Image
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant={modelType === 'video' ? 'default' : 'outline'}
-                                    className={`flex-1 ${modelType === 'video' ? 'bg-gray-900 hover:bg-gray-800' : ''}`}
-                                    onClick={() => {
-                                        setModelType('video')
-                                        setSelectedModel('') // Reset model selection
-                                    }}
-                                >
-                                    🎥 Video
-                                </Button>
-                            </div>
-                        </div>
-
-                        {/* Model Selection */}
-                        <div className="mb-4">
-                            <Label className="text-sm font-medium mb-2 block">
-                                Model <span className="text-red-500">*</span>
-                            </Label>
-                            <Select value={selectedModel} onValueChange={setSelectedModel}>
-                                <SelectTrigger className="w-full">
-                                    <SelectValue placeholder="Please select a model" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {filteredModels.length > 0 ? (
-                                        filteredModels.map((model) => (
-                                            <SelectItem
-                                                key={model.id || model.provider}
-                                                value={model.id || ''}
-                                            >
-                                                {model.provider} · {model.id}
-                                            </SelectItem>
-                                        ))
-                                    ) : (
-                                        <SelectItem value="no-models" disabled>
-                                            No {modelType} models available
-                                        </SelectItem>
-                                    )}
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        {/* Prompt Placeholder */}
-                        <div className="mb-4">
-                            <Label htmlFor="prompt-placeholder" className="text-sm font-medium mb-2 block">
-                                Prompt Placeholder
-                            </Label>
-                            <Input
-                                id="prompt-placeholder"
-                                placeholder="Suggesting the kind of prompt the user should input"
-                                value={promptPlaceholder}
-                                onChange={(e) => setPromptPlaceholder(e.target.value)}
-                                className="w-full"
-                            />
-                        </div>
-
-                        {/* Cover */}
-                        <div className="mb-4">
-                            <Label className="text-sm font-medium mb-2 block">Cover</Label>
-                            <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-gray-400 transition-colors">
-                                {coverImage ? (
-                                    <div className="relative inline-block">
-                                        <img
-                                            src={coverImage}
-                                            alt="Cover preview"
-                                            className="max-h-48 rounded-lg"
-                                        />
+                                {/* Model Type Selection */}
+                                <div>
+                                    <Label className="font-medium">
+                                        Model Type<span className="text-red-500">*</span>
+                                    </Label>
+                                    <div className="mt-2 flex gap-2">
                                         <Button
-                                            variant="destructive"
-                                            size="sm"
-                                            className="absolute top-2 right-2"
-                                            onClick={() => setCoverImage(null)}
+                                            type="button"
+                                            variant={modelType === 'image' ? 'default' : 'outline'}
+                                            className={`flex-1 ${modelType === 'image' ? 'bg-gray-900 hover:bg-gray-800' : ''}`}
+                                            onClick={() => {
+                                                setModelType('image')
+                                                setSelectedModel('')
+                                            }}
                                         >
-                                            Remove
+                                            🖼️ Image
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant={modelType === 'video' ? 'default' : 'outline'}
+                                            className={`flex-1 ${modelType === 'video' ? 'bg-gray-900 hover:bg-gray-800' : ''}`}
+                                            onClick={() => {
+                                                setModelType('video')
+                                                setSelectedModel('')
+                                            }}
+                                        >
+                                            🎥 Video
                                         </Button>
                                     </div>
-                                ) : (
-                                    <label htmlFor="cover-upload" className="cursor-pointer">
-                                        <Upload className="w-8 h-8 mx-auto mb-2 text-gray-400" />
-                                        <p className="text-sm text-gray-600 mb-1">Upload</p>
-                                        <p className="text-xs text-gray-400">Max file size: 5MB</p>
-                                        <input
-                                            id="cover-upload"
-                                            type="file"
-                                            accept="image/*"
-                                            className="hidden"
-                                            onChange={handleCoverUpload}
-                                        />
-                                    </label>
-                                )}
-                            </div>
-                        </div>
+                                </div>
 
-                        {/* Visibility */}
-                        <div className="mb-4">
-                            <Label className="text-sm font-medium mb-2 block">Visibility</Label>
-                            <Select value={visibility} onValueChange={setVisibility}>
-                                <SelectTrigger className="w-full">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="public">Public - All users visible</SelectItem>
-                                    <SelectItem value="private">Private - Only you</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p className="text-xs text-gray-500 mt-2">
-                                Free users can only create public templates, upgrade subscription to create private templates
-                            </p>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Category Tags Section */}
-                <Card className="mb-6">
-                    <CardContent className="p-6">
-                        <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-                            <span>🏷️</span> Category Tags
-                        </h2>
-
-                        <div className="flex gap-2 mb-4">
-                            <Input
-                                placeholder="Enter tag name"
-                                value={tagInput}
-                                onChange={(e) => setTagInput(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                        e.preventDefault()
-                                        handleAddTag()
-                                    }
-                                }}
-                                className="flex-1"
-                            />
-                            <Button onClick={handleAddTag}>Add</Button>
-                        </div>
-
-                        {tags.length > 0 && (
-                            <div className="flex flex-wrap gap-2">
-                                {tags.map((tag) => (
-                                    <div
-                                        key={tag.id}
-                                        className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full flex items-center gap-2 text-sm"
-                                    >
-                                        {tag.name}
-                                        <button
-                                            onClick={() => handleRemoveTag(tag.id)}
-                                            className="text-gray-500 hover:text-gray-700"
-                                        >
-                                            ×
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
-
-                {/* Prompt Content Section */}
-                <Card className="mb-6">
-                    <CardContent className="p-6">
-                        <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-                            <span>⚡</span> Prompt Content
-                        </h2>
-
-                        <div className="mb-4">
-                            <Label htmlFor="prompt-content" className="text-sm font-medium mb-2 block">
-                                Prompt <span className="text-red-500">*</span>
-                            </Label>
-                            <Textarea
-                                id="prompt-content"
-                                placeholder="Please enter prompt content..."
-                                value={promptContent}
-                                onChange={(e) => setPromptContent(e.target.value)}
-                                className="w-full min-h-[200px] font-mono text-sm"
-                            />
-                        </div>
-
-                        {/* Prompt Template Usage Guide */}
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                            <div className="flex items-start gap-2">
-                                <Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                                {/* Model Selection */}
                                 <div>
-                                    <h3 className="font-semibold text-blue-900 mb-1">
-                                        Prompt Template Usage Guide:
-                                    </h3>
-                                    <p className="text-sm text-blue-800 mb-2">
-                                        Use <code className="bg-blue-100 px-1 py-0.5 rounded">{'{{prompt}}'}</code> as a placeholder in your prompt. User input will replace this placeholder.
+                                    <Label className="font-medium">
+                                        Model<span className="text-red-500">*</span>
+                                    </Label>
+                                    <Select value={selectedModel} onValueChange={setSelectedModel}>
+                                        <SelectTrigger className="mt-2">
+                                            <SelectValue placeholder="Please select a model" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {filteredModels.length > 0 ? (
+                                                filteredModels.map((model) => (
+                                                    <SelectItem
+                                                        key={model.id || model.provider}
+                                                        value={model.id || ''}
+                                                    >
+                                                        {model.provider} · {model.id}
+                                                    </SelectItem>
+                                                ))
+                                            ) : (
+                                                <SelectItem value="no-models" disabled>
+                                                    No {modelType} models available
+                                                </SelectItem>
+                                            )}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {/* Prompt Placeholder */}
+                                <div>
+                                    <Label htmlFor="prompt-placeholder" className="font-medium">
+                                        Prompt Placeholder
+                                    </Label>
+                                    <Input
+                                        id="prompt-placeholder"
+                                        name="prompt-placeholder"
+                                        placeholder="Suggesting the kind of prompt the user should input"
+                                        value={promptPlaceholder}
+                                        onChange={(e) => setPromptPlaceholder(e.target.value)}
+                                        className="mt-2"
+                                    />
+                                </div>
+
+                                {/* Cover Image */}
+                                <div>
+                                    <Label className="font-medium">Cover</Label>
+                                    <div className="mt-2 border-2 border-dashed border-border rounded-lg p-8 text-center hover:border-primary/50 transition-colors bg-background">
+                                        {coverImage ? (
+                                            <div className="relative inline-block">
+                                                <img
+                                                    src={coverImage}
+                                                    alt="Cover preview"
+                                                    className="max-h-48 rounded-lg"
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    variant="destructive"
+                                                    size="sm"
+                                                    className="absolute top-2 right-2"
+                                                    onClick={() => setCoverImage(null)}
+                                                >
+                                                    Remove
+                                                </Button>
+                                            </div>
+                                        ) : (
+                                            <label htmlFor="cover-upload" className="cursor-pointer">
+                                                <Upload className="w-8 h-8 mx-auto mb-2 text-gray-400" />
+                                                <p className="text-sm text-gray-600 mb-1">Upload</p>
+                                                <p className="text-xs text-gray-400">Max file size: 5MB</p>
+                                                <input
+                                                    id="cover-upload"
+                                                    type="file"
+                                                    accept="image/*"
+                                                    className="hidden"
+                                                    onChange={handleCoverUpload}
+                                                />
+                                            </label>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Visibility */}
+                                <div>
+                                    <Label className="font-medium">Visibility</Label>
+                                    <Select value={visibility} onValueChange={setVisibility}>
+                                        <SelectTrigger className="mt-2">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="public">Public - All users visible</SelectItem>
+                                            <SelectItem value="private">Private - Only you</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="mt-2 text-sm text-muted-foreground">
+                                        Free users can only create public templates, upgrade subscription to create private templates
                                     </p>
-                                    <div className="text-sm text-blue-800">
-                                        <p className="font-medium mb-1">Example:</p>
-                                        <code className="block bg-blue-100 p-2 rounded text-xs">
-                                            Create an image about {'{{prompt}}'} for me, with a modern minimalist style and vibrant colors
-                                        </code>
+                                </div>
+
+                                {/* Category Tags */}
+                                <div>
+                                    <Label className="font-medium">Category Tags</Label>
+                                    <div className="mt-2 flex gap-2">
+                                        <Input
+                                            placeholder="Enter tag name"
+                                            value={tagInput}
+                                            onChange={(e) => setTagInput(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault()
+                                                    handleAddTag()
+                                                }
+                                            }}
+                                            className="flex-1"
+                                        />
+                                        <Button type="button" onClick={handleAddTag}>Add</Button>
+                                    </div>
+                                    {tags.length > 0 && (
+                                        <div className="mt-2 flex flex-wrap gap-2">
+                                            {tags.map((tag) => (
+                                                <div
+                                                    key={tag.id}
+                                                    className="bg-muted text-foreground px-3 py-1 rounded-full flex items-center gap-2 text-sm border border-border"
+                                                >
+                                                    {tag.name}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRemoveTag(tag.id)}
+                                                        className="text-muted-foreground hover:text-foreground"
+                                                    >
+                                                        ×
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Prompt Content */}
+                                <div>
+                                    <Label htmlFor="prompt-content" className="font-medium">
+                                        Prompt Content<span className="text-red-500">*</span>
+                                    </Label>
+                                    <Textarea
+                                        id="prompt-content"
+                                        name="prompt-content"
+                                        placeholder="Please enter prompt content..."
+                                        value={promptContent}
+                                        onChange={(e) => setPromptContent(e.target.value)}
+                                        className="mt-2 min-h-[200px] font-mono text-sm"
+                                    />
+                                    {/* Prompt Template Usage Guide */}
+                                    <div className="mt-4 bg-muted border border-border rounded-lg p-4">
+                                        <div className="flex items-start gap-2">
+                                            <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+                                            <div>
+                                                <h3 className="font-semibold text-foreground mb-1">
+                                                    Prompt Template Usage Guide:
+                                                </h3>
+                                                <p className="text-sm text-muted-foreground mb-2">
+                                                    Use <code className="bg-background px-1 py-0.5 rounded border border-border">{'{{prompt}}'}</code> as a placeholder in your prompt. User input will replace this placeholder.
+                                                </p>
+                                                <div className="text-sm text-muted-foreground">
+                                                    <p className="font-medium mb-1">Example:</p>
+                                                    <code className="block bg-background p-2 rounded text-xs border border-border">
+                                                        Create an image about {'{{prompt}}'} for me, with a modern minimalist style and vibrant colors
+                                                    </code>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                    </CardContent>
-                </Card>
 
-                {/* Submit Button */}
-                <div className="flex justify-end">
-                    <Button
-                        onClick={handleSubmit}
-                        disabled={isSubmitting}
-                        size="lg"
-                        className="bg-gray-900 hover:bg-gray-800 px-8"
-                    >
-                        {isSubmitting ? 'Creating...' : 'Create Template'}
-                    </Button>
-                </div>
+                        {/* Sidebar Info Card */}
+                        <div className="lg:col-span-5">
+                            <Card className="bg-background border border-border sticky top-24">
+                                <CardContent className="pt-6">
+                                    <h4 className="text-sm font-semibold text-foreground">
+                                        Create powerful AI templates
+                                    </h4>
+                                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                                        Templates help you standardize your AI workflows and make content creation faster.
+                                        Define prompts, select models, and share with your team or the community.
+                                    </p>
+
+                                    <div className="mt-6 space-y-4">
+                                        <div>
+                                            <h5 className="text-xs font-semibold text-foreground mb-2">Template Name</h5>
+                                            <p className="text-xs text-muted-foreground">
+                                                Give your template a descriptive name that clearly indicates its purpose.
+                                            </p>
+                                            <p className="text-xs text-muted-foreground mt-1 italic">
+                                                Example: "Product Photography - E-commerce Style"
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <h5 className="text-xs font-semibold text-foreground mb-2">Model Type & Model</h5>
+                                            <p className="text-xs text-muted-foreground">
+                                                Choose between image or video generation, then select the specific AI model to use.
+                                            </p>
+                                            <p className="text-xs text-muted-foreground mt-1 italic">
+                                                Example: Image → Seedream v4, Video → Runway Gen-3
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <h5 className="text-xs font-semibold text-foreground mb-2">Prompt Placeholder</h5>
+                                            <p className="text-xs text-muted-foreground">
+                                                Suggest what kind of input users should provide when using this template.
+                                            </p>
+                                            <p className="text-xs text-muted-foreground mt-1 italic">
+                                                Example: "Describe the product you want to photograph"
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <h5 className="text-xs font-semibold text-foreground mb-2">Prompt Content</h5>
+                                            <p className="text-xs text-muted-foreground">
+                                                Define the base prompt structure. Use <code className="bg-muted-foreground/20 px-1 rounded">{'{{prompt}}'}</code> where user input should be inserted.
+                                            </p>
+                                            <p className="text-xs text-muted-foreground mt-1 italic">
+                                                Example: "Professional product photo of {'{{prompt}}'}, studio lighting, white background"
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <h5 className="text-xs font-semibold text-foreground mb-2">Category Tags</h5>
+                                            <p className="text-xs text-muted-foreground">
+                                                Add tags to help users discover your template. Use relevant keywords.
+                                            </p>
+                                            <p className="text-xs text-muted-foreground mt-1 italic">
+                                                Example: "photography", "e-commerce", "product"
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <ul className="mt-6 space-y-1 border-t border-border pt-4">
+                                        <li className="flex items-center space-x-2 py-1.5 text-foreground">
+                                            <CircleCheck className="h-5 w-5 text-primary" />
+                                            <span className="truncate text-sm">Reusable prompt templates</span>
+                                        </li>
+                                        <li className="flex items-center space-x-2 py-1.5 text-foreground">
+                                            <CircleCheck className="h-5 w-5 text-primary" />
+                                            <span className="truncate text-sm">Multiple model support</span>
+                                        </li>
+                                        <li className="flex items-center space-x-2 py-1.5 text-foreground">
+                                            <CircleCheck className="h-5 w-5 text-primary" />
+                                            <span className="truncate text-sm">Share with team or community</span>
+                                        </li>
+                                    </ul>
+                                </CardContent>
+                            </Card>
+                        </div>
+                    </div>
+
+                    <Separator className="my-10" />
+                    <div className="flex items-center justify-end space-x-4">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => navigate({ to: '/templates' })}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="bg-gray-900 hover:bg-gray-800"
+                        >
+                            {isSubmitting ? 'Creating...' : 'Create Template'}
+                        </Button>
+                    </div>
+                </form>
             </div>
         </div>
     )
