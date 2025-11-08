@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, FileText, Upload, Info } from 'lucide-react'
-import TopMenu from '@/components/TopMenu'
+import { MiniNavbar } from '@/components/ui/mini-navbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -171,7 +171,7 @@ function CreateTemplatePage() {
 
     return (
         <div className="min-h-screen bg-gray-50">
-            <TopMenu />
+            <MiniNavbar />
 
             <div className="max-w-4xl mx-auto px-8 py-8">
                 {/* Header */}
@@ -252,8 +252,8 @@ function CreateTemplatePage() {
                                     {filteredModels.length > 0 ? (
                                         filteredModels.map((model) => (
                                             <SelectItem
-                                                key={model.id}
-                                                value={model.id}
+                                                key={model.id || model.provider}
+                                                value={model.id || ''}
                                             >
                                                 {model.provider} · {model.id}
                                             </SelectItem>

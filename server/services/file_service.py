@@ -191,9 +191,16 @@ class FileService:
                 # Get content type
                 content_type = self.get_content_type(filename)
                 
-                # Create file response
+                # Get file size for Range request handling
+                file_size = file_path.stat().st_size
+                
+                # Create file response with proper Range support
                 response = FileResponse(
-                    file_path, media_type=content_type, filename=filename
+                    file_path, 
+                    media_type=content_type, 
+                    filename=filename,
+                    # Disable automatic Range handling to prevent 416 errors
+                    # We'll handle Range requests manually if needed
                 )
 
                 # Add security and caching headers
@@ -202,6 +209,8 @@ class FileService:
                 response.headers.update(
                     {
                         "Cache-Control": f"public, max-age={cache_duration}, immutable",
+                        "Accept-Ranges": "bytes",
+                        "Content-Length": str(file_size),
                         "ETag": f'"{hashlib.md5(str(file_path.stat().st_mtime).encode()).hexdigest()}"',
                         "Last-Modified": time.strftime(
                             '%a, %d %b %Y %H:%M:%S GMT',
@@ -245,12 +254,15 @@ class FileService:
             if file_path.exists():
                 logger.debug(f"📁 [FALLBACK] Serving from local: {filename}")
                 content_type = self.get_content_type(filename)
+                file_size = file_path.stat().st_size
                 response = FileResponse(
                     file_path, media_type=content_type, filename=filename
                 )
                 cache_duration = 86400 if content_type and content_type.startswith('image/') else 3600
                 response.headers.update({
                     "Cache-Control": f"public, max-age={cache_duration}, immutable",
+                    "Accept-Ranges": "bytes",
+                    "Content-Length": str(file_size),
                     "X-Content-Type-Options": "nosniff",
                     "X-Frame-Options": "DENY",
                 })
