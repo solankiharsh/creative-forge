@@ -14,7 +14,7 @@ from tools.generate_image_by_ideogram3_bal_creativeforge import (
 )
 from tools.generate_fintech_3d_icon import generate_fintech_3d_icon
 
-# from tools.generate_image_by_flux_1_1_pro import generate_image_by_flux_1_1_pro
+from tools.generate_image_by_flux_1_1_pro_creativeforge import generate_image_by_flux_1_1_pro
 from tools.generate_image_by_flux_kontext_pro_creativeforge import (
     generate_image_by_flux_kontext_pro_creativeforge,
 )
@@ -31,6 +31,7 @@ from tools.generate_video_by_seedance_v1_jaaz import generate_video_by_seedance_
 from tools.generate_video_by_kling_v2_jaaz import generate_video_by_kling_v2_jaaz
 from tools.generate_video_by_hailuo_02_jaaz import generate_video_by_hailuo_02_jaaz
 from tools.generate_video_by_veo3_google import generate_video_by_veo3_google
+from tools.generate_video_by_veo3_fast_jaaz import generate_video_by_veo3_fast_jaaz
 from tools.generate_video_by_sora_2 import generate_video_by_sora_2
 from tools.generate_video_by_sora_2_pro import generate_video_by_sora_2_pro
 from tools.generate_video_by_freepik import generate_video_by_freepik
@@ -71,31 +72,31 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
     "generate_image_by_ideogram3_bal_creativeforge": {
         "display_name": "Ideogram 3 Balanced",
         "type": "image",
-        "provider": "creativeforge",
+        "provider": "replicate",
         "tool_function": generate_image_by_ideogram3_bal_creativeforge,
     },
-    # "generate_image_by_flux_1_1_pro_creativeforge": {
-    #     "display_name": "Flux 1.1 Pro",
-    #     "type": "image",
-    #     "provider": "creativeforge",
-    #     "tool_function": generate_image_by_flux_1_1_pro,
-    # },
+    "generate_image_by_flux_1_1_pro": {
+        "display_name": "Flux 1.1 Pro",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_flux_1_1_pro,
+    },
     "generate_image_by_flux_kontext_pro_creativeforge": {
         "display_name": "Flux Kontext Pro",
         "type": "image",
-        "provider": "creativeforge",
+        "provider": "replicate",
         "tool_function": generate_image_by_flux_kontext_pro_creativeforge,
     },
     "generate_image_by_flux_kontext_max_creativeforge": {
         "display_name": "Flux Kontext Max",
         "type": "image",
-        "provider": "creativeforge",
+        "provider": "replicate",
         "tool_function": generate_image_by_flux_kontext_max_creativeforge,
     },
     "generate_image_by_doubao_seedream_3_creativeforge": {
-        "display_name": "Doubao Seedream 3 (Freepik)",
+        "display_name": "Doubao Seedream 3",
         "type": "image",
-        "provider": "creativeforge",
+        "provider": "replicate",
         "tool_function": generate_image_by_doubao_seedream_3_creativeforge,
     },
     "generate_image_by_freepik_seedream_v4": {
@@ -127,6 +128,12 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "video",
         "provider": "google",
         "tool_function": generate_video_by_veo3_google,
+    },
+    "generate_video_by_veo3_fast_jaaz": {
+        "display_name": "Veo3 Fast",
+        "type": "video",
+        "provider": "creativeforge",
+        "tool_function": generate_video_by_veo3_fast_jaaz,
     },
     "generate_video_by_sora_2": {
         "display_name": "Sora 2",

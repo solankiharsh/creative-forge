@@ -16,7 +16,7 @@ type CanvasDeleteDialogProps = {
   className?: string
   children?: React.ReactNode
   setShow: (show: boolean) => void
-  handleDeleteCanvas: () => void
+  handleDeleteCanvas: (e?: React.MouseEvent) => void
 }
 
 const CanvasDeleteDialog: React.FC<CanvasDeleteDialogProps> = ({
@@ -29,7 +29,11 @@ const CanvasDeleteDialog: React.FC<CanvasDeleteDialogProps> = ({
   const { t } = useTranslation()
 
   return (
-    <Dialog open={show} onOpenChange={setShow}>
+    <Dialog open={show} onOpenChange={(open) => {
+      if (!open) {
+        setShow(false)
+      }
+    }}>
       <DialogTrigger asChild>
         {children ? (
           children
@@ -50,10 +54,23 @@ const CanvasDeleteDialog: React.FC<CanvasDeleteDialogProps> = ({
         </DialogDescription>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => setShow(false)}>
+          <Button
+            variant="outline"
+            onClick={(e) => {
+              e.stopPropagation()
+              setShow(false)
+            }}
+          >
             {t('canvas:deleteDialog.cancel')}
           </Button>
-          <Button variant="destructive" onClick={() => handleDeleteCanvas()}>
+          <Button
+            variant="destructive"
+            onClick={(e) => {
+              e.stopPropagation()
+              e.preventDefault()
+              handleDeleteCanvas(e)
+            }}
+          >
             {t('canvas:deleteDialog.delete')}
           </Button>
         </DialogFooter>

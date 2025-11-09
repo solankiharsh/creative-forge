@@ -12,6 +12,7 @@ Individual image providers should focus solely on generation.
 
 import os
 import asyncio
+import aiohttp
 from typing import Optional, Dict, Any, Tuple
 from utils.logger_config import logger
 from services.storage_service import storage_service
@@ -80,7 +81,10 @@ class ImageOrchestrationService:
             
         except Exception as e:
             logger.error(f"❌ Image orchestration failed: {e}")
-            await self._stream_generation_error(session_id, str(e))
+            error_msg = str(e)
+            await self._stream_generation_error(session_id, error_msg)
+            # Don't re-raise - let the caller handle it, but ensure error is sent to frontend
+            # This prevents the UI from getting stuck in "thinking" state
             raise e
     
     async def _stream_generation_start(

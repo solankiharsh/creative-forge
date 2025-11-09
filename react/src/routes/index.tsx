@@ -1,9 +1,9 @@
-import { createCanvas, listCanvases, ListCanvasesResponse } from '@/api/canvas'
+import { createCanvas, listCanvases, ListCanvasesResponse, deleteCanvas } from '@/api/canvas'
 import ChatTextarea from '@/components/chat/ChatTextarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useConfigs } from '@/contexts/configs'
 import { DEFAULT_SYSTEM_PROMPT } from '@/constants'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { motion } from 'motion/react'
 import { nanoid } from 'nanoid'
@@ -28,6 +28,7 @@ function Home() {
   const { t } = useTranslation()
   const { setInitCanvas } = useConfigs()
   const { user, loading: authLoading } = useAuth()
+  const queryClient = useQueryClient()
   const [activeWord, setActiveWord] = useState(0)
   const rotatingWords = ["intelligent", "multimodal", "unlimited", "privacy-first", "collaborative", "template-driven"]
 
@@ -97,6 +98,21 @@ function Home() {
   const handleGalleryItemClick = (item: { canvasId?: string }) => {
     if (item.canvasId) {
       navigate({ to: '/canvas/$id', params: { id: item.canvasId } })
+    }
+  }
+
+  // Handle gallery item delete
+  const handleGalleryItemDelete = async (item: { canvasId?: string; id?: string | number }) => {
+    if (!item.canvasId && !item.id) return
+
+    const canvasId = item.canvasId || String(item.id)
+    try {
+      await deleteCanvas(canvasId)
+      // Refetch canvases to update the gallery
+      queryClient.invalidateQueries({ queryKey: ['canvases'] })
+      toast.success(t('canvas:messages.canvasDeleted', 'Canvas deleted'))
+    } catch (error) {
+      toast.error(t('canvas:messages.failedToDelete', 'Failed to delete canvas'))
     }
   }
 
@@ -206,6 +222,7 @@ function Home() {
               title="Curated Moments"
               description="A collection of your creative projects. Drag to explore, click to expand."
               onItemClick={handleGalleryItemClick}
+              onDeleteItem={handleGalleryItemDelete}
             />
           </div>
         )}

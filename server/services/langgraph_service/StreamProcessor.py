@@ -10,6 +10,7 @@ from langchain_core.messages import (
 from langgraph.graph import StateGraph
 import json
 from services.utils.message_utils import strip_base64_for_storage
+from utils.logger_config import logger
 
 
 class StreamProcessor:
@@ -200,9 +201,14 @@ class StreamProcessor:
                     },
                 )
             elif content:
-                # send text content
+                # send text content (delta events for streaming text)
                 await self.websocket_service(
-                    self.session_id, {'type': 'delta', 'text': content}
+                    self.session_id, {
+                        'type': 'delta', 
+                        'text': content,
+                        'session_id': self.session_id,  # Ensure session_id is included
+                        'canvas_id': self.canvas_id,  # Include canvas_id for proper routing
+                    }
                 )
             elif (
                 hasattr(ai_message_chunk, 'tool_calls')
@@ -231,6 +237,7 @@ class StreamProcessor:
                 {
                     'type': 'error',
                     'message': f'Processing error: {str(e)[:100]}...',
+                    'canvas_id': self.canvas_id,  # Include canvas_id for proper routing
                 },
             )
 
@@ -286,10 +293,67 @@ class StreamProcessor:
                         'arguments': '{}',
                     },
                 )
+                
+                # Send dynamic planning message for image generation tools
+                if 'generate_image' in tool_name.lower():
+                    # Map tool names to friendly display names
+                    tool_name_mapping = {
+                        'generate_image_by_freepik_gemini_2_5_flash': 'Freepik Gemini 2.5 Flash',
+                        'generate_image_by_google_gemini_2_5_flash': 'Google Gemini 2.5 Flash',
+                        'generate_image_by_freepik_seedream_v4': 'Freepik Seedream v4',
+                        'generate_image_by_freepik_imagen3': 'Freepik Imagen 3',
+                        'generate_image_by_gpt_image_1_creativeforge': 'GPT Image 1',
+                        'generate_image_by_flux_1_1_pro': 'Flux 1.1 Pro',
+                        'generate_image_by_imagen_4_creativeforge': 'Imagen 4',
+                        'generate_image_by_qwen_image': 'Qwen Image',
+                        'generate_image_by_recraft_v3': 'Recraft v3',
+                    }
+                    
+                    display_name = tool_name_mapping.get(tool_name, tool_name.replace('generate_image_by_', '').replace('_', ' ').title())
+                    
+                    # Send planning message with correct model name
+                    try:
+                        await self.websocket_service(
+                            self.session_id,
+                            {
+                                'type': 'delta',
+                                'content': f'Generating your image now with {display_name}...',
+                                'session_id': self.session_id,
+                                'canvas_id': self.canvas_id,
+                            },
+                        )
+                    except Exception as e:
+                        logger.warning(f'⚠️ Failed to send planning message: {e}')
+                
+                # Create placeholder immediately for image generation tools (before arguments are parsed)
+                if 'generate_image' in tool_name.lower():
+                    try:
+                        from services.canvas_placeholder_service import create_new_image_placeholder
+                        from utils.logger_config import logger
+                        # Create placeholder with default aspect ratio (will be updated when args are parsed)
+                        logger.info(f"🎨 Creating placeholder for tool call: {tool_call.get('id')}, tool: {tool_name}")
+                        placeholder_id = await create_new_image_placeholder(
+                            session_id=self.session_id,
+                            canvas_id=self.canvas_id,
+                            aspect_ratio='1:1',  # Default, will be updated when aspect_ratio is parsed
+                        )
+                        if placeholder_id:
+                            # Store placeholder ID for this tool call
+                            if not hasattr(self, 'placeholder_mapping'):
+                                self.placeholder_mapping = {}
+                            self.placeholder_mapping[tool_call.get('id')] = placeholder_id
+                            logger.info(f'✅ Created placeholder {placeholder_id} immediately for tool call {tool_call.get("id")}')
+                        else:
+                            logger.warning(f'⚠️ Placeholder creation returned None for tool call {tool_call.get("id")}')
+                    except Exception as e:
+                        from utils.logger_config import logger
+                        logger.error(f'❌ Failed to create placeholder immediately: {e}')
+                        logger.exception("Full traceback:")
 
     async def _handle_tool_call_chunks(self, tool_call_chunks: List[Any]) -> None:
         """Process tool call chunks"""
         print(f'🔧 Processing {len(tool_call_chunks)} tool call chunks')
+        valid_chunks_sent = False  # Track if we've successfully sent any valid chunks
         for tool_call_chunk in tool_call_chunks:
             print(f'🔧 Tool call chunk: {tool_call_chunk}')
             if tool_call_chunk.get('id'):
@@ -300,83 +364,133 @@ class StreamProcessor:
                 if self.last_streaming_tool_call_id:
                     args_text = tool_call_chunk.get('args')
                     
+                    # Validate args_text before processing
+                    # Handle different types: string, dict, None, empty string
+                    if args_text is None:
+                        print('🟠 args_text is None, skipping')
+                        continue
+                    
+                    # Convert to string if it's a dict (already parsed JSON)
+                    if isinstance(args_text, dict):
+                        args_text = json.dumps(args_text)
+                        print(f'🔧 Converted dict args to JSON string: {args_text[:100]}...')
+                    elif not isinstance(args_text, str):
+                        # Convert other types to string
+                        args_text = str(args_text)
+                        print(f'🔧 Converted args to string: {args_text[:100]}...')
+                    
+                    # Check if string is empty or just whitespace
+                    cleaned_args = args_text.strip() if isinstance(args_text, str) else ""
+                    if not cleaned_args:
+                        print('🟠 Empty or whitespace-only args_text, skipping')
+                        continue
+                    
+                    # Skip if it's just punctuation or single characters that aren't part of valid JSON
+                    # (e.g., ',', '.', ':', etc. that come before actual JSON starts)
+                    if len(cleaned_args) <= 2 and cleaned_args in [',', '.', ':', ';', '(', ')', '[', ']', '{', '}']:
+                        print(f'🟠 Skipping punctuation-only args_text: {repr(cleaned_args)}')
+                        continue
+                    
+                    # Skip if it doesn't start with '{' (not a JSON object yet)
+                    if not cleaned_args.startswith('{'):
+                        # Check if it's just text without JSON structure (like "branding...")
+                        if '{' not in cleaned_args:
+                            print(f'🟠 Skipping non-JSON args_text (no opening brace): {cleaned_args[:50]}...')
+                            continue
+                        # If it has '{' but doesn't start with it, try to find the first '{'
+                        first_brace = cleaned_args.find('{')
+                        if first_brace > 0:
+                            cleaned_args = cleaned_args[first_brace:]
+                            print(f'🔧 Trimmed leading text, starting from first brace: {cleaned_args[:50]}...')
+                    
                     # Validate and clean JSON before sending
-                    if args_text:
-                        try:
-                            # Clean the JSON by removing common malformed endings
-                            cleaned_args = args_text.strip()
+                    try:
+                        # More robust JSON cleaning - find the last valid JSON object
+                        # Count braces to find where valid JSON ends
+                        brace_count = 0
+                        last_valid_index = -1
+                        for i, char in enumerate(cleaned_args):
+                            if char == '{':
+                                brace_count += 1
+                            elif char == '}':
+                                brace_count -= 1
+                                if brace_count == 0:
+                                    last_valid_index = i
+                                    # Continue to check if there are extra characters
+                                elif brace_count < 0:
+                                    # Extra closing brace found
+                                    break
+                        
+                        # If we found a valid JSON object, extract it
+                        if last_valid_index >= 0:
+                            cleaned_args = cleaned_args[:last_valid_index + 1]
+                        else:
+                            # Fallback: remove trailing semicolons and extra closing braces
+                            cleaned_args = cleaned_args.rstrip(';)}').strip()
+                            # If still has extra closing brace, remove it
+                            open_braces = cleaned_args.count('{')
+                            close_braces = cleaned_args.count('}')
+                            if close_braces > open_braces:
+                                # Remove extra closing braces from the end
+                                extra_braces = close_braces - open_braces
+                                cleaned_args = cleaned_args.rstrip('}')[:len(cleaned_args) - extra_braces]
+                        
+                        # Skip if still empty after cleaning
+                        if not cleaned_args or cleaned_args.strip() == "":
+                            print('🟠 Args empty after cleaning, skipping')
+                            continue
+                        
+                        # Try to parse as JSON to validate
+                        parsed_json = json.loads(cleaned_args)
+                        
+                        # Only send if it's valid JSON and contains actual data
+                        if parsed_json and isinstance(parsed_json, dict):
+                            print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={cleaned_args[:100]}...')
+                            valid_chunks_sent = True
                             
-                            # More robust JSON cleaning - find the last valid JSON object
-                            # Count braces to find where valid JSON ends
-                            brace_count = 0
-                            last_valid_index = -1
-                            for i, char in enumerate(cleaned_args):
-                                if char == '{':
-                                    brace_count += 1
-                                elif char == '}':
-                                    brace_count -= 1
-                                    if brace_count == 0:
-                                        last_valid_index = i
-                                        # Continue to check if there are extra characters
-                                    elif brace_count < 0:
-                                        # Extra closing brace found
-                                        break
+                            # Placeholder is already created when tool call starts (in _handle_tool_calls)
+                            # We could update placeholder dimensions here if aspect_ratio is parsed, but
+                            # it's fine to keep the default 1:1 and update when image is generated
                             
-                            # If we found a valid JSON object, extract it
-                            if last_valid_index >= 0:
-                                cleaned_args = cleaned_args[:last_valid_index + 1]
-                            else:
-                                # Fallback: remove trailing semicolons and extra closing braces
-                                cleaned_args = cleaned_args.rstrip(';)}').strip()
-                                # If still has extra closing brace, remove it
-                                open_braces = cleaned_args.count('{')
-                                close_braces = cleaned_args.count('}')
-                                if close_braces > open_braces:
-                                    # Remove extra closing braces from the end
-                                    extra_braces = close_braces - open_braces
-                                    cleaned_args = cleaned_args.rstrip('}')[:len(cleaned_args) - extra_braces]
-                            
-                            # Try to parse as JSON to validate
-                            parsed_json = json.loads(cleaned_args)
-                            
-                            # Only send if it's valid JSON and contains actual data
-                            if parsed_json and isinstance(parsed_json, dict):
-                                print(f'🔧 Sending tool_call_arguments: id={self.last_streaming_tool_call_id}, text={cleaned_args}')
-                                
-                                await self.websocket_service(
-                                    self.session_id,
-                                    {
-                                        'type': 'tool_call_arguments',
-                                        'id': self.last_streaming_tool_call_id,
-                                        'text': cleaned_args,
-                                    },
-                                )
-                            else:
-                                print(f'🟠 Skipping invalid JSON structure: {cleaned_args[:100]}...')
-                        except json.JSONDecodeError as e:
+                            await self.websocket_service(
+                                self.session_id,
+                                {
+                                    'type': 'tool_call_arguments',
+                                    'id': self.last_streaming_tool_call_id,
+                                    'text': cleaned_args,
+                                },
+                            )
+                        else:
+                            print(f'🟠 Skipping invalid JSON structure: {cleaned_args[:100]}...')
+                    except json.JSONDecodeError as e:
+                        # Only log if it's not an empty string error (which we already handled)
+                        if "Expecting value" not in str(e) or cleaned_args:
                             print(f'🟠 Invalid JSON in tool call arguments: {e}')
-                            print(f'🟠 Raw args_text: {args_text[:200]}...')
-                            print(f'🟠 Cleaned args: {cleaned_args[:200] if "cleaned_args" in locals() else "N/A"}...')
-                            # Try to extract valid JSON from the malformed string
+                            print(f'🟠 Raw args_text type: {type(args_text)}, value: {str(args_text)[:200]}...')
+                            print(f'🟠 Cleaned args: {cleaned_args[:200] if cleaned_args else "empty"}...')
+                        
+                        # Try to extract valid JSON from the malformed string
+                        if cleaned_args and isinstance(cleaned_args, str):
                             try:
                                 # Find the first complete JSON object
-                                start_idx = args_text.find('{')
+                                start_idx = cleaned_args.find('{')
                                 if start_idx >= 0:
                                     brace_count = 0
                                     end_idx = start_idx
-                                    for i in range(start_idx, len(args_text)):
-                                        if args_text[i] == '{':
+                                    for i in range(start_idx, len(cleaned_args)):
+                                        if cleaned_args[i] == '{':
                                             brace_count += 1
-                                        elif args_text[i] == '}':
+                                        elif cleaned_args[i] == '}':
                                             brace_count -= 1
                                             if brace_count == 0:
                                                 end_idx = i
                                                 break
                                     
                                     if end_idx > start_idx:
-                                        extracted_json = args_text[start_idx:end_idx + 1]
+                                        extracted_json = cleaned_args[start_idx:end_idx + 1]
                                         parsed_json = json.loads(extracted_json)
                                         print(f'🔧 Extracted valid JSON: {extracted_json[:100]}...')
+                                        valid_chunks_sent = True
                                         await self.websocket_service(
                                             self.session_id,
                                             {
@@ -387,9 +501,18 @@ class StreamProcessor:
                                         )
                             except Exception as extract_error:
                                 print(f'🟠 Failed to extract JSON: {extract_error}')
-                                # Don't send anything to frontend if JSON is invalid
-                    else:
-                        print('🟠 Empty args_text in tool call chunk')
+                                # Don't send error for normal streaming JSON parsing issues
+                                # The frontend timeout will handle stuck states
+                    except Exception as e:
+                        print(f'🟠 Unexpected error processing tool call args: {e}')
+                        print(f'🟠 Args type: {type(args_text)}, value: {str(args_text)[:200] if args_text else "None"}...')
+                        # Only send error for truly unexpected errors (not JSON parsing during streaming)
+                        # The frontend timeout will handle most stuck states
                 else:
                     print('🟠no last_streaming_tool_call_id', tool_call_chunk)
+        
+        # If we processed chunks but never sent any valid ones, and we have a tool call ID,
+        # it means the tool call completely failed. However, we don't send an error here
+        # because the stream might still complete with a 'done' event, which will clear the pending state.
+        # The frontend timeout (60 seconds) will handle truly stuck cases.
                     

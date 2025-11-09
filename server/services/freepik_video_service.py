@@ -532,3 +532,249 @@ class FreepikVideoService:
 
         return result
 
+    # =========================================================================
+    # LEGACY COMPATIBILITY METHODS (from freepik_service.py)
+    # =========================================================================
+
+    async def generate_image_for_video(
+        self,
+        prompt: str,
+        aspect_ratio: str = "widescreen_16_9",
+        **kwargs: Any,
+    ) -> str:
+        """
+        Generate an image using Freepik Imagen3 that can be used for video generation
+        
+        This method uses freepik_unified_service for image generation.
+        
+        Args:
+            prompt: Text prompt for image generation
+            aspect_ratio: Aspect ratio (default: widescreen_16_9)
+            **kwargs: Additional parameters
+            
+        Returns:
+            str: URL of the generated image
+            
+        Raises:
+            ValueError: If API not configured
+            Exception: If generation fails
+        """
+        from services.freepik_unified_service import freepik_unified_service
+        
+        if not self.is_configured():
+            raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
+
+        logger.info("🎨 Generating image for video using Imagen3...")
+        
+        # Use unified service to generate image
+        result = await freepik_unified_service.generate_image(
+            model='imagen3',
+            prompt=prompt,
+            aspect_ratio=aspect_ratio,
+            num_images=1,
+        )
+        
+        if result and result.get('result_urls'):
+            image_url = result['result_urls'][0]
+            logger.success(f"✅ Image generated for video: {image_url}")
+            return image_url
+        else:
+            raise Exception("Failed to get generated image URL")
+
+    async def create_video_task(
+        self,
+        prompt: str,
+        first_frame_image: str,
+        duration: int = 6,
+        last_frame_image: Optional[str] = None,
+        prompt_optimizer: bool = True,
+        webhook_url: Optional[str] = None,
+        **kwargs: Any,
+    ) -> str:
+        """
+        Create Freepik video generation task using MiniMax Hailuo-02 768p
+        
+        Legacy compatibility method - wraps create_minimax_task()
+        
+        Args:
+            prompt: Video generation prompt
+            first_frame_image: First frame image URL or base64
+            duration: Video duration (6 or 10 seconds)
+            last_frame_image: Optional last frame image
+            prompt_optimizer: Enable prompt optimization
+            webhook_url: Optional webhook URL
+            **kwargs: Additional parameters
+            
+        Returns:
+            str: Task ID
+        """
+        return await self.create_minimax_task(
+            prompt=prompt,
+            resolution="768p",
+            first_frame_image=first_frame_image,
+            last_frame_image=last_frame_image,
+            duration=duration,
+            prompt_optimizer=prompt_optimizer,
+            webhook_url=webhook_url,
+        )
+
+    async def poll_for_task_completion(
+        self,
+        task_id: str,
+        max_attempts: Optional[int] = None,
+        interval: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """
+        Poll for task completion using the correct status endpoint
+        
+        Legacy compatibility method - wraps poll_for_completion() for Minimax 768p
+        
+        Args:
+            task_id: Task identifier
+            max_attempts: Maximum polling attempts (default: 150)
+            interval: Seconds between polls (default: 2.0)
+            
+        Returns:
+            Dict with result_url and status
+        """
+        max_attempts = max_attempts or 150
+        interval = interval or 2.0
+        timeout = max_attempts * interval
+        
+        # Call the unified poll_for_completion method
+        result = await self.poll_for_completion(
+            task_id=task_id,
+            model_type="minimax-768p",
+            timeout=timeout,
+            poll_interval=interval,
+        )
+        
+        # Convert to legacy format
+        data = result.get('data', {})
+        generated = data.get('generated', [])
+        video_url = data.get('video_url') or data.get('result_url')
+        
+        if not video_url and generated:
+            video_url = generated[0] if isinstance(generated[0], str) else generated[0].get('url', '')
+        
+        return {
+            "result_url": video_url,
+            "status": "succeeded"
+        }
+
+    async def generate_video_from_text(
+        self,
+        prompt: str,
+        duration: int = 6,
+        aspect_ratio: str = "widescreen_16_9",
+        prompt_optimizer: bool = True,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        """
+        Complete process: Generate image from text, then create video from that image
+        
+        Args:
+            prompt: Text prompt for both image and video
+            duration: Video duration (6 seconds)
+            aspect_ratio: Aspect ratio for image generation
+            prompt_optimizer: Enable prompt optimization
+            **kwargs: Additional parameters
+            
+        Returns:
+            Dict with result_url and status
+        """
+        if not self.is_configured():
+            raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
+
+        logger.info("🎨 Step 1: Generating image from text using Freepik Imagen3...")
+        
+        # 1. Generate image from text
+        image_url = await self.generate_image_for_video(
+            prompt=prompt,
+            aspect_ratio=aspect_ratio,
+        )
+
+        logger.success(f"✅ Image generated: {image_url}")
+        logger.info("🎬 Step 2: Creating video from generated image...")
+
+        # 2. Create video from the generated image
+        task_id = await self.create_video_task(
+            prompt=prompt,
+            first_frame_image=image_url,
+            duration=duration,
+            prompt_optimizer=prompt_optimizer,
+            **kwargs,
+        )
+
+        if not task_id:
+            raise Exception("Failed to create Freepik video task")
+
+        # 3. Wait for video completion
+        result = await self.poll_for_task_completion(task_id)
+        if not result:
+            raise Exception("Freepik video generation failed")
+
+        if result.get('error'):
+            raise Exception(f"Freepik video generation failed: {result['error']}")
+
+        if not result.get('result_url'):
+            raise Exception("No result URL found in Freepik video generation response")
+
+        logger.success(f"✅ Freepik video generated successfully: {result.get('result_url')}")
+        return result
+
+    async def generate_video(
+        self,
+        prompt: str,
+        first_frame_image: str,
+        duration: int = 6,
+        last_frame_image: Optional[str] = None,
+        prompt_optimizer: bool = True,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        """
+        Generate video from existing image (for backward compatibility)
+        
+        Legacy compatibility method - wraps create_video_task() and poll_for_task_completion()
+        
+        Args:
+            prompt: Video generation prompt
+            first_frame_image: First frame image URL or base64
+            duration: Video duration (6 seconds)
+            last_frame_image: Optional last frame image
+            prompt_optimizer: Enable prompt optimization
+            **kwargs: Additional parameters
+            
+        Returns:
+            Dict with result_url and status
+        """
+        if not self.is_configured():
+            raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
+
+        # 1. Create video generation task
+        task_id = await self.create_video_task(
+            prompt=prompt,
+            first_frame_image=first_frame_image,
+            duration=duration,
+            last_frame_image=last_frame_image,
+            prompt_optimizer=prompt_optimizer,
+            **kwargs,
+        )
+
+        if not task_id:
+            raise Exception("Failed to create Freepik video task")
+
+        # 2. Wait for task completion
+        result = await self.poll_for_task_completion(task_id)
+        if not result:
+            raise Exception("Freepik video generation failed")
+
+        if result.get('error'):
+            raise Exception(f"Freepik video generation failed: {result['error']}")
+
+        if not result.get('result_url'):
+            raise Exception("No result URL found in Freepik video generation response")
+
+        logger.success(f"✅ Freepik video generated successfully: {result.get('result_url')}")
+        return result
+

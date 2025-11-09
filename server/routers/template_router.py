@@ -4,9 +4,13 @@ Manages template creation, listing, and application
 """
 
 from fastapi import APIRouter, Request, HTTPException
-from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 from nanoid import generate as nanoid_generate
+from models.template_model import (
+    GenerateTemplateAssetRequest,
+    CreateUserTemplateRequest,
+    CreateTemplateRequest,
+)
 
 router = APIRouter(prefix="/api/templates")
 
@@ -622,44 +626,6 @@ DEMO_TEMPLATES = [
         },
     },
     {
-        "id": "animal_crossing",
-        "name": "Animal Crossing Style",
-        "description": "Transform your ideas into charming Animal Crossing style 3D game artwork with soft, diffused lighting and cool color tones.",
-        "category": "Game Art",
-        "thumbnail": None,
-        "model": "gemini-2.5-flash-image-preview",
-        "provider": "gemini",
-        "is_public": True,
-        "workflow": {
-            "model": "gemini-2.5-flash-image-preview",
-            "provider": "gemini",
-            "prompt_template": "{prompt}, 3D Animal Crossing style, switch game, Soft, diffused light with neutral or cool color tones, ensuring a pure, non-yellowish appearance.",
-            "negative_prompt": "realistic, dark, horror, violent",
-            "prompt_placeholder": "Describe your scene or character (e.g., 'cozy living room', 'cute villager')",
-            "supports_input_images": False,
-            "max_input_images": 0,
-        },
-    },
-    {
-        "id": "pixel_art",
-        "name": "Pixel Art",
-        "description": "Create retro-style pixel art with soft, diffused lighting. Perfect for game assets, avatars, and nostalgic designs.",
-        "category": "Retro Art",
-        "thumbnail": None,
-        "model": "gemini-2.5-flash-image-preview",
-        "provider": "gemini",
-        "is_public": True,
-        "workflow": {
-            "model": "gemini-2.5-flash-image-preview",
-            "provider": "gemini",
-            "prompt_template": "{prompt}, Pixel Art Style, Soft, diffused light with neutral or cool color tones, ensuring a pure, non-yellowish appearance.",
-            "negative_prompt": "3D, realistic, smooth, modern",
-            "prompt_placeholder": "Describe your pixel art (e.g., '8-bit character', 'retro landscape')",
-            "supports_input_images": False,
-            "max_input_images": 0,
-        },
-    },
-    {
         "id": "cute_3d_icon",
         "name": "3D Cute Icon",
         "description": "Transform images into playful chunky 3D aesthetic icons with soft matte plastic finish. Perfect for UI/UX design and app icons.",
@@ -676,44 +642,6 @@ DEMO_TEMPLATES = [
             "prompt_placeholder": "Describe your icon (e.g., 'smartphone', 'coffee cup', 'music note')",
             "supports_input_images": True,
             "max_input_images": 1,
-        },
-    },
-    {
-        "id": "wrestling_toys",
-        "name": "1990s Wrestling Toys",
-        "description": "Product photography of a 1990's style WWF Wrestling Figurine package. Perfect for nostalgic collectible designs and retro toy mockups.",
-        "category": "Product Design",
-        "thumbnail": None,
-        "model": "gemini-2.5-flash-image-preview",
-        "provider": "gemini",
-        "is_public": True,
-        "workflow": {
-            "model": "gemini-2.5-flash-image-preview",
-            "provider": "gemini",
-            "prompt_template": "Product photography, a 1990's style WWF Wrestling Figurine package with the figurine wrestler in the package being {prompt}. The figure features bright colors, a detailed character design, white background with professional studio lighting.",
-            "negative_prompt": "modern, minimalist, realistic person, blurry",
-            "prompt_placeholder": "Describe the wrestler character (e.g., 'muscular hero in red', 'villain in black')",
-            "supports_input_images": False,
-            "max_input_images": 0,
-        },
-    },
-    {
-        "id": "emoji",
-        "name": "iOS Emoji Style",
-        "description": "Create iOS-style 3D emoji with soft, diffused lighting and cool color tones. Perfect for expressive digital communication.",
-        "category": "Emoji Design",
-        "thumbnail": None,
-        "model": "gemini-2.5-flash-image-preview",
-        "provider": "gemini",
-        "is_public": True,
-        "workflow": {
-            "model": "gemini-2.5-flash-image-preview",
-            "provider": "gemini",
-            "prompt_template": "{prompt}, The style of iOS emoji, 3D style, Soft, diffused light with neutral or cool color tones, ensuring a pure, non-yellowish appearance.",
-            "negative_prompt": "realistic, flat, 2D, android style, pixelated",
-            "prompt_placeholder": "Describe the emoji (e.g., 'smiling face', 'heart eyes', 'celebration')",
-            "supports_input_images": False,
-            "max_input_images": 0,
         },
     },
         {
@@ -736,63 +664,6 @@ DEMO_TEMPLATES = [
         },
     },
     {
-        "id": "festive_sparkler",
-        "name": "Festive Sparkler Portrait",
-        "description": "Create a dynamic festive portrait with sparklers and fireworks. Upload your photo for a lively Diwali celebration scene.",
-        "category": "Festival Portraits",
-        "thumbnail": None,
-        "model": "gemini-2.5-flash-image-preview",
-        "provider": "gemini",
-        "is_public": True,
-        "workflow": {
-            "model": "gemini-2.5-flash-image-preview",
-            "provider": "gemini",
-            "prompt_template": "Ultra-realistic 8K DSLR festive photo of the same person (face must remain 100% unchanged from the reference). {prompt}. Captured outdoors at night, holding sparklers while laughing jovially, face glowing in the light. Background shows blurred colorful firecrackers bursting in the sky, fairy lights strung across, and a lively festive crowd. Cinematic warm lighting, golden tones, dreamy bokeh, shallow depth of field, photorealistic skin details, professional 8K DSLR clarity.",
-            "negative_prompt": "blurry, low quality, distorted face, different person, dark lighting",
-            "prompt_placeholder": "Describe the outfit and pose (e.g., 'wearing sky blue kurta with embroidery, holding phuljhadi sparkler')",
-            "supports_input_images": True,
-            "max_input_images": 1,
-        },
-    },
-    {
-        "id": "rangoli_artist",
-        "name": "Rangoli Artist",
-        "description": "Transform into a rangoli artist creating beautiful patterns. Upload your photo to be placed in a traditional Diwali setting.",
-        "category": "Festival Scenes",
-        "thumbnail": None,
-        "model": "gemini-2.5-flash-image-preview",
-        "provider": "gemini",
-        "is_public": True,
-        "workflow": {
-            "model": "gemini-2.5-flash-image-preview",
-            "provider": "gemini",
-            "prompt_template": "Create an Ultra realistic 4K HD Diwali festival scene, {prompt}. The face must remain exactly the same as in the reference photo, no face change. Background is outdoor with a modern festive look - balcony decorated with fairy lights, lanterns, glowing candles, flower garlands. Warm golden cinematic lighting, natural skin tone, high quality.",
-            "negative_prompt": "blurry, low quality, distorted face, different person, unrealistic",
-            "prompt_placeholder": "Describe the scene (e.g., 'young person wearing maroon traditional outfit, gracefully making peacock rangoli')",
-            "supports_input_images": True,
-            "max_input_images": 1,
-        },
-    },
-    {
-        "id": "terrace_diya",
-        "name": "Terrace Diya Scene",
-        "description": "Create a romantic terrace scene with diyas and festive lighting. Upload your photo for a beautiful home celebration setting.",
-        "category": "Festival Scenes",
-        "thumbnail": None,
-        "model": "gemini-2.5-flash-image-preview",
-        "provider": "gemini",
-        "is_public": True,
-        "workflow": {
-            "model": "gemini-2.5-flash-image-preview",
-            "provider": "gemini",
-            "prompt_template": "Create a hyper realistic close-up full picture of a person matching the reference photo, {prompt}. Standing on home terrace boundary, several diyas (oil lamps) lit along the edge, a house in the background with 'Happy Diwali' written in golden light on the wall, festive and warm lighting, realistic, high detail. Voluminous hair.",
-            "negative_prompt": "blurry, low quality, distorted face, different person, unrealistic lighting",
-            "prompt_placeholder": "Describe the outfit (e.g., 'wearing white mirror work semi-transparent kurta')",
-            "supports_input_images": True,
-            "max_input_images": 1,
-        },
-    },
-    {
         "id": "professional_headshot",
         "name": "Professional Headshot",
         "description": "Transform your photo into a professional business headshot. Perfect for LinkedIn profiles and business cards.",
@@ -811,87 +682,7 @@ DEMO_TEMPLATES = [
             "max_input_images": 1,
         },
     },
-    # {
-    #     "id": "fashion_portrait",
-    #     "name": "Fashion Portrait",
-    #     "description": "Create a high-fashion portrait with your face. Upload your photo to be styled in trendy outfits with professional fashion photography lighting.",
-    #     "category": "Fashion Portraits",
-    #     "thumbnail": None,
-    #     "model": "gemini-2.5-flash-image-preview",
-    #     "provider": "gemini",
-    #     "is_public": True,
-    #     "workflow": {
-    #         "model": "gemini-2.5-flash-image-preview",
-    #         "provider": "gemini",
-    #         "prompt_template": "High-fashion portrait of the same person (face must remain 100% identical to the reference photo). {prompt}. Professional fashion photography with dramatic lighting, clean studio background, sharp focus, natural skin tones. Editorial style photography, 8K professional quality, perfect for fashion magazines and social media.",
-    #         "negative_prompt": "blurry, low quality, distorted face, different person, amateur photography, poor lighting",
-    #         "prompt_placeholder": "Describe the fashion outfit (e.g., 'wearing designer black dress with statement jewelry')",
-    #         "supports_input_images": True,
-    #         "max_input_images": 1,
-    #     },
-    # },
-    # {
-    #     "id": "outdoor_adventure",
-    #     "name": "Outdoor Adventure",
-    #     "description": "Transform your photo into an outdoor adventure scene. Perfect for travel photos and adventure-themed content.",
-    #     "category": "Lifestyle Portraits",
-    #     "thumbnail": None,
-    #     "model": "gemini-2.5-flash-image-preview",
-    #     "provider": "gemini",
-    #     "is_public": True,
-    #     "workflow": {
-    #         "model": "gemini-2.5-flash-image-preview",
-    #         "provider": "gemini",
-    #         "prompt_template": "Outdoor adventure portrait of the same person (face must remain 100% identical to the reference photo). {prompt}. Natural outdoor lighting, scenic background, action pose, confident expression. High-quality adventure photography, 8K professional DSLR quality, perfect for travel and outdoor content.",
-    #         "negative_prompt": "blurry, low quality, distorted face, different person, indoor setting, poor lighting",
-    #         "prompt_placeholder": "Describe the adventure scene (e.g., 'hiking on mountain trail wearing outdoor gear')",
-    #         "supports_input_images": True,
-    #         "max_input_images": 1,
-    #     },
-    # },
-    # {
-    #     "id": "vintage_portrait",
-    #     "name": "Vintage Portrait",
-    #     "description": "Create a vintage-style portrait with your face. Perfect for retro-themed content and artistic photography.",
-    #     "category": "Artistic Portraits",
-    #     "thumbnail": None,
-    #     "model": "gemini-2.5-flash-image-preview",
-    #     "provider": "gemini",
-    #     "is_public": True,
-    #     "workflow": {
-    #         "model": "gemini-2.5-flash-image-preview",
-    #         "provider": "gemini",
-    #         "prompt_template": "Vintage-style portrait of the same person (face must remain 100% identical to the reference photo). {prompt}. Retro photography style with warm, nostalgic lighting, film grain texture, artistic composition. 8K professional quality with vintage aesthetic, perfect for artistic and retro content.",
-    #         "negative_prompt": "blurry, low quality, distorted face, different person, modern digital look, harsh lighting",
-    #         "prompt_placeholder": "Describe the vintage style (e.g., 'wearing 1950s style dress with vintage accessories')",
-    #         "supports_input_images": True,
-    #         "max_input_images": 1,
-    #     },
-    # },
-    # {
-    #     "id": "cosplay_character",
-    #     "name": "Cosplay Character",
-    #     "description": "Transform into your favorite character while keeping your face. Perfect for cosplay and character-themed content.",
-    #     "category": "Character Design",
-    #     "thumbnail": None,
-    #     "model": "gemini-2.5-flash-image-preview",
-    #     "provider": "gemini",
-    #     "is_public": True,
-    #     "workflow": {
-    #         "model": "gemini-2.5-flash-image-preview",
-    #         "provider": "gemini",
-    #         "prompt_template": "Cosplay portrait of the same person (face must remain 100% identical to the reference photo) as {prompt}. High-quality cosplay photography with dramatic lighting, detailed costume, character-appropriate pose and expression. 8K professional quality, perfect for cosplay events and character content.",
-    #         "negative_prompt": "blurry, low quality, distorted face, different person, poor costume quality, amateur photography",
-    #         "prompt_placeholder": "Describe the character (e.g., 'as a medieval knight in armor', 'as a superhero in costume')",
-    #         "supports_input_images": True,
-    #         "max_input_images": 1,
-    #     },
-    # },
 ]
-
-
-class GenerateTemplateAssetRequest(BaseModel):
-    prompt: str
 
 
 @router.get("/list_templates")
@@ -1392,30 +1183,6 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
         "limit": limit,
         "offset": offset,
     }
-
-
-class CreateUserTemplateRequest(BaseModel):
-    name: str
-    description: Optional[str] = None
-    category: Optional[str] = None
-    canvas_id: Optional[str] = None
-    session_id: Optional[str] = None
-    messages: Optional[List[Dict[str, Any]]] = None
-    canvas_data: Optional[Dict[str, Any]] = None
-    thumbnail: Optional[str] = None
-    tags: Optional[List[str]] = []
-
-
-class CreateTemplateRequest(BaseModel):
-    name: str
-    description: Optional[str] = None
-    category: Optional[str] = None
-    model: str
-    provider: str
-    thumbnail: Optional[str] = None
-    workflow: Dict[str, Any]
-    is_public: bool = False
-    tags: Optional[List[str]] = []
 
 
 @router.post("/create")

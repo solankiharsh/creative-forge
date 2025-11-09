@@ -152,35 +152,12 @@ class SupabaseStorageService:
         except Exception as e:
             logger.debug(f"Could not check for CDN URL: {e}")
         
-        # Check if file exists locally - if so, use local file service as fallback
-        # This handles cases where Supabase upload failed but file was saved locally
-        # Only use local fallback for recently created files (within last 10 minutes)
-        # to avoid always using local URLs for old files
-        try:
-            from services.config_service import FILES_DIR
-            import os
-            import time
-            
-            # Extract filename without directory prefix
-            filename = os.path.basename(file_path)
-            local_file_path = os.path.join(FILES_DIR, filename)
-            
-            # Check if file exists locally and was created recently
-            if os.path.exists(local_file_path):
-                file_mtime = os.path.getmtime(local_file_path)
-                current_time = time.time()
-                # Only use local fallback if file was created within last 10 minutes
-                if current_time - file_mtime < 600:  # 10 minutes
-                    # Use local file service URL as fallback
-                    backend_port = os.getenv('BACKEND_PORT', '57988')
-                    local_url = f"http://localhost:{backend_port}/api/file/{filename}"
-                    logger.info(f"⚠️ Using local file service fallback for {filename} (file created {int(current_time - file_mtime)}s ago)")
-                    return local_url
-        except Exception as e:
-            logger.debug(f"Could not check for local file fallback: {e}")
-        
         # Default: return Supabase Storage URL
-        return f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
+        # Always return Supabase URL - don't use localhost fallback
+        # If file isn't in Supabase, the frontend will handle the error gracefully
+        supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
+        logger.debug(f"🌐 Returning Supabase Storage URL: {supabase_url[:100]}...")
+        return supabase_url
     
     async def get_signed_url(self, file_path: str, expires_in: int = 3600) -> str:
         """

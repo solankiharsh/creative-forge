@@ -16,19 +16,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime
 
-# Import compliance models and services
-from models.compliance_model import (
-    ComplianceCheckRequest, 
-    ComplianceCheckResponse, 
-    ComplianceOverviewResponse,
-    ComplianceSummary,
-    ImageComplianceInfo,
-    ComplianceResult,
-    ComplianceStatus,
-    ComplianceCategory,
-    ComplianceSeverity
-)
-# Removed: from services.cobocop_client import CobocopClient
+# Compliance checking has been removed
 from utils.logger_config import logger
 from services.storage_service import storage_service
 
@@ -291,49 +279,4 @@ async def get_object_info(data: dict):
         logger.error(f"Unexpected error connecting to ComfyUI: {str(e)}")
         raise HTTPException(
             status_code=500, detail=f"Failed to connect to ComfyUI: {str(e)}"
-        )
-
-
-# Compliance endpoints
-@router.post("/compliance/check", response_model=ComplianceCheckResponse)
-async def check_image_compliance(request: ComplianceCheckRequest):
-    """
-    Check compliance for a single image.
-    """
-    # Removed: CobocopClient integration
-    raise HTTPException(
-        status_code=501,
-        detail="Compliance checking via Cobocop has been removed. Please use alternative compliance checking methods."
-    )
-
-
-@router.get("/compliance/overview", response_model=ComplianceOverviewResponse)
-async def get_compliance_overview():
-    """
-    Get compliance overview for all checked images.
-    This is a placeholder - in a real implementation, you'd store compliance results
-    in a database and retrieve them here.
-    """
-    try:
-        # This is a placeholder implementation
-        # In a real app, you'd query a database for stored compliance results
-        summary = ComplianceSummary(
-            total_images=0,
-            compliant_count=0,
-            non_compliant_count=0,
-            error_count=0,
-            pending_count=0,
-            compliance_rate=0.0,
-            images=[]
-        )
-        
-        return ComplianceOverviewResponse(
-            success=True,
-            summary=summary
-        )
-        
-    except Exception as e:
-        return ComplianceOverviewResponse(
-            success=False,
-            error=str(e)
         )

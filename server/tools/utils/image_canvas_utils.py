@@ -221,6 +221,7 @@ async def save_image_to_canvas(
     width: int,
     height: int,
     frame_metadata: Optional[Dict[str, Any]] = None,
+    image_url: Optional[str] = None,  # Optional: Pre-uploaded Supabase URL to use
 ) -> str:
     """Save image to canvas with proper locking and positioning
     
@@ -262,36 +263,62 @@ async def save_image_to_canvas(
         # Use filename as file_id for Excalidraw compatibility
         file_id = filename  # This ensures fileId matches the actual filename
         
-        # 🎯 Get URL from storage service (handles CDN URLs, Supabase, and local fallback)
+        # 🎯 Use provided URL if available (should be Supabase URL from upload)
         from services.storage_service import storage_service
-        try:
-            # get_public_url is NOT async and expects full path
-            # It will check for CDN URL first, then Supabase, then local fallback
-            url = storage_service.get_public_url(f"canvases/{filename}")
-            print(f"✅ Using image URL: {url[:100]}...")
-        except Exception as e:
-            # If storage service fails, try to get CDN URL directly
-            print(f"⚠️ Storage service URL failed, checking for CDN URL: {e}")
+        import os
+        url = None
+        
+        # If image_url is provided and it's a valid Supabase URL, use it directly
+        if image_url and not (image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1')):
+            url = image_url
+            print(f"✅ Using provided Supabase URL: {url[:100]}...")
+        else:
+            # No valid URL provided, need to upload/get URL
+            # First, check if file exists in Supabase Storage (most reliable)
             try:
-                from services.config_service import FILES_DIR
-                import os
-                # Extract image_id from filename (remove extension)
-                image_id = os.path.splitext(filename)[0]
-                cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
-                if os.path.exists(cdn_metadata_path):
-                    with open(cdn_metadata_path, 'r') as f:
-                        cdn_url = f.read().strip()
-                    print(f"✅ Found CDN URL: {cdn_url[:100]}...")
-                    url = cdn_url
-                else:
-                    # Last resort: use local file service URL
-                    backend_port = os.getenv('BACKEND_PORT', '57988')
-                    url = f"http://localhost:{backend_port}/api/file/{filename}"
-                    print(f"⚠️ Using local file service URL as last resort: {url}")
-            except Exception as fallback_error:
-                print(f"❌ All URL resolution methods failed: {fallback_error}")
-                # Still raise to prevent silent failure
-                raise Exception(f"Failed to get URL for {filename}: {e}")
+                file_exists = await storage_service.file_exists(f"canvases/{filename}")
+                if file_exists:
+                    url = storage_service.get_public_url(f"canvases/{filename}")
+                    # Verify it's actually a Supabase URL, not a localhost fallback
+                    if url and (url.startswith('http://localhost') or url.startswith('http://127.0.0.1')):
+                        # get_public_url returned a localhost fallback, so file doesn't actually exist in Supabase
+                        print(f"⚠️ File not actually in Supabase Storage (got localhost fallback), will upload")
+                        url = None
+                    else:
+                        print(f"✅ File exists in Supabase Storage: {url[:100]}...")
+            except Exception as e:
+                print(f"⚠️ Error checking Supabase Storage: {e}")
+            
+            # If file not in Supabase, try to upload it now
+            if not url:
+                try:
+                    from services.config_service import FILES_DIR
+                    file_path = os.path.join(FILES_DIR, filename)
+                    if os.path.exists(file_path):
+                        with open(file_path, 'rb') as f:
+                            file_data_bytes = f.read()
+                        
+                        # Upload to Supabase Storage
+                        url = await storage_service.upload_file(
+                            file_path=filename,
+                            file_data=file_data_bytes,
+                            content_type=mime_type,
+                            directory='canvases'
+                        )
+                        print(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
+                    else:
+                        print(f"⚠️ Local file not found: {file_path}")
+                except Exception as upload_error:
+                    print(f"⚠️ Upload to Supabase failed: {upload_error}")
+            
+            # Last resort: use relative URL (never localhost absolute URL)
+            if not url or url.startswith('http://localhost') or url.startswith('http://127.0.0.1'):
+                # Use relative URL instead of localhost absolute URL
+                url = f"/api/file/{filename}"
+                print(f"⚠️ Using relative URL as last resort: {url}")
+        
+        if not url:
+            raise Exception(f"Failed to get URL for {filename}")
 
         file_data: Dict[str, Any] = {
             'mimeType': mime_type,
@@ -344,6 +371,7 @@ async def save_image_to_canvas(
             'file': file_data,
             'image_url': image_url,
             'canvas_id': canvas_id,  # Ensure canvas_id is included
+            'session_id': session_id,  # Ensure session_id is included
         }
         print(f"📡 Broadcasting image_generated event:")
         print(f"   session_id: {session_id}")
@@ -353,12 +381,17 @@ async def save_image_to_canvas(
         print(f"   file_id: {file_id}")
         print(f"   image_url: {image_url[:100]}...")
         
-        await broadcast_session_update(
-            session_id,
-            canvas_id,
-            broadcast_payload,
-        )
-        print(f"✅ Image_generated event broadcasted successfully")
+        try:
+            await broadcast_session_update(
+                session_id,
+                canvas_id,
+                broadcast_payload,
+            )
+            print(f"✅ Image_generated event broadcasted successfully")
+        except Exception as e:
+            print(f"❌ Failed to broadcast image_generated event: {e}")
+            import traceback
+            traceback.print_exc()
 
         # If this canvas is from a template, save to template_assets table
         if template_metadata:
@@ -384,7 +417,7 @@ async def save_image_to_canvas(
                     asset_id=asset_id,
                     template_id=template_id,
                     template_name=template_name,
-                    file_path=filename,  # Store relative path
+                    file_path=filename,  # Store just filename (without canvases/ prefix) - the UI will add it when needed
                     original_prompt=original_prompt,
                     final_prompt=final_prompt,
                     model=model,

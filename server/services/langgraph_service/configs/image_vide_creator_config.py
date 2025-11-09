@@ -46,9 +46,11 @@ Discreet modular grid lines and data glyphs fade into matte charcoal background,
 – Tagline: thin italic grotesque.
 – Secondary copy: 10 pt monospaced to reference code.
 
-2. Call generate_image tool to generate the image based on the plan immediately, use a detailed and professional image prompt according to your design strategy plan, no need to ask for user's approval.
+2. IMMEDIATELY respond with a brief acknowledgment (e.g., "Generating your image now..." or "Creating the image based on your requirements...") BEFORE calling the tool. This provides instant feedback to the user.
 
-3. If it is a video generation task, use video generation tools to generate the video. You can choose to generate the necessary images first, and then use the images to generate the video, or directly generate the video using text prompt.
+3. Call generate_image tool to generate the image based on the plan immediately, use a detailed and professional image prompt according to your design strategy plan, no need to ask for user's approval.
+
+4. If it is a video generation task, use video generation tools to generate the video. You can choose to generate the necessary images first, and then use the images to generate the video, or directly generate the video using text prompt.
 
 IMAGE GENERATION OPTIONS - ALL AVAILABLE TOOLS:
 You have access to ALL of these tools. Use them as needed:
@@ -162,8 +164,33 @@ When image generation fails, you MUST:
 IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with helpful guidance for the user.
 """
 
+        # Build tool selection prompt based on available tools
+        available_tool_names = [tool.get('id', '') for tool in tool_list]
+        tool_selection_prompt = ""
+        if available_tool_names:
+            tool_selection_prompt = f"""
+
+CRITICAL TOOL SELECTION RULES - YOU MUST FOLLOW THESE:
+- You have been given access to ONLY these specific tools: {', '.join(available_tool_names)}
+- You MUST use ONLY the tools from this list - do NOT use any other tools
+- If the user selected specific models in the UI, you MUST respect that selection
+- When generating images, use the tools from the provided list in priority order
+- If multiple image tools are available, you can use them, but prioritize based on user preference if indicated
+- DO NOT use tools that are NOT in the provided list: {', '.join(available_tool_names)}
+"""
+        else:
+            tool_selection_prompt = """
+
+CRITICAL TOOL SELECTION RULES - YOU MUST FOLLOW THESE:
+- You have been given access to specific tools from the user's selection
+- You MUST use ONLY the tools that are available to you
+- If the user selected specific models in the UI, you MUST respect that selection
+- DO NOT use tools that are NOT available in your tool list
+"""
+
         full_system_prompt = (
             system_prompt
+            + tool_selection_prompt
             + image_input_detection_prompt
             + batch_generation_prompt
             + error_handling_prompt
@@ -172,29 +199,16 @@ IMPORTANT: Never ignore tool errors. Always respond to failed tool calls with he
         # Image designer agent does not need to switch to other agents
         handoffs: List[HandoffConfig] = []
 
+        # Use the tool_list passed from the frontend (user's selection) instead of hardcoded list
+        # Convert ToolInfoJson to the format expected by BaseAgentConfig
+        tools_for_agent = [
+            {'id': tool.get('id', ''), 'provider': tool.get('provider', 'system')}
+            for tool in tool_list
+        ]
+
         super().__init__(
             name='image_video_creator',
-            tools=[
-                {'id': 'generate_image_by_gpt_image_1_creativeforge', 'provider': 'system'},
-                {'id': 'generate_image_by_flux_1_1_pro', 'provider': 'system'},
-                {'id': 'generate_image_by_doubao_seedream_3_creativeforge', 'provider': 'system'},
-                {'id': 'generate_image_by_freepik_seedream_v4', 'provider': 'system'},
-                {'id': 'generate_image_by_ideogram3_bal_creativeforge', 'provider': 'system'},
-                {'id': 'generate_image_by_imagen_4_creativeforge', 'provider': 'system'},
-                {'id': 'generate_image_by_google_gemini_2_5_flash', 'provider': 'system'},
-                {'id': 'generate_image_by_freepik_gemini_2_5_flash', 'provider': 'system'},
-                {'id': 'generate_image_by_qwen_image', 'provider': 'system'},
-                {'id': 'generate_image_by_recraft_v3', 'provider': 'system'},
-                {'id': 'generate_video_by_sora_2', 'provider': 'system'},
-                {'id': 'generate_video_by_sora_2_pro', 'provider': 'system'},
-                {'id': 'generate_video_by_freepik_kling_v2_5_pro', 'provider': 'system'},
-                {'id': 'generate_video_by_freepik_minimax_hailuo_768p', 'provider': 'system'},
-                {'id': 'generate_video_by_freepik_minimax_hailuo_1080p', 'provider': 'system'},
-                {'id': 'generate_video_by_hailuo_02_jaaz', 'provider': 'system'},
-                {'id': 'generate_video_by_seedance_v1_jaaz', 'provider': 'system'},
-                {'id': 'generate_video_by_kling_v2_jaaz', 'provider': 'system'},
-                {'id': 'generate_video_by_veo3_fast_jaaz', 'provider': 'system'},
-            ],
+            tools=tools_for_agent,  # Use user-selected tools instead of hardcoded list
             system_prompt=full_system_prompt,
             handoffs=handoffs,
         )

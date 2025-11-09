@@ -2,7 +2,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 from langchain_core.tools import tool, InjectedToolCallId  # type: ignore
 from langchain_core.runnables import RunnableConfig
-from services.freepik_service import FreepikService
+from services.freepik_video_service import FreepikVideoService
 from tools.video_generation.video_canvas_utils import (
     send_video_start_notification,
     process_video_result,
@@ -83,13 +83,12 @@ async def generate_video_by_freepik(
         )
 
         # Create Freepik service and generate video
-        freepik_service = FreepikService()
+        freepik_service = FreepikVideoService()
         result = await freepik_service.generate_video(
             prompt=prompt,
-            input_image=processed_image,
-            motion_strength=motion_strength,
-            aspect_ratio=aspect_ratio,
+            first_frame_image=processed_image,
             duration=duration,
+            prompt_optimizer=True,
         )
 
         video_url = result.get('result_url')

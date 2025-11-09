@@ -15,12 +15,10 @@ Main endpoints:
 - GET /api/settings/proxy/test - Test proxy connection
 - GET /api/settings/proxy - Get proxy settings
 - POST /api/settings/proxy - Update proxy settings
-- GET /api/settings/knowledge/enabled - Get list of enabled knowledge bases
 Dependencies:
 - services.settings_service - Settings service
 - services.db_service - Database service
 - services.config_service - Configuration service
-- services.knowledge_service - Knowledge base service
 """
 
 import json
@@ -31,8 +29,7 @@ from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form
 from services.db_service import db_service
 from services.settings_service import settings_service
 from services.tool_service import tool_service
-from services.knowledge_service import list_user_enabled_knowledge
-from pydantic import BaseModel
+from models.workflow_model import CreateWorkflowRequest
 
 # Create settings related router, all endpoints start with /api/settings
 router = APIRouter(prefix="/api/settings")
@@ -219,14 +216,6 @@ async def update_proxy_settings(request: Request):
     return result
 
 
-class CreateWorkflowRequest(BaseModel):
-    name: str
-    api_json: dict  # or str if you want it as string
-    description: str
-    inputs: list  # or str if you want it as string
-    outputs: str = None
-
-
 @router.post("/comfyui/create_workflow")
 async def create_workflow(request: CreateWorkflowRequest):
     if not request.name:
@@ -291,21 +280,6 @@ async def comfyui_proxy(request: Request):
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Proxy request failed: {str(e)}")
-
-
-@router.get("/knowledge/enabled")
-async def get_enabled_knowledge():
-    """
-    Get list of enabled knowledge bases
-
-    Returns:
-        dict: Response containing list of enabled knowledge bases
-    """
-    try:
-        knowledge_list = list_user_enabled_knowledge()
-        return {"success": True, "data": knowledge_list, "count": len(knowledge_list)}
-    except Exception as e:
-        return {"success": False, "error": str(e), "data": []}
 
 
 @router.get("/my_assets_dir_path")

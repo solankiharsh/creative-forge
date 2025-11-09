@@ -93,6 +93,11 @@ const ImageEditPromptBox: React.FC<ImageEditPromptBoxProps> = ({
         setCurrentPosition(position)
     }, [position])
 
+    // Reset prompt when image changes (so user can enter new prompt for new image)
+    useEffect(() => {
+        setPrompt('')
+    }, [image.fileId])
+
     const handleGenerate = () => {
         if (!prompt.trim() && !selectedToolId) return
 

@@ -17,7 +17,7 @@ class GenerateImageByFlux11ProInputSchema(BaseModel):
 
 @tool(
     "generate_image_by_flux_1_1_pro",
-    description="Generate an image by Flux 1.1 Pro model using text prompt. This model does NOT support input images for reference or editing. Use this model for high-quality image generation with Flux's advanced AI. Supports multiple providers with automatic fallback.",
+    description="Generate an image by Flux 1.1 Pro model using text prompt via Replicate. This model does NOT support input images for reference or editing. Use this model for high-quality image generation with Flux's advanced AI. Direct Replicate API access ensures reliable performance.",
     args_schema=GenerateImageByFlux11ProInputSchema,
 )
 async def generate_image_by_flux_1_1_pro(
@@ -27,7 +27,7 @@ async def generate_image_by_flux_1_1_pro(
     tool_call_id: Annotated[str, InjectedToolCallId],
 ) -> str:
     """
-    Generate an image using Flux 1.1 Pro model via the provider framework
+    Generate an image using Flux 1.1 Pro model via Replicate provider
     """
     ctx = config.get('configurable', {})
     canvas_id = ctx.get('canvas_id', '')
@@ -36,7 +36,7 @@ async def generate_image_by_flux_1_1_pro(
     return await generate_image_with_provider(
         canvas_id=canvas_id,
         session_id=session_id,
-        provider='creativeforge',
+        provider='replicate',
         prompt=prompt,
         aspect_ratio=aspect_ratio,
         model="black-forest-labs/flux-1.1-pro",
