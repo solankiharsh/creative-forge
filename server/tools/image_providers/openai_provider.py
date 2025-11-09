@@ -59,7 +59,7 @@ class OpenAIImageProvider(ImageProviderBase):
                 # Image editing mode
                 input_image_data = input_images[0]
 
-                # Check if input_image_data is a base64 data URL or a file path
+                # Check if input_image_data is a base64 data URL
                 if input_image_data.startswith('data:image/'):
                     # It's a base64 data URL - extract the base64 data and MIME type
                     mime_type, base64_data = input_image_data.split(',', 1)
@@ -74,9 +74,48 @@ class OpenAIImageProvider(ImageProviderBase):
                         prompt=prompt,
                         n=kwargs.get("num_images", 1),
                     )
+                elif input_image_data.startswith('http://') or input_image_data.startswith('https://'):
+                    # It's a URL (Supabase or external) - download and convert to base64
+                    # OpenAI's API can timeout when downloading from external URLs, so we download it ourselves
+                    import httpx
+                    from utils.logger_config import logger
+                    
+                    logger.info(f"📥 Downloading image from URL for OpenAI edit: {input_image_data[:100]}...")
+                    try:
+                        async with httpx.AsyncClient(timeout=30.0) as http_client:
+                            response = await http_client.get(input_image_data)
+                            response.raise_for_status()
+                            image_data = response.content
+                            
+                            # Determine MIME type from Content-Type header or URL
+                            content_type = response.headers.get('content-type', 'image/png')
+                            if not content_type.startswith('image/'):
+                                # Try to infer from URL
+                                if input_image_data.endswith('.jpg') or input_image_data.endswith('.jpeg'):
+                                    content_type = 'image/jpeg'
+                                elif input_image_data.endswith('.png'):
+                                    content_type = 'image/png'
+                                else:
+                                    content_type = 'image/png'
+                            
+                            # Create file-like object
+                            image_file = self._create_file_like_object(image_data, content_type)
+                            
+                            result = client.images.edit(
+                                model=model,
+                                image=image_file,
+                                prompt=prompt,
+                                n=kwargs.get("num_images", 1),
+                            )
+                            logger.info(f"✅ Successfully downloaded and edited image from URL")
+                    except Exception as e:
+                        logger.error(f"❌ Failed to download image from URL for OpenAI edit: {e}")
+                        raise ValueError(f"Failed to download image from URL: {e}")
                 else:
                     # It's a file path - use the original logic
                     full_path = os.path.join(FILES_DIR, input_image_data)
+                    if not os.path.exists(full_path):
+                        raise FileNotFoundError(f"Image file not found: {full_path}")
                     with open(full_path, 'rb') as image_file:
                         result = client.images.edit(
                             model=model,

@@ -4,9 +4,8 @@ Provides direct access to tool functions without cloud dependencies
 """
 
 import logging
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
 
 # Import the tools directly (only the working ones)
 from tools.generate_image_by_flux_1_1_pro_creativeforge import generate_image_by_flux_1_1_pro
@@ -14,52 +13,15 @@ from tools.generate_image_by_ideogram3_bal_creativeforge import generate_image_b
 from tools.generate_image_by_imagen_4_creativeforge import generate_image_by_imagen_4_creativeforge
 from tools.generate_image_by_gpt_image_1_creativeforge import generate_image_by_gpt_image_1_creativeforge
 from tools.intelligent_headline_tool import enhanced_intelligent_headline_tool
+from models.internal_tools_model import (
+    ImageGenerationRequest,
+    ImageGenerationResponse,
+    HeadlineGenerationRequest,
+    HeadlineGenerationResponse,
+)
 
 from utils.logger_config import logger
 router = APIRouter(prefix="/api/internal-tools", tags=["internal-tools"])
-
-# Request/Response Models
-class ImageGenerationRequest(BaseModel):
-    prompt: str
-    aspect_ratio: str = "16:9"
-    model: Optional[str] = None
-
-class ImageGenerationResponse(BaseModel):
-    success: bool
-    image_url: Optional[str] = None
-    error: Optional[str] = None
-
-class HeadlineGenerationRequest(BaseModel):
-    campaign_objective: str = Field(
-        default="drive_sales",
-        description="Campaign objective: brand_awareness, lead_generation, customer_retention, engagement, drive_sales, or talent_acquisition"
-    )
-    unique_selling_proposition: str = Field(
-        description="The main USP or value proposition for the headline"
-    )
-    brand_tone: str = Field(
-        default="professional",
-        description="Brand tone: expert_authoritative, professional, casual_friendly, trendy_hip, fun_playful, or urgent_action"
-    )
-    target_audience: str = Field(
-        default="general",
-        description="Target audience description"
-    )
-    competitive_context: Optional[str] = Field(
-        default=None,
-        description="Competitive positioning context"
-    )
-    synthesis_approach: str = Field(
-        default="auto",
-        description="Synthesis approach: 2_layer, 3_layer, or auto"
-    )
-
-class HeadlineGenerationResponse(BaseModel):
-    success: bool
-    headlines: List[Dict[str, Any]] = []
-    method: str = ""
-    quality_score: float = 0.0
-    error: Optional[str] = None
 
 # Image Generation Endpoints
 @router.post("/generate-image/flux-1-1-pro", response_model=ImageGenerationResponse)

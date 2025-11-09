@@ -4,47 +4,20 @@ Provides API endpoints for image manipulation operations using Freepik API
 """
 
 import logging
-from typing import Optional
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
 
-from services.freepik_image_service import freepik_image_service
+from services.freepik_unified_service import freepik_unified_service
+from models.image_manipulation_model import (
+    RemoveBackgroundRequest,
+    RemoveBackgroundResponse,
+    UpscaleRequest,
+    UpscaleResponse,
+    ExpandRequest,
+    ExpandResponse,
+)
 
 from utils.logger_config import logger
 router = APIRouter(prefix="/api/image-manipulation", tags=["image-manipulation"])
-
-# Request/Response Models
-class RemoveBackgroundRequest(BaseModel):
-    image_url: str = Field(..., description="URL or base64 data of the image to process")
-
-class RemoveBackgroundResponse(BaseModel):
-    success: bool
-    result_url: Optional[str] = None
-    error: Optional[str] = None
-
-class UpscaleRequest(BaseModel):
-    image_data: str = Field(..., description="Base64 encoded image data")
-    scale_factor: str = Field(default="2x", description="Scale factor (2x, 4x, etc.)")
-    optimized_for: str = Field(default="standard", description="Optimization type")
-    creativity: int = Field(default=2, ge=0, le=10, description="Creativity level")
-
-class UpscaleResponse(BaseModel):
-    success: bool
-    result_url: Optional[str] = None
-    error: Optional[str] = None
-
-class ExpandRequest(BaseModel):
-    image_data: str = Field(..., description="Base64 encoded image data")
-    left: int = Field(default=1024, ge=0, description="Pixels to expand on left side")
-    right: int = Field(default=1024, ge=0, description="Pixels to expand on right side")
-    top: int = Field(default=1024, ge=0, description="Pixels to expand on top")
-    bottom: int = Field(default=1024, ge=0, description="Pixels to expand on bottom")
-    prompt: str = Field(default="", description="Optional prompt for expansion style")
-
-class ExpandResponse(BaseModel):
-    success: bool
-    result_url: Optional[str] = None
-    error: Optional[str] = None
 
 # API Endpoints
 @router.post("/remove-background", response_model=RemoveBackgroundResponse)
@@ -63,7 +36,7 @@ async def remove_background(request: RemoveBackgroundRequest):
                 detail="Image URL is required"
             )
         
-        result_url = await freepik_image_service.remove_background(request.image_url)
+        result_url = await freepik_unified_service.remove_background(request.image_url)
         
         return RemoveBackgroundResponse(
             success=True,
@@ -99,7 +72,7 @@ async def upscale_image(request: UpscaleRequest):
                 detail="Image data is required"
             )
         
-        result_url = await freepik_image_service.upscale_image(
+        result_url = await freepik_unified_service.upscale_image(
             image_data=request.image_data,
             scale_factor=request.scale_factor,
             optimized_for=request.optimized_for,
@@ -140,7 +113,7 @@ async def expand_image(request: ExpandRequest):
                 detail="Image data is required"
             )
         
-        result_url = await freepik_image_service.expand_image(
+        result_url = await freepik_unified_service.expand_image(
             image_data=request.image_data,
             left=request.left,
             right=request.right,
@@ -175,5 +148,5 @@ async def health_check():
     return {
         "status": "healthy",
         "service": "image-manipulation",
-        "freepik_configured": freepik_image_service.api_key is not None
+        "freepik_configured": freepik_unified_service.is_configured()
     }

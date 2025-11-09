@@ -65,21 +65,16 @@ def get_default_provider(model_info_list: Optional[List[ModelInfo]] = None) -> s
 
     Args:
         model_info_list: List of model info dictionaries. If provided,
-                        will prioritize Creative Forge provider if available, otherwise use first one.
-                        If not provided, returns 'creativeforge' as default.
+                        will use the first available provider.
+                        If not provided, returns 'freepik' as default (most common video provider).
 
     Returns:
         str: Provider name
     """
     if model_info_list:
-        # Prioritize Creative Forge provider if available
-        for model_info in model_info_list:
-            if model_info.get('provider') == 'creativeforge':
-                return 'creativeforge'
-
-        # If no Creative Forge provider, use the first available one
+        # Use the first available provider
         if model_info_list:
-            return model_info_list[0].get('provider', 'creativeforge')
+            return model_info_list[0].get('provider', 'freepik')
 
-    # Default fallback
-    return "creativeforge"
+    # Default fallback to freepik (most common video provider)
+    return "freepik"

@@ -55,7 +55,9 @@ class HttpClient:
             'timeout': 300,
             'follow_redirects': True,
             'limits': httpx.Limits(
-                max_keepalive_connections=0, max_connections=200, keepalive_expiry=30
+                max_keepalive_connections=5,
+                max_connections=200,
+                keepalive_expiry=30,
             ),
             **kwargs,
         }

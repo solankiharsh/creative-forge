@@ -62,6 +62,8 @@ from starlette.types import Scope
 from starlette.responses import Response
 import socketio.asgi  # type: ignore
 from starlette.requests import Request
+from starlette.middleware.base import BaseHTTPMiddleware
+import time
 
 logger.debug('Importing websocket_state')
 from services.websocket_state import sio
@@ -76,9 +78,6 @@ logger.debug('Importing tool_service')
 from services.tool_service import tool_service
 
 logger.debug('Importing ad generation services')
-from services.claude_service import claude_service
-from services.compliance_service import compliance_service
-from services.document_service import document_service
 from services.ad_generation_config import ad_generation_config
 
 logger.debug('Importing logging service')
@@ -93,8 +92,6 @@ async def initialize():
     await supabase_logging_service.initialize()
     logger.info('Initializing broadcast_init_done')
     await broadcast_init_done()
-    logger.info('Initializing claude_service')
-    await claude_service.initialize()
     logger.info("Initializing ad_generation_config")
     # ad_generation_config is initialized automatically when imported
 
@@ -137,6 +134,37 @@ async def lifespan(app: FastAPI):
 
 logger.info('Creating FastAPI app')
 app = FastAPI(lifespan=lifespan)
+
+# Add request logging middleware
+class RequestLoggingMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        start_time = time.time()
+        path = request.url.path
+        method = request.method
+        
+        # Log incoming request
+        logger.info(f"📥 {method} {path}")
+        
+        try:
+            response = await call_next(request)
+            process_time = time.time() - start_time
+            
+            # Log response
+            if response.status_code == 404:
+                logger.warning(f"❌ 404 - {method} {path} (took {process_time:.3f}s)")
+            elif response.status_code >= 500:
+                logger.error(f"💥 {response.status_code} - {method} {path} (took {process_time:.3f}s)")
+            else:
+                logger.debug(f"✅ {response.status_code} - {method} {path} (took {process_time:.3f}s)")
+            
+            return response
+        except Exception as e:
+            process_time = time.time() - start_time
+            logger.error(f"💥 Exception - {method} {path} (took {process_time:.3f}s): {str(e)}")
+            logger.exception("Full exception details:")
+            raise
+
+app.add_middleware(RequestLoggingMiddleware)
 
 # Add CORS middleware
 app.add_middleware(
@@ -339,30 +367,44 @@ if __name__ == "__main__":
         loop="asyncio",
     )
 
-# Add catch-all route for SPA routing (must be last)
+# Add catch-all routes for SPA routing (must be last)
+# Note: FastAPI will match specific routes first, so this only catches unmatched routes
+
 @app.get("/{full_path:path}")
-async def serve_spa_routes(full_path: str):
+@app.post("/{full_path:path}")
+@app.put("/{full_path:path}")
+@app.delete("/{full_path:path}")
+@app.patch("/{full_path:path}")
+async def serve_spa_routes(full_path: str, request: Request):
     """Catch-all route for SPA routing - serves React app for any path not handled by API routes"""
-    # Skip API routes and static files
+    # Skip API routes and static files - log the 404 for debugging
     if full_path.startswith('api/') or full_path.startswith('ws/') or full_path.startswith('file/'):
+        logger.warning(f"❌ 404 - API route not found: {request.method} {request.url.path}")
+        logger.debug(f"   Query params: {dict(request.query_params)}")
+        logger.debug(f"   Headers: {dict(request.headers)}")
+        # Note: Can't read body here as it would consume the stream
+        # Body logging is handled by the middleware above
         return JSONResponse(
-            content={"detail": "Not Found"},
+            content={"detail": "Not Found", "path": full_path, "method": request.method},
             status_code=404
         )
     
-    # For all other paths, serve the React app
-    if react_index_exists:
+    # For all other paths, serve the React app (only for GET requests)
+    if request.method == 'GET' and react_index_exists:
         response = FileResponse(os.path.join(react_build_dir, "index.html"))
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
         return response
     else:
+        # For non-GET requests to non-API paths, return 404
+        logger.warning(f"❌ 404 - {request.method} request to non-API path: {full_path}")
         return JSONResponse(
             content={
                 "message": "Creative Forge API Server",
                 "status": "running",
-                "path": full_path
+                "path": full_path,
+                "method": request.method
             },
-            status_code=200
+            status_code=404 if request.method != 'GET' else 200
         )

@@ -150,27 +150,25 @@ async def prepare_messages_for_ai(
                         processed_content.append(item)
                         continue
                     
-                    # If it's a Supabase Storage URL or external URL, leave as-is
-                    # (Most AI providers can fetch from public URLs)
+                    # Convert all HTTP/HTTPS URLs to base64 (including Supabase URLs)
+                    # OpenAI's API can timeout when downloading from external URLs, so we convert them to base64
                     if image_url.startswith('http://') or image_url.startswith('https://'):
-                        # Check if it's a Supabase Storage URL
-                        if 'supabase.co/storage' in image_url:
-                            processed_content.append(item)
+                        # Convert to base64 to avoid OpenAI download timeouts
+                        try:
+                            logger.info(f"📥 Converting URL to base64 for AI provider: {image_url[:100]}...")
+                            base64_url = await convert_url_to_base64(image_url, base_url)
+                            processed_content.append({
+                                'type': 'image_url',
+                                'image_url': {
+                                    'url': base64_url,
+                                    'detail': item.get('image_url', {}).get('detail', 'high')
+                                }
+                            })
+                            logger.info(f"✅ Successfully converted URL to base64")
+                        except Exception as e:
+                            logger.error(f"❌ Failed to convert URL to base64: {e}, skipping image")
+                            # Skip this image if conversion fails to avoid OpenAI timeout errors
                             continue
-                        else:
-                            # For other external URLs, try to convert to base64
-                            try:
-                                base64_url = await convert_url_to_base64(image_url, base_url)
-                                processed_content.append({
-                                    'type': 'image_url',
-                                    'image_url': {
-                                        'url': base64_url,
-                                        'detail': item.get('image_url', {}).get('detail', 'high')
-                                    }
-                                })
-                            except Exception as e:
-                                logger.warning(f"Failed to convert URL to base64: {e}, using original URL")
-                                processed_content.append(item)
                     
                     # If it's a local file reference (/api/file/...), convert to base64
                     elif image_url.startswith('/api/file/'):

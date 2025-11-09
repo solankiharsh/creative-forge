@@ -1,6 +1,6 @@
 """
-Freepik Image Provider - Supports Imagen3 and Seedream v4
-Handles image generation using Freepik APIs with SSL certificate fix
+Freepik Image Provider - Supports Imagen3, Seedream v4, and Gemini 2.5 Flash
+Uses unified Freepik service following Seedream pattern
 """
 
 import os
@@ -9,8 +9,7 @@ import asyncio
 import ssl
 from typing import Dict, Any, Optional, Tuple
 from .image_base_provider import ImageProviderBase
-from services.freepik_image_service import FreepikImageService
-from services.freepik_seedream_service import FreepikSeedreamService
+from services.freepik_unified_service import freepik_unified_service
 from ..utils.image_utils import get_image_info_and_save, generate_image_id
 from services.config_service import FILES_DIR
 from utils.logger_config import logger
@@ -21,10 +20,7 @@ class FreepikImageProvider(ImageProviderBase):
 
     def __init__(self):
         super().__init__()
-        self.imagen_service = FreepikImageService()
-        self.seedream_service = FreepikSeedreamService()
-        from services.freepik_gemini_service import FreepikGeminiService
-        self.gemini_service = FreepikGeminiService()
+        self.service = freepik_unified_service
 
     async def generate(
         self,
@@ -61,7 +57,7 @@ class FreepikImageProvider(ImageProviderBase):
         metadata: Optional[Dict[str, Any]],
     ) -> Tuple[str, int, int, str]:
         """Generate image using Freepik Seedream v4"""
-        if not self.seedream_service.is_configured():
+        if not self.service.is_configured():
             raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
 
         print(f"🎨 Generating image with Freepik Seedream v4: {prompt[:100]}...")
@@ -87,9 +83,10 @@ class FreepikImageProvider(ImageProviderBase):
                     print(f"⚠️ Failed to send progress update: {e}")
             progress_callback = progress_cb
 
-        # Generate image using Seedream service
+        # Generate image using unified service
         try:
-            result = await self.seedream_service.generate_image(
+            result = await self.service.generate_image(
+                model='seedream-v4',
                 prompt=prompt,
                 aspect_ratio=freepik_aspect_ratio,
                 guidance_scale=2.5,
@@ -231,17 +228,21 @@ class FreepikImageProvider(ImageProviderBase):
         metadata: Optional[Dict[str, Any]],
     ) -> Tuple[str, int, int, str]:
         """Generate image using Freepik Imagen3"""
-        if not self.imagen_service.is_configured():
+        if not self.service.is_configured():
             raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
 
         print(f"🎨 Generating image with Freepik Imagen3: {prompt[:100]}...")
 
-        # Generate image using Imagen service
+        # Map aspect ratio to Freepik format (Imagen3 uses same format as Seedream)
+        freepik_aspect_ratio = self._map_aspect_ratio(aspect_ratio)
+
+        # Generate image using unified service
         try:
-            result = await self.imagen_service.generate_image(
+            result = await self.service.generate_image(
+                model='imagen3',
                 prompt=prompt,
                 num_images=1,
-                aspect_ratio=aspect_ratio,
+                aspect_ratio=freepik_aspect_ratio,
             )
         except Exception as e:
             error_msg = str(e)
@@ -343,16 +344,14 @@ class FreepikImageProvider(ImageProviderBase):
         metadata: Optional[Dict[str, Any]],
     ) -> Tuple[str, int, int, str]:
         """Generate image using Freepik Gemini 2.5 Flash"""
-        if not self.gemini_service.is_configured():
+        if not self.service.is_configured():
             raise ValueError("Freepik API key is not configured. Please add your API key in settings.")
 
         print(f"🎨 Generating image with Freepik Gemini 2.5 Flash: {prompt[:100]}...")
 
-        # Map aspect ratio to Freepik format (Gemini uses same format as Seedream)
-        freepik_aspect_ratio = self._map_aspect_ratio(aspect_ratio)
-
-        # Generate image using Gemini service
-        result = await self.gemini_service.generate_image(
+        # Generate image using unified service
+        result = await self.service.generate_image(
+            model='gemini-2-5-flash',
             prompt=prompt,
             reference_images=input_images if input_images else None,
         )

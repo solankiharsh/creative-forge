@@ -418,9 +418,9 @@ class CanvasSavingService:
             
             # Upload to Supabase
             storage_url = await storage_service.upload_file(
-                file_content=file_content,
                 file_path=f"canvases/{filename}",
-                mime_type=mime_type
+                file_data=file_content,
+                content_type=mime_type
             )
             
             logger.info(f"✅ Uploaded to Supabase Storage: {storage_url}")
@@ -548,6 +548,7 @@ async def save_image_to_canvas(
     width: int,
     height: int,
     frame_metadata: Optional[Dict[str, Any]] = None,
+    image_url: Optional[str] = None,  # Optional: Pre-uploaded Supabase URL to use
 ) -> str:
     """Backward compatibility wrapper for image saving"""
     # For backward compatibility, we need to handle the case where filename is already processed
@@ -577,21 +578,40 @@ async def save_image_to_canvas(
         if 'files' not in canvas_data:
             canvas_data['files'] = {}
         
-        # Upload to Supabase Storage first (if not already there)
-        # This ensures files are available in production where local storage is ephemeral
-        try:
-            # Try to get Supabase URL first (file might already be uploaded)
-            url = storage_service.get_public_url(f"canvases/{filename}")
-            logger.info(f"✅ File already in Supabase Storage: {url[:100]}...")
-        except Exception as e:
-            logger.info(f"📤 File not in Supabase Storage yet, uploading: {filename}")
-            # File not in Supabase yet, upload it now
+        # Use provided URL if available (should be Supabase URL from upload)
+        url = None
+        if image_url and not (image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1')):
+            url = image_url
+            logger.info(f"✅ Using provided Supabase URL: {url[:100]}...")
+        else:
+            # Upload to Supabase Storage first (if not already there)
+            # This ensures files are available in production where local storage is ephemeral
             try:
-                url = await canvas_saving_service._upload_to_storage(filename, mime_type)
-                logger.info(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
+                # Check if file already exists in Supabase Storage
+                file_exists = await storage_service.file_exists(f"canvases/{filename}")
+                if file_exists:
+                    url = storage_service.get_public_url(f"canvases/{filename}")
+                    # Verify it's actually a Supabase URL, not a localhost fallback
+                    if url and not url.startswith('http://localhost') and not url.startswith('http://127.0.0.1'):
+                        logger.info(f"✅ File already in Supabase Storage: {url[:100]}...")
+                    else:
+                        # get_public_url returned a localhost fallback, so file doesn't actually exist in Supabase
+                        logger.info(f"📤 File not actually in Supabase Storage (got localhost fallback), uploading: {filename}")
+                        url = await canvas_saving_service._upload_to_storage(filename, mime_type)
+                        logger.info(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
+                else:
+                    logger.info(f"📤 File not in Supabase Storage yet, uploading: {filename}")
+                    # File not in Supabase yet, upload it now
+                    url = await canvas_saving_service._upload_to_storage(filename, mime_type)
+                    logger.info(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
             except Exception as upload_error:
-                logger.error(f"❌ Supabase upload failed: {upload_error}")
+                logger.error(f"❌ Supabase Storage check/upload failed: {upload_error}")
+                logger.exception("Full traceback:")
                 # Fallback to local URL (only for local development)
+                # In production, this will cause issues, so we log it as an error
+                environment = os.getenv('ENVIRONMENT', 'dev')
+                if environment not in ['local', 'development']:
+                    logger.error(f"❌ CRITICAL: Failed to upload to Supabase Storage in {environment} environment. File {filename} may not be accessible.")
                 port = os.getenv('BACKEND_PORT', '57988')
                 url = f"http://localhost:{port}/api/file/{filename}"
                 logger.warning(f"⚠️ Using local URL fallback: {url}")

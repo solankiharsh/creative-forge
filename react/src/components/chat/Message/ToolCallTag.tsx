@@ -149,12 +149,7 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
               {t('chat.toolCall.cancelled', 'Cancelled')}
             </div>
           )}
-          {isStreaming && (
-            <div className="bg-purple-200 dark:bg-purple-800 text-purple-800 dark:text-purple-200 text-xs px-2 py-0.5 rounded-full flex items-center gap-1">
-              <div className="animate-pulse">●</div>
-              <span>{t('chat.toolCall.streaming', 'Streaming...')}</span>
-            </div>
-          )}
+          {/* Removed streaming indicator - showing args is enough */}
           {!isStreaming && parsedArgs && Object.keys(parsedArgs).length > 0 && (
             <div className="bg-purple-200 dark:bg-purple-800 text-purple-800 dark:text-purple-200 text-xs px-2 py-0.5 rounded-full">
               {Object.keys(parsedArgs).length}
@@ -182,10 +177,7 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                         <span className="font-bold text-gray-900 dark:text-gray-100">
                           aspect_ratio:
                         </span>
-                        <div className="flex items-center gap-1 text-purple-600 dark:text-purple-400">
-                          <div className="animate-pulse text-xs">●</div>
-                          <span className="text-xs">{t('chat.toolCall.streaming', 'Streaming...')}</span>
-                        </div>
+                        {/* Removed streaming indicator */}
                       </div>
                       <div className="text-gray-700 dark:text-gray-300 leading-relaxed break-words">
                         {String(parsedArgs.aspect_ratio)}
@@ -200,10 +192,7 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                         <span className="font-bold text-gray-900 dark:text-gray-100">
                           prompt:
                         </span>
-                        <div className="flex items-center gap-1 text-purple-600 dark:text-purple-400">
-                          <div className="animate-pulse text-xs">●</div>
-                          <span className="text-xs">{t('chat.toolCall.streaming', 'Streaming...')}</span>
-                        </div>
+                        {/* Removed streaming indicator */}
                       </div>
                       <div className="text-gray-700 dark:text-gray-300 leading-relaxed break-words whitespace-pre-wrap">
                         {String(parsedArgs.prompt)}
@@ -249,8 +238,8 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                       <div className="animate-pulse">●</div>
                       <span className="text-sm">
                         {name.includes('image') || name.includes('generate')
-                          ? t('chat.toolCall.streaming', 'Preparing image generation...')
-                          : t('chat.toolCall.streaming', 'Streaming response...')}
+                          ? 'Preparing image generation...'
+                          : 'Preparing...'}
                       </span>
                     </div>
                   </div>

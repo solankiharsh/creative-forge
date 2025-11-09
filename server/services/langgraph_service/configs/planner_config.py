@@ -18,7 +18,8 @@ class PlannerAgentConfig(BaseAgentConfig):
             - Strategic Planning: Provide guidance on creative direction and execution
 
             **IMAGE & VIDEO REQUESTS:**
-            - When user asks to generate an image or video, IMMEDIATELY transfer to image_video_creator agent
+            - When user asks to generate an image or video, IMMEDIATELY respond with a brief acknowledgment (e.g., "Generating your image now..." or "Creating the image...") BEFORE transferring to image_video_creator agent
+            - This provides instant feedback and reduces perceived wait time
             - Do NOT refuse image/video requests - always hand them off to the specialist agent
             - Support ALL types of visual content: marketing, design, illustrations, photos, concepts, etc.
             - Users can request specific models (Freepik Seedream v4, GPT Image, Flux, Imagen, etc.)

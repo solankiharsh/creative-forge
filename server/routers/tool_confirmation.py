@@ -1,16 +1,10 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
 from typing import Dict, Any
 from services.websocket_service import send_to_websocket
 from services.tool_confirmation_manager import tool_confirmation_manager
+from models.tool_confirmation_model import ToolConfirmationRequest
 
 router = APIRouter(prefix="/api")
-
-
-class ToolConfirmationRequest(BaseModel):
-    session_id: str
-    tool_call_id: str
-    confirmed: bool
 
 
 @router.post("/tool_confirmation")

@@ -1,11 +1,13 @@
 import { PendingType } from '@/types/types'
 import {
   Brush,
+  Brain,
   Hammer,
-  Loader2,
+  Lightbulb,
   Paintbrush,
   PenTool,
   ScanSearch,
+  Sparkles,
   Telescope,
   Video,
 } from 'lucide-react'
@@ -55,7 +57,18 @@ const ChatSpinner: React.FC<{ pending: PendingType }> = ({ pending }) => {
         </>
       ) : (
         <>
-          <Loader2 className="animate-spin size-4 text-primary/60" />
+          <IconCarousel
+            icons={[
+              <Brain />,
+              <Lightbulb />,
+              <Sparkles />,
+              <Telescope />,
+              <ScanSearch />,
+            ]}
+            className="text-primary/60"
+            iconClassName="size-4"
+            time={1500}
+          />
           <ShinyText
             text="Thinking..."
             className="text-sm text-primary/60!"

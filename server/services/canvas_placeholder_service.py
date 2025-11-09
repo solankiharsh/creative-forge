@@ -145,6 +145,180 @@ async def create_editing_placeholder(
         return placeholder_element_id
 
 
+async def create_new_image_placeholder(
+    session_id: str,
+    canvas_id: str,
+    aspect_ratio: str = "1:1",
+    width: Optional[int] = None,
+    height: Optional[int] = None,
+) -> Optional[str]:
+    """
+    Create a placeholder element for new image generation (not editing)
+    
+    Args:
+        session_id: Session ID
+        canvas_id: Canvas ID
+        aspect_ratio: Image aspect ratio (e.g., "1:1", "16:9", "4:5")
+        width: Optional width (will be calculated from aspect_ratio if not provided)
+        height: Optional height (will be calculated from aspect_ratio if not provided)
+        
+    Returns:
+        placeholder_element_id: ID of the created placeholder element, or None if failed
+    """
+    logger.info(f"🎨 Creating new image placeholder with aspect_ratio={aspect_ratio}")
+    
+    try:
+        # Parse aspect ratio
+        if ':' in aspect_ratio:
+            ratio_parts = aspect_ratio.split(':')
+            if len(ratio_parts) == 2:
+                try:
+                    ratio_w = float(ratio_parts[0])
+                    ratio_h = float(ratio_parts[1])
+                    aspect_ratio_value = ratio_w / ratio_h
+                except:
+                    aspect_ratio_value = 1.0  # Default to square
+            else:
+                aspect_ratio_value = 1.0
+        else:
+            aspect_ratio_value = 1.0
+        
+        # Calculate dimensions (default to 1024x1024 base, scaled by aspect ratio)
+        base_size = 1024
+        if width and height:
+            final_width = width
+            final_height = height
+        elif aspect_ratio_value >= 1.0:
+            # Landscape or square
+            final_width = base_size
+            final_height = int(base_size / aspect_ratio_value)
+        else:
+            # Portrait
+            final_width = int(base_size * aspect_ratio_value)
+            final_height = base_size
+        
+        async with canvas_saving_service.lock_manager.lock_canvas(canvas_id):
+            canvas = await db_service.get_canvas_data(canvas_id)
+            if canvas is None:
+                canvas = {'data': {}}
+            
+            canvas_data = canvas.get('data', {})
+            if 'elements' not in canvas_data:
+                canvas_data['elements'] = []
+            if 'files' not in canvas_data:
+                canvas_data['files'] = {}
+            
+            files = canvas_data.get('files', {})
+            
+            # Create placeholder element ID
+            placeholder_element_id = f"placeholder_new_{int(time.time() * 1000)}"
+            placeholder_file_id = f"placeholder_new_{int(time.time() * 1000)}"
+            
+            # Calculate position (center of canvas or next best position)
+            from tools.utils.image_canvas_utils import find_next_best_element_position
+            x, y = await find_next_best_element_position(canvas_data)
+            
+            # Create placeholder element
+            placeholder_element = {
+                "id": placeholder_element_id,
+                "type": "image",
+                "x": x,
+                "y": y,
+                "width": float(final_width),
+                "height": float(final_height),
+                "angle": 0,
+                "strokeColor": "#000000",
+                "backgroundColor": "#f0f0f0",  # Light gray background for placeholder
+                "fillStyle": "solid",
+                "strokeWidth": 1,
+                "strokeStyle": "solid",
+                "roughness": 1,
+                "opacity": 100,
+                "groupIds": [],
+                "frameId": None,
+                "roundness": None,
+                "seed": int(time.time() * 1000) % 1000000,
+                "versionNonce": int(time.time() * 1000) % 1000000,
+                "isDeleted": False,
+                "updated": int(time.time() * 1000),
+                "status": "loading",  # Special status for placeholder
+                "points": [[0, 0], [float(final_width), float(final_height)]],
+                "lastCommittedPoint": None,
+                "startBinding": None,
+                "endBinding": None,
+                "startArrowhead": None,
+                "endArrowhead": None,
+                "boundElements": None,
+                "fileId": placeholder_file_id,
+                "link": None,
+                "customData": {
+                    "isPlaceholder": True,
+                    "isNewImage": True,  # Mark as new image placeholder
+                    "loadingAnimation": True,
+                    "aspectRatio": aspect_ratio,
+                },
+            }
+            
+            # Create placeholder file data with a visible loading placeholder
+            # Use a simple SVG converted to data URI for a visible placeholder
+            # This creates a light gray rectangle with "Generating..." text
+            import base64
+            
+            # Create a simple SVG placeholder without animations
+            # SVG allows us to create a scalable placeholder
+            font_size = max(16, min(24, final_width // 20))
+            text_y = final_height / 2
+            text_x = final_width / 2
+            
+            svg_content = f'''<svg width="{final_width}" height="{final_height}" xmlns="http://www.w3.org/2000/svg">
+                <rect width="100%" height="100%" fill="#f0f0f0" stroke="#d0d0d0" stroke-width="2"/>
+                <text x="{text_x}" y="{text_y}" font-family="Arial, sans-serif" font-size="{font_size}" fill="#999999" text-anchor="middle" dominant-baseline="middle">Generating...</text>
+            </svg>'''
+            
+            # Convert SVG to base64 data URI
+            svg_bytes = svg_content.encode('utf-8')
+            svg_base64 = base64.b64encode(svg_bytes).decode('utf-8')
+            placeholder_data_uri = f"data:image/svg+xml;base64,{svg_base64}"
+            
+            placeholder_file_data = {
+                'mimeType': 'image/svg+xml',  # SVG mime type
+                'id': placeholder_file_id,
+                'dataURL': placeholder_data_uri,
+                'created': int(time.time() * 1000),
+                'isPlaceholder': True,
+                'isNewImage': True,
+                'width': final_width,
+                'height': final_height,
+            }
+            
+            logger.info(f"🎨 Created visible placeholder: {placeholder_element_id} ({final_width}x{final_height})")
+            
+            # Add placeholder to canvas
+            canvas_data['elements'].append(placeholder_element)
+            canvas_data['files'][placeholder_file_id] = placeholder_file_data
+            
+            # Save to database
+            await db_service.save_canvas_data(canvas_id, json.dumps(canvas_data))
+            logger.info(f"✅ New image placeholder created: {placeholder_element_id}")
+            
+            # Broadcast placeholder creation
+            await send_to_websocket(session_id, {
+                'type': 'image_placeholder_created',
+                'session_id': session_id,
+                'canvas_id': canvas_id,
+                'element': placeholder_element,
+                'file': placeholder_file_data,
+                'original_element_id': None,  # No original element for new images
+            })
+            
+            return placeholder_element_id
+            
+    except Exception as e:
+        logger.error(f"❌ Failed to create new image placeholder: {e}")
+        logger.exception("Full traceback:")
+        return None
+
+
 async def update_placeholder_with_image(
     session_id: str,
     canvas_id: str,
@@ -152,6 +326,8 @@ async def update_placeholder_with_image(
     new_file_id: str,
     new_file_url: str,
     mime_type: str,
+    width: Optional[int] = None,
+    height: Optional[int] = None,
 ) -> None:
     """
     Replace placeholder element with the actual generated image
@@ -163,8 +339,10 @@ async def update_placeholder_with_image(
         new_file_id: File ID of the new image
         new_file_url: URL of the new image
         mime_type: MIME type of the new image
+        width: Actual width of the generated image (optional, will preserve aspect ratio if provided)
+        height: Actual height of the generated image (optional, will preserve aspect ratio if provided)
     """
-    logger.info(f"🔄 Updating placeholder {placeholder_element_id} with image {new_file_id}")
+    logger.info(f"🔄 Updating placeholder {placeholder_element_id} with image {new_file_id} (dimensions: {width}x{height})")
     
     async with canvas_saving_service.lock_manager.lock_canvas(canvas_id):
         canvas = await db_service.get_canvas_data(canvas_id)
@@ -187,6 +365,26 @@ async def update_placeholder_with_image(
                 element['customData']['isPlaceholder'] = False
                 element['customData']['loadingAnimation'] = False
                 element['updated'] = int(time.time() * 1000)
+                
+                # Update dimensions to match actual image (preserve natural aspect ratio)
+                if width and height:
+                    # Use the actual image dimensions directly to preserve natural aspect ratio
+                    # This prevents squeezing - the image will display at its natural aspect ratio
+                    current_width = element.get('width', 1024)
+                    current_height = element.get('height', 1024)
+                    
+                    # Set dimensions to match the actual generated image
+                    element['width'] = float(width)
+                    element['height'] = float(height)
+                    
+                    # Update points to match new dimensions
+                    element['points'] = [[0, 0], [element['width'], element['height']]]
+                    
+                    aspect_ratio = width / height
+                    logger.info(f"📐 Updated placeholder dimensions from {current_width}x{current_height} to {width}x{height} (aspect ratio: {aspect_ratio:.2f})")
+                else:
+                    logger.warning(f"⚠️ No width/height provided, keeping placeholder dimensions")
+                
                 placeholder_found = True
                 break
         
@@ -207,6 +405,9 @@ async def update_placeholder_with_image(
                 'dataURL': new_file_url,
                 'created': int(time.time() * 1000),
             }
+            if width and height:
+                files[new_file_id]['width'] = width
+                files[new_file_id]['height'] = height
         
         # Save to database
         await db_service.save_canvas_data(canvas_id, json.dumps(canvas_data))

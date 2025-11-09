@@ -17,7 +17,7 @@ class GenerateImageByIdeogram3InputSchema(BaseModel):
 
 @tool(
     "generate_image_by_ideogram3_bal_creativeforge",
-    description="Generate an image by Ideogram 3 balanced model using text prompt. A good backup model for image generation if other models are not available. This model does NOT support input images for reference or editing.",
+    description="Generate an image by Ideogram 3 balanced model using text prompt via Replicate. A good backup model for image generation if other models are not available. This model does NOT support input images for reference or editing. Direct Replicate API access ensures reliable performance.",
     args_schema=GenerateImageByIdeogram3InputSchema,
 )
 async def generate_image_by_ideogram3_bal_creativeforge(
@@ -26,6 +26,9 @@ async def generate_image_by_ideogram3_bal_creativeforge(
     config: RunnableConfig,
     tool_call_id: Annotated[str, InjectedToolCallId],
 ) -> str:
+    """
+    Generate an image using Ideogram 3 balanced model via Replicate provider
+    """
     ctx = config.get('configurable', {})
     canvas_id = ctx.get('canvas_id', '')
     session_id = ctx.get('session_id', '')
@@ -33,7 +36,7 @@ async def generate_image_by_ideogram3_bal_creativeforge(
     return await generate_image_with_provider(
         canvas_id=canvas_id,
         session_id=session_id,
-        provider='creativeforge',
+        provider='replicate',
         prompt=prompt,
         aspect_ratio=aspect_ratio,
         model="ideogram-ai/ideogram-v3-balanced",

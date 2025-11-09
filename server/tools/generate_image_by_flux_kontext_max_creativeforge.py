@@ -21,7 +21,7 @@ class GenerateImageByFluxKontextMaxInputSchema(BaseModel):
 
 @tool(
     "generate_image_by_flux_kontext_max_creativeforge",
-    description="Generate an image by Flux Kontext Max model using text prompt or optionally pass an image for reference or editing. Use this model for high-quality image generation with Flux's advanced AI. Supports multiple providers with automatic fallback.",
+    description="Generate an image by Flux Kontext Max model using text prompt or optionally pass an image for reference or editing via Replicate. Use this model for high-quality image generation with Flux's advanced AI. Direct Replicate API access ensures reliable performance.",
     args_schema=GenerateImageByFluxKontextMaxInputSchema,
 )
 async def generate_image_by_flux_kontext_max_creativeforge(
@@ -32,7 +32,7 @@ async def generate_image_by_flux_kontext_max_creativeforge(
     input_images: list[str] | None = None,
 ) -> str:
     """
-    Generate an image using Flux Kontext Max model via Creative Forge provider
+    Generate an image using Flux Kontext Max model via Replicate provider
     """
     ctx = config.get('configurable', {})
     canvas_id = ctx.get('canvas_id', '')
@@ -41,7 +41,7 @@ async def generate_image_by_flux_kontext_max_creativeforge(
     return await generate_image_with_provider(
         canvas_id=canvas_id,
         session_id=session_id,
-        provider='creativeforge',
+        provider='replicate',
         model="black-forest-labs/flux-kontext-max",
         prompt=prompt,
         aspect_ratio=aspect_ratio,

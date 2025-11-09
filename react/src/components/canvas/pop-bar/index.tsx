@@ -176,9 +176,10 @@ const CanvasPopbarWrapper = () => {
           },
         })
       } else if (editPromptData && editPromptImageIdRef.current === currentImageId) {
-        // Update position if already showing for this image (for when image moves)
+        // Update both image and position if already showing (image might have changed)
         setEditPromptData({
           ...editPromptData,
+          image: imageData, // Update image data to reflect the currently selected image
           position: { x: offsetX, y: bottomOffsetY },
         })
       }
@@ -235,6 +236,7 @@ const CanvasPopbarWrapper = () => {
       {/* Image Edit Prompt Box - Rendered at canvas level */}
       {showEditPrompt && editPromptData && (
         <ImageEditPromptBox
+          key={editPromptData.image.fileId} // Force re-render when image changes
           image={editPromptData.image}
           position={editPromptData.position}
           onClose={editPromptData.onClose}

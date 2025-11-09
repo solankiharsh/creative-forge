@@ -9,6 +9,7 @@ import os
 import asyncio
 from typing import List, Dict, Any, Optional
 from dotenv import load_dotenv
+from utils.logger_config import logger
 
 load_dotenv()
 
@@ -23,7 +24,8 @@ class SupabaseDatabaseService:
         self.database_url = DATABASE_URL
         if not self.database_url:
             raise ValueError("DATABASE_URL environment variable is not set!")
-        print(f"🔵 Supabase Database URL configured: {self.database_url[:50]}...")
+        # Don't log the full URL as it contains sensitive credentials
+        logger.info("🔵 Supabase Database URL configured (credentials hidden)")
         self._pool: Optional[psycopg_pool.AsyncConnectionPool] = None
     
     async def _get_pool(self) -> psycopg_pool.AsyncConnectionPool:
@@ -968,29 +970,6 @@ class SupabaseDatabaseService:
             async with conn.cursor() as cur:
                 await cur.execute("DELETE FROM template_assets WHERE id = %s", (asset_id,))
                 await conn.commit()
-    
-    # =========================================================================
-    # Campaign Operations (for compatibility)
-    # =========================================================================
-    
-    async def create_campaign(self, campaign_id: str, name: str, description: str, 
-                            target_audience: str = None, campaign_goal: str = None, 
-                            document_analysis: str = None):
-        """Create a campaign (placeholder for compatibility)"""
-        # This is a placeholder - campaigns might not be implemented in Supabase yet
-        print(f"📝 Campaign created: {campaign_id} - {name}")
-    
-    async def save_generated_content(self, content_id: str, campaign_id: str, content_type: str, 
-                                   content_data: str, compliance_results: str = None):
-        """Save generated content (placeholder for compatibility)"""
-        # This is a placeholder - generated content might not be implemented in Supabase yet
-        print(f"💾 Generated content saved: {content_id} - {content_type}")
-    
-    async def save_compliance_audit(self, audit_id: str, content_id: str, content_type: str, 
-                                  compliance_score: int, violations: str = None, suggestions: str = None):
-        """Save compliance audit (placeholder for compatibility)"""
-        # This is a placeholder - compliance audits might not be implemented in Supabase yet
-        print(f"🔍 Compliance audit saved: {audit_id} - Score: {compliance_score}")
     
     # =========================================================================
     async def get_canvas_metadata(self, canvas_id: str) -> Optional[Dict[str, Any]]:

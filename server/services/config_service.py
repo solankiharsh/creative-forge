@@ -26,23 +26,7 @@ AppConfig = Dict[str, ProviderConfig]
 
 DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     'creativeforge': {
-        'models': {
-            # text models
-            'gpt-5-chat-latest': {'type': 'text'},
-            'gpt-5': {'type': 'text'},
-            'gpt-5-mini': {'type': 'text'},
-            'gpt-5-2025-08-07': {'type': 'text'},
-            'gpt-4.1': {'type': 'text'},
-            'gpt-4o': {'type': 'text'},
-            'gpt-4o-mini': {'type': 'text'},
-            'deepseek/deepseek-chat-v3-0324': {'type': 'text'},
-            'anthropic/claude-sonnet-4': {'type': 'text'},
-            'anthropic/claude-sonnet-4.5': {'type': 'text'},
-            'anthropic/claude-3.7-sonnet': {'type': 'text'},
-            # image models (powered by Freepik Seedream v4)
-            'doubao/doubao-seedream-3-0-t2i-250415': {'type': 'image'},
-            'freepik-seedream-v4': {'type': 'image'},
-        },
+        'models': {},
         'url': os.getenv('BASE_API_URL', 'https://creativeforge.app').rstrip('/')
         + '/api/v1/',
         'api_key': '',
@@ -105,6 +89,9 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
             'claude-3.7-sonnet': {'type': 'text'},
             'claude-3-5-haiku-20241022': {'type': 'text'},
             'claude-3-opus-20240229': {'type': 'text'},
+            'anthropic/claude-sonnet-4': {'type': 'text'},
+            'anthropic/claude-sonnet-4.5': {'type': 'text'},
+            'anthropic/claude-3.7-sonnet': {'type': 'text'},
         },
         'url': 'https://api.anthropic.com',
         'api_key': '',
@@ -133,6 +120,11 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
         'models': {
             'qwen/qwen-image': {'type': 'image'},
             'recraft-ai/recraft-v3': {'type': 'image'},
+            'doubao/doubao-seedream-3-0-t2i-250415': {'type': 'image'},
+            'black-forest-labs/flux-1.1-pro': {'type': 'image'},
+            'black-forest-labs/flux-kontext-max': {'type': 'image'},
+            'black-forest-labs/flux-kontext-pro': {'type': 'image'},
+            'ideogram-ai/ideogram-v3-balanced': {'type': 'image'},
         },
         'url': 'https://api.replicate.com/v1/',
         'api_key': os.getenv('REPLICATE_API_KEY', ''),
@@ -258,21 +250,22 @@ class ConfigService:
             # Ensure the user_data directory exists
             os.makedirs(os.path.dirname(self.config_file), exist_ok=True)
 
-            # Load OpenAI and Google API keys from environment variables first
-            # This enables WhatsApp ad generation to work immediately
-            logger.info("Loading OpenAI and Google API keys from environment variables")
+            # Load API keys from environment variables first (before config file)
+            # This ensures env vars are always used, even if config file doesn't exist
+            logger.info("Loading API keys from environment variables")
             self._load_openai_google_from_env()
+            self._load_other_providers_from_env()  # Load Anthropic, Replicate, Freepik, etc.
 
             # Check if config file exists
             if not self.exists_config():
                 logger.info(
                     f"Config file not found at {self.config_file}, creating default configuration"
                 )
-                # Create default config file with env vars already populated for OpenAI/Google
+                # Create default config file with env vars already populated
                 with open(self.config_file, "w") as f:
                     toml.dump(self.app_config, f)
                 logger.info(f"Default config file created at {self.config_file}")
-                logger.info("OpenAI and Google keys loaded from environment (if available)")
+                logger.info("API keys loaded from environment variables (if available)")
                 logger.info("Other providers require configuration through Settings UI")
                 self.initialized = True
                 return

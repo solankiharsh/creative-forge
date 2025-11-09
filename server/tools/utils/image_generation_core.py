@@ -8,7 +8,6 @@ from common import DEFAULT_PORT
 from tools.utils.image_utils import process_input_image
 from ..image_providers.image_base_provider import ImageProviderBase
 
-from ..image_providers.creative_forge_provider import CreativeForgeImageProvider
 from ..image_providers.openai_provider import OpenAIImageProvider
 from ..image_providers.google_provider import GoogleImageProvider
 from ..image_providers.freepik_provider import FreepikImageProvider
@@ -22,7 +21,6 @@ from utils.logger_config import logger
 import time
 
 IMAGE_PROVIDERS: dict[str, ImageProviderBase] = {
-    "creativeforge": CreativeForgeImageProvider(),
     "openai": OpenAIImageProvider(),
     "google": GoogleImageProvider(),
     "freepik": FreepikImageProvider(),
@@ -65,6 +63,22 @@ async def generate_image_with_provider(
     processed_input_images: list[str] | None = None
     is_editing_request = False
     placeholder_element_id: Optional[str] = None
+    is_new_image_placeholder = False  # Track if this is a new image placeholder (not editing)
+    
+    # Initialize files dict early to avoid NameError in all code paths
+    canvas_data = None
+    elements = []
+    files = {}  # Initialize files dict to avoid NameError
+    
+    # Determine if this is actually an editing request or just reference images for style guidance
+    # Some models (like Gemini 2.5 Flash) use reference_images for style guidance, NOT editing
+    # Editing models: openai (GPT Image), etc.
+    # Reference image models: gemini-2-5-flash, freepik-gemini-2-5-flash (use reference_images for style, not editing)
+    is_reference_image_model = (
+        'gemini' in model.lower() or 
+        'freepik-gemini' in model.lower() or
+        model.lower() in ['gemini-2.5-flash-image-preview', 'freepik-gemini-2-5-flash']
+    )
     
     if input_images:
         # Filter out corrupted/invalid file_ids (from incomplete streaming JSON)
@@ -84,7 +98,6 @@ async def generate_image_with_provider(
                 
                 if is_corrupted:
                     logger.warning(f"⚠️ Filtered out corrupted file_id from streaming: '{img}'")
-                    print(f"  ⚠️ Filtered corrupted file_id: {img}")
                 else:
                     valid_input_images.append(img)
             else:
@@ -99,273 +112,376 @@ async def generate_image_with_provider(
             if len(valid_input_images) < original_count:
                 logger.info(f"✅ Filtered {original_count - len(valid_input_images)} corrupted file_id(s), using {len(valid_input_images)} valid one(s)")
         
-        if input_images:
+        # Only treat as editing if NOT a reference image model
+        # Reference image models use input_images for style guidance, not editing
+        if input_images and not is_reference_image_model:
             is_editing_request = True
-            print("=" * 80)
-            print("✏️ EDITING REQUEST DETECTED - DEBUG INFO")
-            print("=" * 80)
-            print(f"Input images received: {input_images}")
-            print(f"Input images type: {type(input_images)}")
-            print(f"Number of images: {len(input_images)}")
+            logger.debug(f"✏️ Editing request detected - Input images: {input_images}, Type: {type(input_images)}, Count: {len(input_images)}")
             for i, img in enumerate(input_images):
-                print(f"  [{i+1}] {img[:100] if isinstance(img, str) else img}")
+                logger.debug(f"  [{i+1}] {img[:100] if isinstance(img, str) else img}")
             logger.info(f"✏️ Editing request detected with {len(input_images)} input image(s)")
+        elif input_images and is_reference_image_model:
+            logger.info(f"🎨 Reference image(s) provided for style guidance (not editing): {len(input_images)} image(s)")
         
-        # For editing requests, try to find the original image element on canvas
+        # For editing requests (not reference images), try to find the original image element on canvas
         # and create a placeholder, and convert file_ids to URLs
-        canvas_data = None
-        elements = []
-        files = {}
-        try:
-            from services.db_service import db_service
-            print(f"📊 Loading canvas data for canvas_id: {canvas_id}")
-            canvas = await db_service.get_canvas_data(canvas_id)
-            if canvas:
-                canvas_data = canvas.get('data', {})
-                elements = canvas_data.get('elements', [])
-                files = canvas_data.get('files', {})
-                print(f"✅ Canvas loaded: {len(elements)} elements, {len(files)} files")
-                print(f"📁 Available file_ids (first 10): {list(files.keys())[:10]}")
-                
-                # Try to find the original element by file_id and create placeholder
-                for image_path in input_images:
-                    # Extract file_id from path (could be filename or URL)
-                    file_id = image_path.split('/')[-1].split('.')[0] if '/' in image_path else image_path.split('.')[0]
+        if is_editing_request:
+            try:
+                from services.db_service import db_service
+                logger.debug(f"📊 Loading canvas data for canvas_id: {canvas_id}")
+                canvas = await db_service.get_canvas_data(canvas_id)
+                if canvas:
+                    canvas_data = canvas.get('data', {})
+                    elements = canvas_data.get('elements', [])
+                    files = canvas_data.get('files', {})
+                    logger.debug(f"✅ Canvas loaded: {len(elements)} elements, {len(files)} files")
+                    logger.debug(f"📁 Available file_ids (first 10): {list(files.keys())[:10]}")
                     
-                    # Find element with matching fileId
-                    for element in elements:
-                        if element.get('fileId') == file_id or element.get('fileId', '').startswith(file_id):
-                            # Found original element - create placeholder
-                            from services.canvas_placeholder_service import create_editing_placeholder
-                            placeholder_element_id = await create_editing_placeholder(
-                                session_id=session_id,
-                                canvas_id=canvas_id,
-                                original_element_id=element.get('id'),
-                                original_file_id=element.get('fileId'),
-                                width=int(element.get('width', 1024)),
-                                height=int(element.get('height', 1024)),
-                                x=float(element.get('x', 0)),
-                                y=float(element.get('y', 0)),
-                            )
-                            logger.info(f"✅ Created placeholder {placeholder_element_id} for editing")
+                    # Try to find the original element by file_id and create placeholder
+                    for image_path in input_images:
+                        # Extract file_id from path (could be filename or URL)
+                        file_id = image_path.split('/')[-1].split('.')[0] if '/' in image_path else image_path.split('.')[0]
+                        
+                        # Find element with matching fileId
+                        for element in elements:
+                            if element.get('fileId') == file_id or element.get('fileId', '').startswith(file_id):
+                                # Found original element - create placeholder
+                                from services.canvas_placeholder_service import create_editing_placeholder
+                                placeholder_element_id = await create_editing_placeholder(
+                                    session_id=session_id,
+                                    canvas_id=canvas_id,
+                                    original_element_id=element.get('id'),
+                                    original_file_id=element.get('fileId'),
+                                    width=int(element.get('width', 1024)),
+                                    height=int(element.get('height', 1024)),
+                                    x=float(element.get('x', 0)),
+                                    y=float(element.get('y', 0)),
+                                )
+                                logger.info(f"✅ Created placeholder {placeholder_element_id} for editing")
+                                break
+                        
+                        if placeholder_element_id:
                             break
-                    
-                    if placeholder_element_id:
-                        break
-            else:
-                print(f"⚠️ Canvas not found for canvas_id: {canvas_id}")
-        except Exception as e:
-            logger.warning(f"⚠️ Failed to create placeholder: {e}")
-            # Continue without placeholder
+                else:
+                    logger.warning(f"⚠️ Canvas not found for canvas_id: {canvas_id}")
+            except Exception as e:
+                logger.warning(f"⚠️ Failed to create placeholder: {e}")
+                # Continue without placeholder - files dict is already initialized
         
         # Convert file_ids to local file paths (like jaaz does)
-        processed_input_images = []
-        failed_images = []
-        print(f"\n🔄 CONVERTING FILE_IDS TO LOCAL FILES (jaaz-style):")
-        print("-" * 80)
-        for idx, image_path in enumerate(input_images):
-            print(f"\n[{idx+1}] Processing: {image_path}")
-            local_file_path = None
+        # Only do this for editing requests, not for reference images
+        # For reference images, pass them through as-is (they're already URLs or base64)
+        if is_editing_request:
+            processed_input_images = []
+            failed_images = []
+            logger.debug("🔄 Converting file_ids to local files (jaaz-style)")
+            for idx, image_path in enumerate(input_images):
+                logger.debug(f"[{idx+1}] Processing: {image_path}")
+                local_file_path = None
+                
+                # If it's not already a URL or data URL, try to look it up in canvas files and download
+                is_url = (isinstance(image_path, str) and 
+                         (image_path.startswith('http://') or 
+                          image_path.startswith('https://') or 
+                          image_path.startswith('data:image/')))
+                
+                if not is_url:
+                    logger.debug(f"  → Detected as file_id (not URL/data URL)")
+                    # Extract file_id - try both with and without extension
+                    file_id_with_ext = image_path.split('/')[-1] if '/' in image_path else image_path
+                    file_id_no_ext = file_id_with_ext.split('.')[0]
+                    logger.debug(f"  → file_id_with_ext: {file_id_with_ext}")
+                    logger.debug(f"  → file_id_no_ext: {file_id_no_ext}")
+                    
+                    # Look up in canvas files and download to local storage
+                    matched_file_id = None
+                    image_url = None
+                    
+                    if files and file_id_with_ext in files:
+                        matched_file_id = file_id_with_ext
+                        file_data = files.get(file_id_with_ext, {})
+                        image_url = file_data.get('dataURL', image_path)
+                        logger.debug(f"  ✅ EXACT MATCH (with ext): Found in canvas files")
+                    elif files and file_id_no_ext in files:
+                        matched_file_id = file_id_no_ext
+                        file_data = files.get(file_id_no_ext, {})
+                        image_url = file_data.get('dataURL', image_path)
+                        logger.debug(f"  ✅ EXACT MATCH (no ext): Found in canvas files")
+                    elif files:
+                        # Try to find by partial match
+                        logger.debug(f"  → Trying partial match...")
+                        for fid, fdata in files.items():
+                            if (fid == file_id_with_ext or fid == file_id_no_ext or 
+                                fid.startswith(file_id_no_ext) or file_id_no_ext in fid):
+                                matched_file_id = fid
+                                image_url = fdata.get('dataURL', image_path)
+                                logger.debug(f"  ✅ PARTIAL MATCH: Matched '{fid}'")
+                                break
+                    
+                    if matched_file_id and image_url:
+                        # Convert relative URLs to full URLs for downloading
+                        if image_url.startswith('/api/file/'):
+                            from services.storage_service import storage_service
+                            try:
+                                # Try to get Supabase URL first
+                                image_url = storage_service.get_public_url(f"canvases/{matched_file_id}")
+                                logger.debug(f"  → Converted relative URL to Supabase URL")
+                            except:
+                                # Fallback to local backend URL
+                                import os
+                                port = os.getenv('BACKEND_PORT', '57988')
+                                image_url = f"http://localhost:{port}{image_url}"
+                                logger.debug(f"  → Converted relative URL to local backend URL")
+                        
+                        # Download image to local storage (like jaaz does)
+                        try:
+                            import aiohttp
+                            import os
+                            from services.config_service import FILES_DIR
+                            
+                            logger.debug(f"  → Downloading from URL: {image_url[:100]}...")
+                            # Use SSL context that doesn't verify certificates (for Supabase SSL issues)
+                            import ssl
+                            ssl_context = ssl.create_default_context()
+                            ssl_context.check_hostname = False
+                            ssl_context.verify_mode = ssl.CERT_NONE
+                            connector = aiohttp.TCPConnector(ssl=ssl_context)
+                            
+                            async with aiohttp.ClientSession(connector=connector) as session:
+                                async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=60.0)) as response:
+                                    if response.status == 200:
+                                        image_data = await response.read()
+                                        
+                                        # Save to local file with the same name as file_id
+                                        local_file_path = os.path.join(FILES_DIR, file_id_with_ext)
+                                        os.makedirs(os.path.dirname(local_file_path), exist_ok=True)
+                                        
+                                        with open(local_file_path, 'wb') as f:
+                                            f.write(image_data)
+                                        
+                                        logger.info(f"📁 Downloaded file_id {file_id_with_ext} to local: {local_file_path}")
+                                    else:
+                                        raise Exception(f"Failed to download: HTTP {response.status}")
+                        except Exception as e:
+                            logger.error(f"❌ Failed to download image: {e}")
+                            failed_images.append(image_path)
+                            continue
+                    else:
+                        logger.debug(f"  ❌ NO MATCH FOUND in canvas files")
+                        logger.debug(f"  ⚠️ Available file_ids: {list(files.keys())[:10]}")
+                        
+                        # Try to find file in local storage or construct URL from storage_service
+                        try:
+                            from services.storage_service import storage_service
+                            from services.config_service import FILES_DIR
+                            import os
+                            
+                            # Check if file exists locally
+                            local_file_path = os.path.join(FILES_DIR, file_id_with_ext)
+                            if os.path.exists(local_file_path):
+                                logger.debug(f"  ✅ Found file in local storage: {local_file_path}")
+                                matched_file_id = file_id_with_ext
+                                local_file_path = local_file_path
+                            else:
+                                # Try without extension
+                                local_file_path_no_ext = os.path.join(FILES_DIR, file_id_no_ext)
+                                if os.path.exists(local_file_path_no_ext):
+                                    logger.debug(f"  ✅ Found file in local storage (no ext): {local_file_path_no_ext}")
+                                    matched_file_id = file_id_no_ext
+                                    local_file_path = local_file_path_no_ext
+                                else:
+                                    # Try to construct Supabase URL
+                                    try:
+                                        image_url = storage_service.get_public_url(f"canvases/{file_id_with_ext}")
+                                        logger.debug(f"  ✅ Constructed Supabase URL: {image_url[:100]}...")
+                                        matched_file_id = file_id_with_ext
+                                        # Will download from URL below
+                                    except:
+                                        # Last resort: try with no extension
+                                        try:
+                                            image_url = storage_service.get_public_url(f"canvases/{file_id_no_ext}")
+                                            logger.debug(f"  ✅ Constructed Supabase URL (no ext): {image_url[:100]}...")
+                                            matched_file_id = file_id_no_ext
+                                        except Exception as e:
+                                            logger.warning(f"⚠️ Could not find file_id {file_id_with_ext} or {file_id_no_ext} in canvas files, local storage, or Supabase. Available file_ids: {list(files.keys())[:5]}... Error: {e}")
+                                            failed_images.append(image_path)
+                                            continue
+                            
+                            # If we found a local file, use it directly
+                            if matched_file_id and 'local_file_path' in locals() and os.path.exists(local_file_path):
+                                logger.debug(f"  → Using local file: {local_file_path}")
+                                processed_image = await process_input_image(local_file_path, canvas_id, session_id)
+                                if processed_image:
+                                    processed_input_images.append(processed_image)
+                                    continue
+                        except Exception as e:
+                            logger.warning(f"⚠️ Failed to check local storage or construct URL: {e}")
+                        
+                        logger.warning(f"⚠️ Could not find file_id {file_id_with_ext} or {file_id_no_ext} in canvas files. Available file_ids: {list(files.keys())[:5]}...")
+                        failed_images.append(image_path)
+                        continue
+                else:
+                    logger.debug(f"  → Already a URL/data URL, will process directly")
+                    local_file_path = None  # Will be processed as URL/data URL
+                
+                # Process the image (local file path or URL/data URL)
+                if local_file_path:
+                    # Use local file path (like jaaz)
+                    logger.debug(f"  → Processing local file: {local_file_path}")
+                    processed_image = await process_input_image(local_file_path, canvas_id, session_id)
+                else:
+                    # Process URL or data URL directly
+                    logger.debug(f"  → Processing URL/data URL: {image_path[:100]}...")
+                    processed_image = await process_input_image(image_path, canvas_id, session_id)
+                
+                if processed_image:
+                    logger.debug(f"  ✅ Successfully processed (base64 length: {len(processed_image) if processed_image else 0})")
+                    processed_input_images.append(processed_image)
+                else:
+                    logger.warning(f"  ❌ Failed to process image")
+                    failed_images.append(image_path)
             
-            # If it's not already a URL or data URL, try to look it up in canvas files and download
-            is_url = (isinstance(image_path, str) and 
-                     (image_path.startswith('http://') or 
-                      image_path.startswith('https://') or 
-                      image_path.startswith('data:image/')))
+            logger.info(f"📊 Conversion Summary: {len(processed_input_images)} succeeded, {len(failed_images)} failed")
             
-            if not is_url:
-                print(f"  → Detected as file_id (not URL/data URL)")
-                # Extract file_id - try both with and without extension
+            # If we expected input images but couldn't process any, fail early
+            if len(processed_input_images) == 0 and len(input_images) > 0:
+                error_msg = (
+                    f"Failed to process input image(s). "
+                    f"Could not load: {', '.join(failed_images[:3])}"
+                    f"{'...' if len(failed_images) > 3 else ''}. "
+                    f"Please ensure the image URLs are accessible or the file paths are correct."
+                )
+                logger.error(f"❌ {error_msg}")
+                # Send error to frontend immediately (both progress and error events)
+                from services.websocket_service import send_to_websocket
+                try:
+                    # Send as image_generation_progress for UI updates
+                    await send_to_websocket(session_id, {
+                        'type': 'image_generation_progress',
+                        'data': {
+                            'status': 'error',
+                            'error': error_msg,
+                            'progress': 0
+                        }
+                    })
+                    # Also send as error event for error handler
+                    await send_to_websocket(session_id, {
+                        'type': 'error',
+                        'error': error_msg
+                    })
+                except Exception as e:
+                    logger.warning(f"⚠️ Failed to send error to frontend: {e}")
+                raise ValueError(error_msg)
+            
+            if failed_images:
+                logger.warning(f"⚠️ Failed to process {len(failed_images)} input image(s), using {len(processed_input_images)} successfully processed image(s)")
+
+            logger.debug(f"Using {len(processed_input_images)} input images for generation")
+        elif input_images and is_reference_image_model:
+            # For reference images, convert file IDs to URLs/base64 for Freepik API
+            # Freepik API expects URLs or base64 data URIs, not file IDs
+            processed_input_images = []
+            failed_images = []
+            
+            logger.debug("🔄 Converting reference images for Freepik API")
+            
+            # Load canvas files if needed
+            if not files:
+                try:
+                    from services.db_service import db_service
+                    canvas = await db_service.get_canvas_data(canvas_id)
+                    if canvas:
+                        canvas_data = canvas.get('data', {})
+                        files = canvas_data.get('files', {})
+                        logger.debug(f"✅ Loaded canvas files: {len(files)} files")
+                except Exception as e:
+                    logger.warning(f"⚠️ Failed to load canvas files: {e}")
+            
+            for idx, image_path in enumerate(input_images):
+                logger.debug(f"[{idx+1}] Processing reference image: {image_path}")
+                
+                # Check if already a URL or base64
+                is_url = (isinstance(image_path, str) and 
+                         (image_path.startswith('http://') or 
+                          image_path.startswith('https://') or 
+                          image_path.startswith('data:image/')))
+                
+                if is_url:
+                    # Already a URL or base64, use as-is
+                    processed_input_images.append(image_path)
+                    logger.debug(f"  ✅ Already URL/base64, using as-is")
+                    continue
+                
+                # Try to convert file ID to URL
                 file_id_with_ext = image_path.split('/')[-1] if '/' in image_path else image_path
                 file_id_no_ext = file_id_with_ext.split('.')[0]
-                print(f"  → file_id_with_ext: {file_id_with_ext}")
-                print(f"  → file_id_no_ext: {file_id_no_ext}")
                 
-                # Look up in canvas files and download to local storage
                 matched_file_id = None
                 image_url = None
                 
+                # Look up in canvas files
                 if files and file_id_with_ext in files:
                     matched_file_id = file_id_with_ext
                     file_data = files.get(file_id_with_ext, {})
                     image_url = file_data.get('dataURL', image_path)
-                    print(f"  ✅ EXACT MATCH (with ext): Found in canvas files")
+                    logger.debug(f"  ✅ Found in canvas files (with ext)")
                 elif files and file_id_no_ext in files:
                     matched_file_id = file_id_no_ext
                     file_data = files.get(file_id_no_ext, {})
                     image_url = file_data.get('dataURL', image_path)
-                    print(f"  ✅ EXACT MATCH (no ext): Found in canvas files")
+                    logger.debug(f"  ✅ Found in canvas files (no ext)")
                 elif files:
-                    # Try to find by partial match
-                    print(f"  → Trying partial match...")
+                    # Try partial match
                     for fid, fdata in files.items():
                         if (fid == file_id_with_ext or fid == file_id_no_ext or 
                             fid.startswith(file_id_no_ext) or file_id_no_ext in fid):
                             matched_file_id = fid
                             image_url = fdata.get('dataURL', image_path)
-                            print(f"  ✅ PARTIAL MATCH: Matched '{fid}'")
+                            logger.debug(f"  ✅ Partial match: '{fid}'")
                             break
                 
                 if matched_file_id and image_url:
-                    # Convert relative URLs to full URLs for downloading
+                    # Convert relative URLs to full URLs
                     if image_url.startswith('/api/file/'):
                         from services.storage_service import storage_service
                         try:
-                            # Try to get Supabase URL first
                             image_url = storage_service.get_public_url(f"canvases/{matched_file_id}")
-                            print(f"  → Converted relative URL to Supabase URL")
+                            logger.debug(f"  ✅ Converted to Supabase URL")
                         except:
-                            # Fallback to local backend URL
                             import os
                             port = os.getenv('BACKEND_PORT', '57988')
                             image_url = f"http://localhost:{port}{image_url}"
-                            print(f"  → Converted relative URL to local backend URL")
+                            logger.debug(f"  ✅ Converted to local backend URL")
                     
-                    # Download image to local storage (like jaaz does)
-                    try:
-                        import aiohttp
-                        import os
-                        from services.config_service import FILES_DIR
-                        
-                        print(f"  → Downloading from URL: {image_url[:100]}...")
-                        async with aiohttp.ClientSession() as session:
-                            async with session.get(image_url) as response:
-                                if response.status == 200:
-                                    image_data = await response.read()
-                                    
-                                    # Save to local file with the same name as file_id
-                                    local_file_path = os.path.join(FILES_DIR, file_id_with_ext)
-                                    os.makedirs(os.path.dirname(local_file_path), exist_ok=True)
-                                    
-                                    with open(local_file_path, 'wb') as f:
-                                        f.write(image_data)
-                                    
-                                    print(f"  ✅ Downloaded and saved to local: {local_file_path}")
-                                    logger.info(f"📁 Downloaded file_id {file_id_with_ext} to local: {local_file_path}")
-                                else:
-                                    raise Exception(f"Failed to download: HTTP {response.status}")
-                    except Exception as e:
-                        logger.error(f"❌ Failed to download image: {e}")
-                        failed_images.append(image_path)
-                        continue
+                    processed_input_images.append(image_url)
+                    logger.debug(f"  ✅ Using URL: {image_url[:100]}...")
                 else:
-                    print(f"  ❌ NO MATCH FOUND in canvas files")
-                    print(f"  ⚠️ Available file_ids: {list(files.keys())[:10]}")
-                    
-                    # Try to find file in local storage or construct URL from storage_service
+                    # Try to construct Supabase URL
                     try:
                         from services.storage_service import storage_service
-                        from services.config_service import FILES_DIR
-                        import os
-                        
-                        # Check if file exists locally
-                        local_file_path = os.path.join(FILES_DIR, file_id_with_ext)
-                        if os.path.exists(local_file_path):
-                            print(f"  ✅ Found file in local storage: {local_file_path}")
-                            matched_file_id = file_id_with_ext
-                            local_file_path = local_file_path
-                        else:
-                            # Try without extension
-                            local_file_path_no_ext = os.path.join(FILES_DIR, file_id_no_ext)
-                            if os.path.exists(local_file_path_no_ext):
-                                print(f"  ✅ Found file in local storage (no ext): {local_file_path_no_ext}")
-                                matched_file_id = file_id_no_ext
-                                local_file_path = local_file_path_no_ext
-                            else:
-                                # Try to construct Supabase URL
-                                try:
-                                    image_url = storage_service.get_public_url(f"canvases/{file_id_with_ext}")
-                                    print(f"  ✅ Constructed Supabase URL: {image_url[:100]}...")
-                                    matched_file_id = file_id_with_ext
-                                    # Will download from URL below
-                                except:
-                                    # Last resort: try with no extension
-                                    try:
-                                        image_url = storage_service.get_public_url(f"canvases/{file_id_no_ext}")
-                                        print(f"  ✅ Constructed Supabase URL (no ext): {image_url[:100]}...")
-                                        matched_file_id = file_id_no_ext
-                                    except Exception as e:
-                                        logger.warning(f"⚠️ Could not find file_id {file_id_with_ext} or {file_id_no_ext} in canvas files, local storage, or Supabase. Available file_ids: {list(files.keys())[:5]}... Error: {e}")
-                                        failed_images.append(image_path)
-                                        continue
-                        
-                        # If we found a local file, use it directly
-                        if matched_file_id and 'local_file_path' in locals() and os.path.exists(local_file_path):
-                            print(f"  → Using local file: {local_file_path}")
-                            processed_image = await process_input_image(local_file_path, canvas_id, session_id)
-                            if processed_image:
-                                processed_input_images.append(processed_image)
-                                continue
-                    except Exception as e:
-                        logger.warning(f"⚠️ Failed to check local storage or construct URL: {e}")
-                    
-                    logger.warning(f"⚠️ Could not find file_id {file_id_with_ext} or {file_id_no_ext} in canvas files. Available file_ids: {list(files.keys())[:5]}...")
-                    failed_images.append(image_path)
-                    continue
-            else:
-                print(f"  → Already a URL/data URL, will process directly")
-                local_file_path = None  # Will be processed as URL/data URL
+                        image_url = storage_service.get_public_url(f"canvases/{file_id_with_ext}")
+                        processed_input_images.append(image_url)
+                        logger.debug(f"  ✅ Constructed Supabase URL")
+                    except:
+                        logger.warning(f"⚠️ Could not convert file_id {file_id_with_ext} to URL for reference image")
+                        failed_images.append(image_path)
             
-            # Process the image (local file path or URL/data URL)
-            if local_file_path:
-                # Use local file path (like jaaz)
-                print(f"  → Processing local file: {local_file_path}")
-                processed_image = await process_input_image(local_file_path, canvas_id, session_id)
-            else:
-                # Process URL or data URL directly
-                print(f"  → Processing URL/data URL: {image_path[:100]}...")
-                processed_image = await process_input_image(image_path, canvas_id, session_id)
+            logger.info(f"📊 Reference Image Conversion: {len(processed_input_images)} succeeded, {len(failed_images)} failed")
             
-            if processed_image:
-                print(f"  ✅ Successfully processed (base64 length: {len(processed_image) if processed_image else 0})")
-                processed_input_images.append(processed_image)
-            else:
-                print(f"  ❌ Failed to process image")
-                failed_images.append(image_path)
-        
-        print("-" * 80)
-        print(f"📊 Conversion Summary: {len(processed_input_images)} succeeded, {len(failed_images)} failed")
-        print("=" * 80)
-        
-        # If we expected input images but couldn't process any, fail early
-        if len(processed_input_images) == 0 and len(input_images) > 0:
-            error_msg = (
-                f"Failed to process input image(s). "
-                f"Could not load: {', '.join(failed_images[:3])}"
-                f"{'...' if len(failed_images) > 3 else ''}. "
-                f"Please ensure the image URLs are accessible or the file paths are correct."
-            )
-            logger.error(f"❌ {error_msg}")
-            # Send error to frontend immediately (both progress and error events)
-            from services.websocket_service import send_to_websocket
-            try:
-                # Send as image_generation_progress for UI updates
-                await send_to_websocket(session_id, {
-                    'type': 'image_generation_progress',
-                    'data': {
-                        'status': 'error',
-                        'error': error_msg,
-                        'progress': 0
-                    }
-                })
-                # Also send as error event for error handler
-                await send_to_websocket(session_id, {
-                    'type': 'error',
-                    'error': error_msg
-                })
-            except Exception as e:
-                logger.warning(f"⚠️ Failed to send error to frontend: {e}")
-            raise ValueError(error_msg)
-        
-        if failed_images:
-            logger.warning(f"⚠️ Failed to process {len(failed_images)} input image(s), using {len(processed_input_images)} successfully processed image(s)")
-
-        print(f"Using {len(processed_input_images)} input images for generation")
+            if len(processed_input_images) == 0 and len(input_images) > 0:
+                error_msg = f"Failed to convert reference images to URLs. Could not process: {', '.join(failed_images[:3])}"
+                logger.error(f"❌ {error_msg}")
+                raise ValueError(error_msg)
+            
+            logger.info(f"✅ Converted {len(processed_input_images)} reference image(s) to URLs for Freepik API")
+        else:
+            # No input images
+            processed_input_images = None
 
     # Extract frame metadata if present
     frame_metadata = extract_frame_metadata(prompt)
     if frame_metadata:
-        print(f"🖼️ Frame generation detected: {frame_metadata}")
+        logger.info(f"🖼️ Frame generation detected: {frame_metadata}")
     
     # Check if this is template generation by checking canvas metadata
     from services.db_service import db_service
@@ -391,29 +507,111 @@ async def generate_image_with_provider(
     from services.websocket_service import send_to_websocket
     image_orchestration_service.set_websocket_service(send_to_websocket)
     
-    mime_type, width, height, filename = await image_orchestration_service.generate_image_with_orchestration(
-        provider_func=provider_instance.generate,
-        session_id=session_id,
-        canvas_id=canvas_id,
-        prompt=prompt,
-        model=model,
-        aspect_ratio=aspect_ratio,
-        input_images=processed_input_images,
-        metadata=metadata,
-    )
+    try:
+        mime_type, width, height, filename = await image_orchestration_service.generate_image_with_orchestration(
+            provider_func=provider_instance.generate,
+            session_id=session_id,
+            canvas_id=canvas_id,
+            prompt=prompt,
+            model=model,
+            aspect_ratio=aspect_ratio,
+            input_images=processed_input_images,
+            metadata=metadata,
+        )
+    except Exception as e:
+        # Ensure error is sent to frontend to prevent stuck "thinking" state
+        error_msg = str(e)
+        logger.error(f"❌ Image generation failed: {error_msg}")
+        await send_to_websocket(session_id, {
+            'type': 'error',
+            'message': f'Image generation failed: {error_msg[:200]}',
+            'canvas_id': canvas_id,
+        })
+        raise  # Re-raise to let caller handle it
 
     # Save image to canvas with frame metadata
     logger.info(f"💾 Saving image to canvas: {filename}")
+    image_url = None
     try:
-        # If this is an editing request and we have a placeholder, update it instead of creating new element
-        if is_editing_request and placeholder_element_id:
-            from services.canvas_placeholder_service import update_placeholder_with_image
-            from services.storage_service import storage_service
-            try:
-                image_url = storage_service.get_public_url(f"canvases/{filename}")
-            except:
+        # Ensure file is uploaded to Supabase BEFORE saving to canvas
+        # The image orchestration service should have already uploaded it, but verify
+        from services.storage_service import storage_service
+        import os
+        from services.config_service import FILES_DIR
+        
+        # Check if file exists in Supabase Storage
+        file_exists_in_supabase = await storage_service.file_exists(f"canvases/{filename}")
+        if not file_exists_in_supabase:
+            # Upload to Supabase now
+            logger.info(f"📤 File not in Supabase Storage yet, uploading: {filename}")
+            file_path = os.path.join(FILES_DIR, filename)
+            if os.path.exists(file_path):
+                with open(file_path, 'rb') as f:
+                    file_data_bytes = f.read()
+                
+                image_url = await storage_service.upload_file(
+                    file_path=filename,
+                    file_data=file_data_bytes,
+                    content_type=mime_type,
+                    directory='canvases'
+                )
+                logger.info(f"✅ Uploaded to Supabase Storage: {image_url[:100]}...")
+            else:
+                logger.warning(f"⚠️ Local file not found: {file_path}")
+        
+        # If we don't have a URL yet, get it from storage service
+        if not image_url:
+            image_url = storage_service.get_public_url(f"canvases/{filename}")
+            # Verify it's actually a Supabase URL, not a localhost fallback
+            if image_url and (image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1')):
+                logger.warning(f"⚠️ Got localhost fallback URL, file might not be in Supabase. Uploading now...")
+                # Try to upload again
+                file_path = os.path.join(FILES_DIR, filename)
+                if os.path.exists(file_path):
+                    with open(file_path, 'rb') as f:
+                        file_data_bytes = f.read()
+                    image_url = await storage_service.upload_file(
+                        file_path=filename,
+                        file_data=file_data_bytes,
+                        content_type=mime_type,
+                        directory='canvases'
+                    )
+                    logger.info(f"✅ Uploaded to Supabase Storage: {image_url[:100]}...")
+        
+        # Ensure we have a valid Supabase URL before saving to canvas
+        # If we don't have one yet, try one more time to upload
+        if not image_url or image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1'):
+            logger.warning(f"⚠️ No valid Supabase URL yet, attempting final upload: {filename}")
+            file_path = os.path.join(FILES_DIR, filename)
+            if os.path.exists(file_path):
+                try:
+                    with open(file_path, 'rb') as f:
+                        file_data_bytes = f.read()
+                    
+                    image_url = await storage_service.upload_file(
+                        file_path=filename,
+                        file_data=file_data_bytes,
+                        content_type=mime_type,
+                        directory='canvases'
+                    )
+                    logger.info(f"✅ Final upload successful: {image_url[:100]}...")
+                except Exception as final_upload_error:
+                    logger.error(f"❌ Final upload failed: {final_upload_error}")
+                    # Use relative URL as last resort
+                    image_url = f"/api/file/{filename}"
+                    logger.warning(f"⚠️ Using relative URL: {image_url}")
+            else:
+                logger.error(f"❌ File not found for final upload: {file_path}")
                 image_url = f"/api/file/{filename}"
-            
+        
+        # Now save to canvas with the Supabase URL
+        # Check for placeholder (either editing or new image placeholder)
+        placeholder_found = False
+        
+        # Check if there's a placeholder for this image generation
+        if placeholder_element_id:
+            # We have a placeholder ID (from editing or from StreamProcessor)
+            from services.canvas_placeholder_service import update_placeholder_with_image
             await update_placeholder_with_image(
                 session_id=session_id,
                 canvas_id=canvas_id,
@@ -421,36 +619,95 @@ async def generate_image_with_provider(
                 new_file_id=filename,
                 new_file_url=image_url,
                 mime_type=mime_type,
+                width=width,
+                height=height,
             )
             logger.info(f"✅ Placeholder updated with image, URL: {image_url[:100]}...")
-        elif is_editing_request:
-            # Editing request but no placeholder was created (placeholder creation failed)
-            # Still save as new image on canvas so it appears
-            logger.warning(f"⚠️ Editing request but no placeholder found, saving as new image")
-            image_url = await save_image_to_canvas(
-                session_id, canvas_id, filename, mime_type, width, height, frame_metadata
-            )
-            logger.info(f"✅ Edited image saved to canvas as new element, URL: {image_url[:100]}...")
+            placeholder_found = True
         else:
-            # Normal save (new image, not editing)
-            image_url = await save_image_to_canvas(
-                session_id, canvas_id, filename, mime_type, width, height, frame_metadata
+            # Try to find a new image placeholder in the canvas
+            try:
+                from services.db_service import db_service
+                canvas = await db_service.get_canvas_data(canvas_id)
+                if canvas:
+                    canvas_data = canvas.get('data', {})
+                    elements = canvas_data.get('elements', [])
+                    
+                    # Find the most recent new image placeholder (not editing)
+                    for element in reversed(elements):
+                        custom_data = element.get('customData', {})
+                        if custom_data.get('isPlaceholder') and custom_data.get('isNewImage'):
+                            # Found a new image placeholder - update it
+                            placeholder_element_id = element.get('id')
+                            from services.canvas_placeholder_service import update_placeholder_with_image
+                            await update_placeholder_with_image(
+                                session_id=session_id,
+                                canvas_id=canvas_id,
+                                placeholder_element_id=placeholder_element_id,
+                                new_file_id=filename,
+                                new_file_url=image_url,
+                                mime_type=mime_type,
+                                width=width,
+                                height=height,
+                            )
+                            logger.info(f"✅ Found and updated new image placeholder {placeholder_element_id} with image, URL: {image_url[:100]}...")
+                            placeholder_found = True
+                            break
+            except Exception as e:
+                logger.warning(f"⚠️ Failed to find placeholder: {e}")
+        
+        if not placeholder_found:
+            # No placeholder found - save as new image
+            if is_editing_request:
+                logger.warning(f"⚠️ Editing request but no placeholder found, saving as new image")
+            else:
+                logger.info(f"📝 No placeholder found, saving as new image element")
+            
+            saved_url = await save_image_to_canvas(
+                session_id, canvas_id, filename, mime_type, width, height, frame_metadata, image_url=image_url
             )
+            # Use the saved URL (which should be our Supabase URL if we provided it)
+            image_url = saved_url
             logger.info(f"✅ Image saved to canvas, URL: {image_url[:100]}...")
     except Exception as e:
         logger.error(f"❌ Failed to save image to canvas: {e}")
         logger.exception("Full traceback for canvas save error:")
-        # Still return success message even if canvas save fails (image was generated)
-        image_url = f"/api/file/{filename}"
+        # Try to get URL as fallback
+        try:
+            from services.storage_service import storage_service
+            image_url = storage_service.get_public_url(f"canvases/{filename}")
+        except:
+            # Last resort: use relative URL (will work if file is accessible)
+            image_url = f"/api/file/{filename}"
+            logger.warning(f"⚠️ Using fallback URL: {image_url}")
 
-    # ✅ FIX: Use relative URL instead of hardcoded localhost (works in both dev and production)
-    # If image_url is already a full URL (Supabase Storage), use it as-is
-    if image_url.startswith('http'):
-        final_url = image_url
-    else:
-        # It's a relative path like /api/file/abc.png - use as-is (relative URLs work everywhere)
-        final_url = image_url
+    # Ensure we have a valid URL (prefer Supabase URL, avoid localhost)
+    if not image_url:
+        image_url = f"/api/file/{filename}"
     
-    result_message = f"image generated successfully ![image_id: {filename}]({final_url})"
+    # ✅ FIX: Ensure we use Supabase URL, never localhost
+    # Try to get Supabase URL if we don't have a valid one
+    if not image_url or image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1'):
+        try:
+            from services.storage_service import storage_service
+            # Try to get Supabase URL
+            supabase_url = storage_service.get_public_url(f"canvases/{filename}")
+            if supabase_url and not supabase_url.startswith('http://localhost') and not supabase_url.startswith('http://127.0.0.1'):
+                image_url = supabase_url
+                logger.info(f"✅ Using Supabase URL: {image_url[:100]}...")
+            else:
+                # Fallback to relative URL
+                image_url = f"/api/file/{filename}"
+                logger.warning(f"⚠️ Using relative URL fallback: {image_url}")
+        except Exception as e:
+            logger.warning(f"⚠️ Could not get Supabase URL: {e}, using relative URL")
+            image_url = f"/api/file/{filename}"
+    
+    # Final check - never use localhost in the result
+    if image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1'):
+        image_url = f"/api/file/{filename}"
+        logger.warning(f"⚠️ Replaced localhost URL with relative URL: {image_url}")
+    
+    result_message = f"image generated successfully ![image_id: {filename}]({image_url})"
     logger.info(f"✅ Image generation complete, returning result: {result_message[:100]}...")
     return result_message

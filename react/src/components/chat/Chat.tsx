@@ -92,6 +92,64 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [pending, setPending] = useState<PendingType>(
     initCanvas ? 'text' : false
   )
+  const lastToolActivityRef = useRef<number>(Date.now())
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  // Smart timeout to clear stuck pending state - only clears if no activity for 3 minutes
+  // and only if there are no incomplete tool calls
+  useEffect(() => {
+    if (pending === 'tool') {
+      // Clear any existing timeout
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+      }
+
+      // Set a new timeout that checks if there's been activity
+      const checkTimeout = () => {
+        const timeSinceLastActivity = Date.now() - lastToolActivityRef.current
+        const threeMinutes = 3 * 60 * 1000 // 3 minutes
+
+        // Check if there are any incomplete tool calls
+        setMessages((currentMessages) => {
+          const hasIncompleteToolCalls = currentMessages.some(
+            (m) =>
+              m.role === 'assistant' &&
+              m.tool_calls &&
+              m.tool_calls.some((tc) => !tc.result)
+          )
+
+          // Only clear if no activity for 3 minutes AND no incomplete tool calls
+          if (timeSinceLastActivity >= threeMinutes && !hasIncompleteToolCalls) {
+            console.warn('⚠️ Pending state stuck for 3 minutes with no activity, clearing it')
+            setPending(false)
+          } else if (hasIncompleteToolCalls && timeSinceLastActivity < threeMinutes) {
+            // If there are incomplete tool calls but activity is recent, check again in 30 seconds
+            console.log('🔧 Incomplete tool calls detected, extending timeout')
+            timeoutRef.current = setTimeout(checkTimeout, 30000)
+          } else if (hasIncompleteToolCalls && timeSinceLastActivity >= threeMinutes) {
+            // Even with incomplete tool calls, clear after 3 minutes of no activity
+            console.warn('⚠️ Pending state stuck despite incomplete tool calls, clearing it')
+            setPending(false)
+          }
+          return currentMessages
+        })
+      }
+
+      timeoutRef.current = setTimeout(checkTimeout, 180000) // Check after 3 minutes
+
+      return () => {
+        if (timeoutRef.current) {
+          clearTimeout(timeoutRef.current)
+        }
+      }
+    } else {
+      // Clear timeout when pending is not 'tool'
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
+    }
+  }, [pending])
 
   // Track when messages are being set
   const setMessagesWithLogging = useCallback((newMessages: Message[] | ((prev: Message[]) => Message[])) => {
@@ -253,6 +311,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         return
       }
 
+      // Update last activity timestamp when tool call starts
+      lastToolActivityRef.current = Date.now()
+
       setMessagesWithLogging(
         produce((prev) => {
           console.log('👇tool_call event get', data)
@@ -287,7 +348,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         })
       )
     },
-    [sessionId]
+    [sessionId, messages]
   )
 
   const handleToolCallPendingConfirmation = useCallback(
@@ -412,6 +473,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         return
       }
 
+      // Update last activity timestamp - this resets the timeout
+      lastToolActivityRef.current = Date.now()
+
+      // Reset the timeout when activity is received
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
+      // The timeout will be recreated by the useEffect when pending is still 'tool'
+
       setMessagesWithLogging(
         produce((prev) => {
           setPending('tool')
@@ -530,6 +601,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const handleImageGenerationProgress = useCallback(
     (data: TEvents['Socket::Session::ImageGenerationProgress']) => {
       console.log('🖼️ Image generation progress:', data.data)
+
+      // Update last activity timestamp when progress is received
+      lastToolActivityRef.current = Date.now()
 
       // Handle errors in image generation
       if (data.data.status === 'error' && data.data.error) {

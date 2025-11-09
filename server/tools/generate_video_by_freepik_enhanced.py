@@ -2,7 +2,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 from langchain_core.tools import tool, InjectedToolCallId
 from langchain_core.runnables import RunnableConfig
-from services.freepik_service import FreepikService
+from services.freepik_video_service import FreepikVideoService
 from tools.video_generation.video_canvas_utils import send_video_start_notification, process_video_result
 from .utils.image_utils import process_input_image
 
@@ -40,7 +40,7 @@ async def generate_video_by_freepik_enhanced(
     ctx['tool_call_id'] = tool_call_id
 
     try:
-        freepik_service = FreepikService()
+        freepik_service = FreepikVideoService()
 
         if input_images and len(input_images) > 0:
             # Use provided images

@@ -8,7 +8,9 @@ import {
     AnimatePresence,
 } from "motion/react"
 import { cn } from "@/lib/utils"
-import { X } from "lucide-react"
+import { X, Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import CanvasDeleteDialog from "@/components/home/CanvasDeleteDialog"
 
 // Defines the structure for each image item in the gallery
 type ImageItem = {
@@ -26,6 +28,7 @@ interface InteractiveImageBentoGalleryProps {
     title: string
     description: string
     onItemClick?: (item: ImageItem) => void
+    onDeleteItem?: (item: ImageItem) => void
 }
 
 // Animation variants for the container to stagger children
@@ -106,9 +109,10 @@ const ImageModal = ({
 // Main gallery component
 const InteractiveImageBentoGallery: React.FC<
     InteractiveImageBentoGalleryProps
-> = ({ imageItems, title, description, onItemClick }) => {
+> = ({ imageItems, title, description, onItemClick, onDeleteItem }) => {
     const [selectedItem, setSelectedItem] = useState<ImageItem | null>(null)
     const [dragConstraint, setDragConstraint] = useState(0)
+    const [deleteDialogState, setDeleteDialogState] = useState<{ [key: string]: boolean }>({})
     const containerRef = useRef<HTMLDivElement>(null)
     const gridRef = useRef<HTMLDivElement>(null)
     const targetRef = useRef<HTMLDivElement>(null)
@@ -139,7 +143,15 @@ const InteractiveImageBentoGallery: React.FC<
     const opacity = useTransform(scrollYProgress, [0, 0.2, 0.8, 1], [1, 1, 1, 1])
     const y = useTransform(scrollYProgress, [0, 0.2], [0, 0])
 
-    const handleItemClick = (item: ImageItem) => {
+    const handleItemClick = (item: ImageItem, e?: React.MouseEvent | React.KeyboardEvent) => {
+        // Prevent navigation if delete dialog is open for this item
+        if (deleteDialogState[item.id]) {
+            if (e) {
+                e.stopPropagation()
+                e.preventDefault()
+            }
+            return
+        }
         if (onItemClick) {
             onItemClick(item)
         } else {
@@ -151,6 +163,18 @@ const InteractiveImageBentoGallery: React.FC<
         if (selectedItem?.canvasId && onItemClick) {
             onItemClick(selectedItem)
         }
+    }
+
+    const handleDelete = (item: ImageItem, e?: React.MouseEvent) => {
+        // Prevent any navigation or event propagation
+        if (e) {
+            e.stopPropagation()
+            e.preventDefault()
+        }
+        if (onDeleteItem) {
+            onDeleteItem(item)
+        }
+        setDeleteDialogState(prev => ({ ...prev, [item.id]: false }))
     }
 
     return (
@@ -197,11 +221,53 @@ const InteractiveImageBentoGallery: React.FC<
                                 )}
                                 whileHover={{ scale: 1.02 }}
                                 transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                                onClick={() => handleItemClick(item)}
-                                onKeyDown={(e) => e.key === "Enter" && handleItemClick(item)}
+                                onClick={(e) => handleItemClick(item, e)}
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter" && !deleteDialogState[item.id]) {
+                                        handleItemClick(item, e)
+                                    }
+                                }}
                                 tabIndex={0}
                                 aria-label={`View ${item.title}`}
                             >
+                                {onDeleteItem && (
+                                    <div
+                                        className="absolute top-4 right-4 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            e.preventDefault()
+                                        }}
+                                        onMouseDown={(e) => {
+                                            e.stopPropagation()
+                                            e.preventDefault()
+                                        }}
+                                    >
+                                        <CanvasDeleteDialog
+                                            show={deleteDialogState[item.id] || false}
+                                            setShow={(show) => {
+                                                setDeleteDialogState(prev => ({ ...prev, [item.id]: show }))
+                                            }}
+                                            handleDeleteCanvas={(e?: React.MouseEvent) => handleDelete(item, e)}
+                                        >
+                                            <Button
+                                                variant="secondary"
+                                                size="icon"
+                                                className="bg-background/80 backdrop-blur-sm hover:bg-background/90"
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    e.preventDefault()
+                                                    setDeleteDialogState(prev => ({ ...prev, [item.id]: true }))
+                                                }}
+                                                onMouseDown={(e) => {
+                                                    e.stopPropagation()
+                                                    e.preventDefault()
+                                                }}
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </Button>
+                                        </CanvasDeleteDialog>
+                                    </div>
+                                )}
                                 <img
                                     src={item.url}
                                     alt={item.title}

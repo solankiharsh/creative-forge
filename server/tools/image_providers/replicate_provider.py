@@ -32,11 +32,22 @@ class ReplicateImageProvider(ImageProviderBase):
             except Exception:
                 pass
             
+            # Try REPLICATE_API_KEY first (correct name)
             if not api_key:
                 api_key = os.getenv('REPLICATE_API_KEY', '')
             
+            # Fallback to RECRAFT_API_KEY for backward compatibility (some deployments might use this)
             if not api_key:
-                raise ValueError("Replicate API key is not configured. Please set REPLICATE_API_KEY environment variable or configure it in settings.")
+                api_key = os.getenv('RECRAFT_API_KEY', '')
+                if api_key:
+                    logger.warning("⚠️ Using RECRAFT_API_KEY environment variable. Please use REPLICATE_API_KEY instead.")
+            
+            if not api_key:
+                raise ValueError(
+                    "Replicate API key is not configured. "
+                    "Please set REPLICATE_API_KEY environment variable (or RECRAFT_API_KEY for backward compatibility) "
+                    "or configure it in settings. Recraft v3 uses Replicate API, so REPLICATE_API_KEY is required."
+                )
             
             self.client = replicate.Client(api_token=api_key)
         return self.client
@@ -240,6 +251,12 @@ class ReplicateImageProvider(ImageProviderBase):
                         alternatives = [
                             "qwen/qwen-image",
                             "qwen/qwen2-vl-7b-instruct",
+                        ]
+                    elif "doubao" in model.lower() or "seedream" in model.lower():
+                        alternatives = [
+                            "doubao/doubao-seedream-3-0-t2i",
+                            "doubao-seedream-3-0-t2i",
+                            "doubao/seedream-3-0",
                         ]
                     
                     for alt_model in alternatives:
