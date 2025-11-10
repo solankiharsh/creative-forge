@@ -72,11 +72,31 @@ class FreepikImageProvider(ImageProviderBase):
         session_id = metadata.get('session_id') if metadata else None
         if session_id:
             from services.websocket_service import send_to_websocket
+            # Send initial progress event immediately with prompt and aspect_ratio
+            try:
+                await send_to_websocket(session_id, {
+                    'type': 'image_generation_progress',
+                    'data': {
+                        'prompt': prompt,
+                        'aspect_ratio': aspect_ratio,
+                        'model': 'freepik-seedream-v4',
+                        'provider': 'freepik',
+                        'status': 'starting',
+                        'progress': 0
+                    }
+                })
+            except Exception as e:
+                print(f"⚠️ Failed to send initial progress update: {e}")
+            
             async def progress_cb(status: str, progress: int):
                 try:
                     await send_to_websocket(session_id, {
                         'type': 'image_generation_progress',
                         'data': {
+                            'prompt': prompt,
+                            'aspect_ratio': aspect_ratio,
+                            'model': 'freepik-seedream-v4',
+                            'provider': 'freepik',
                             'status': status,
                             'progress': progress
                         }
