@@ -262,47 +262,41 @@ class GeminiImageProvider(ImageProviderBase):
             else:
                 raise Exception(f"Unexpected data type from Gemini: {type(image_data)}")
             
-            # Determine file extension from mime type
-            extension_map = {
-                'image/png': 'png',
-                'image/jpeg': 'jpg',
-                'image/jpg': 'jpg',
-                'image/webp': 'webp',
-            }
-            extension = extension_map.get(mime_type, 'png')
-            
-            # Generate filename and save directly
+            # Prepare metadata payload (avoid mutating original dict)
+            metadata_payload = kwargs.get("metadata")
+            metadata_to_save = dict(metadata_payload) if metadata_payload else {}
+            if mime_type and 'source_mime_type' not in metadata_to_save:
+                metadata_to_save['source_mime_type'] = mime_type
+
+            # Generate filename and save with metadata (always converts to PNG)
             image_id = generate_image_id()
+            mime_type_saved, width, height, extension = await get_image_info_and_save(
+                image_bytes,
+                os.path.join(FILES_DIR, image_id),
+                metadata=metadata_to_save or None,
+            )
             filename = f'{image_id}.{extension}'
-            file_path = os.path.join(FILES_DIR, filename)
-            
-            # Write image bytes directly to file (local backup)
-            logger.info(f"   Writing {len(image_bytes)} bytes to {file_path}")
-            with open(file_path, 'wb') as f:
-                f.write(image_bytes)
-            
-            # Get image dimensions
-            from PIL import Image
-            with Image.open(file_path) as img:
-                width, height = img.size
-            
-            logger.info(f"✅ Image saved locally: {filename} ({width}x{height})")
-            
+            saved_path = os.path.join(FILES_DIR, filename)
+
+            logger.info(f"✅ Image saved locally with metadata: {filename} ({width}x{height})")
+
             # 🎯 Upload to Supabase Storage (primary storage)
             try:
                 from services.storage_service import storage_service
+                with open(saved_path, 'rb') as saved_file:
+                    saved_bytes = saved_file.read()
                 storage_url = await storage_service.upload_file(
                     filename,
-                    image_bytes,
-                    content_type=mime_type,
+                    saved_bytes,
+                    content_type=mime_type_saved,
                     directory='canvases'
                 )
                 logger.info(f"✅ Uploaded to Supabase Storage: {storage_url}")
             except Exception as e:
                 logger.warning(f"⚠️ Supabase Storage upload failed (using local): {e}")
                 # Continue with local storage as fallback
-            
-            return mime_type, width, height, filename
+
+            return mime_type_saved, width, height, filename
 
         except Exception as e:
             logger.error(f'❌ Gemini generation error: {e}')
