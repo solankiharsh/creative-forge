@@ -4,6 +4,7 @@ Uses unified Freepik service following Seedream pattern
 """
 
 import os
+import json
 import aiohttp
 import asyncio
 import ssl
@@ -161,6 +162,14 @@ class FreepikImageProvider(ImageProviderBase):
                                 f.write(image_url)
                             
                             logger.info(f"📝 Saved CDN URL reference: {cdn_metadata_path}")
+                            self._persist_cdn_metadata(
+                                file_id=image_id,
+                                image_url=image_url,
+                                mime_type=mime_type,
+                                width=width,
+                                height=height,
+                                metadata=metadata,
+                            )
                             logger.info(f"🌐 Image will be served from Freepik CDN: {image_url[:100]}...")
                             
                             return mime_type, width, height, filename
@@ -197,6 +206,14 @@ class FreepikImageProvider(ImageProviderBase):
                     with open(cdn_metadata_path, 'w') as f:
                         f.write(image_url)
                     logger.info(f"📝 Saved CDN URL reference (dimensions unavailable): {cdn_metadata_path}")
+                    self._persist_cdn_metadata(
+                        file_id=image_id,
+                        image_url=image_url,
+                        mime_type=mime_type,
+                        width=width,
+                        height=height,
+                        metadata=metadata,
+                    )
                 except Exception as write_error:
                     logger.warning(f"⚠️ Failed to save CDN metadata: {write_error}")
                 
@@ -340,6 +357,39 @@ class FreepikImageProvider(ImageProviderBase):
                         raise Exception(f"Failed to download image (fallback): HTTP {response.status_code}")
                 except Exception as fallback_error:
                     raise Exception(f"Failed to download image: {e}. Fallback also failed: {fallback_error}")
+
+    def _persist_cdn_metadata(
+        self,
+        file_id: str,
+        image_url: str,
+        mime_type: str,
+        width: int,
+        height: int,
+        metadata: Optional[Dict[str, Any]],
+    ) -> None:
+        """Persist metadata for CDN-only assets so downstream consumers stay consistent."""
+        metadata_payload: Dict[str, Any] = {}
+        if metadata:
+            metadata_payload.update(metadata)
+
+        metadata_payload.update(
+            {
+                "file_id": file_id,
+                "cdn_url": image_url,
+                "image_width": width,
+                "image_height": height,
+                "image_mime_type": mime_type,
+                "is_cdn_only": True,
+            }
+        )
+
+        metadata_path = os.path.join(FILES_DIR, f"{file_id}.metadata.json")
+        try:
+            with open(metadata_path, "w", encoding="utf-8") as metadata_file:
+                json.dump(metadata_payload, metadata_file, ensure_ascii=False, default=str)
+            logger.info(f"🧾 Saved CDN metadata JSON: {metadata_path}")
+        except Exception as error:
+            logger.warning(f"⚠️ Failed to persist CDN metadata JSON for {file_id}: {error}")
 
     async def _generate_with_gemini(
         self,
