@@ -613,6 +613,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       // Handle errors in image generation
       if (progressData.status === 'error' && progressData.error) {
         setPending(false)
+        setMessagesWithLogging(
+          produce((prev) => {
+            const lastMsg = prev.at(-1)
+            if (lastMsg && (lastMsg as any).isThinking) {
+              prev.pop()
+            }
+          })
+        )
         toast.error(`Image generation failed: ${progressData.error}`, {
           closeButton: true,
           duration: 10000,
@@ -625,13 +633,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       if (progressData.status === 'completed' || progressData.progress === 100) {
         console.log('✅ Image generation completed, clearing pending state')
         setPending(false)
+        setMessagesWithLogging(
+          produce((prev) => {
+            const lastMsg = prev.at(-1)
+            if (lastMsg && (lastMsg as any).isThinking) {
+              prev.pop()
+            }
+          })
+        )
         return
       }
 
-      // Ensure pending state is active while generation is in progress
-      if (!pending) {
-        setPending(true)
-      }
+      // Ensure pending state reflects image generation while in progress
+      setPending('image')
 
       // Update the UI with real-time metadata
       if (progressData.prompt) {
@@ -649,7 +663,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         console.log('🤖 Model/Provider:', progressData.model, progressData.provider)
       }
     },
-    [pending, sessionId]
+    [sessionId, setMessagesWithLogging]
   )
 
   const handleAllMessages = useCallback(
@@ -672,6 +686,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }
 
       setPending(false)
+        setMessagesWithLogging(
+          produce((prev) => {
+            const lastMsg = prev.at(-1)
+            if (lastMsg && (lastMsg as any).isThinking) {
+              prev.pop()
+            }
+          })
+        )
       scrollToBottom()
 
       // 聊天输出完毕后更新余额
