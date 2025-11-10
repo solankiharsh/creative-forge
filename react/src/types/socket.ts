@@ -21,6 +21,7 @@ export enum SessionEventType {
   ToolCallPendingConfirmation = 'tool_call_pending_confirmation',
   ToolCallConfirmed = 'tool_call_confirmed',
   ToolCallCancelled = 'tool_call_cancelled',
+  ImageGenerationProgress = 'image_generation_progress',
 }
 
 export interface SessionBaseEvent {
@@ -111,6 +112,20 @@ export interface SessionToolCallProgressEvent extends SessionBaseEvent {
   update: string
 }
 
+export interface SessionImageGenerationProgressEvent extends SessionBaseEvent {
+  type: SessionEventType.ImageGenerationProgress
+  canvas_id?: string
+  data: {
+    prompt?: string
+    aspect_ratio?: string
+    model?: string
+    provider?: string
+    status: string
+    progress: number
+    error?: string
+  }
+}
+
 export interface SessionToolCallPendingConfirmationEvent
   extends SessionBaseEvent {
   type: SessionEventType.ToolCallPendingConfirmation
@@ -134,6 +149,7 @@ export type SessionUpdateEvent =
   | SessionToolCallEvent
   | SessionToolCallArgumentsEvent
   | SessionToolCallProgressEvent
+  | SessionImageGenerationProgressEvent
   | SessionImageGeneratedEvent
   | SessionVideoGeneratedEvent
   | SessionVideoGenerationStartedEvent

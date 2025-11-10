@@ -23,6 +23,8 @@ class ImageOrchestrationService:
     
     def __init__(self):
         self.websocket_service = None
+        # Store generation metadata per session for progress updates
+        self._session_metadata: Dict[str, Dict[str, Any]] = {}
         
     def set_websocket_service(self, websocket_service):
         """Set the websocket service for real-time updates"""
@@ -56,6 +58,13 @@ class ImageOrchestrationService:
             Tuple[str, int, int, str]: (mime_type, width, height, filename)
         """
         try:
+            # Store metadata for this session to include in all progress updates
+            self._session_metadata[session_id] = {
+                'prompt': prompt,
+                'aspect_ratio': aspect_ratio,
+                'model': model,
+            }
+            
             # Stream initial metadata
             await self._stream_generation_start(session_id, prompt, aspect_ratio, model)
             
@@ -77,12 +86,17 @@ class ImageOrchestrationService:
             # Stream final completion
             await self._stream_generation_progress(session_id, 100, "completed")
             
+            # Clear metadata after successful completion
+            self._session_metadata.pop(session_id, None)
+            
             return mime_type, width, height, filename
             
         except Exception as e:
             logger.error(f"❌ Image orchestration failed: {e}")
             error_msg = str(e)
             await self._stream_generation_error(session_id, error_msg)
+            # Clear metadata after error
+            self._session_metadata.pop(session_id, None)
             # Don't re-raise - let the caller handle it, but ensure error is sent to frontend
             # This prevents the UI from getting stuck in "thinking" state
             raise e
@@ -118,14 +132,20 @@ class ImageOrchestrationService:
         progress: int, 
         status: str
     ):
-        """Stream generation progress updates"""
+        """Stream generation progress updates with metadata"""
         if not self.websocket_service:
             return
-            
+        
+        # Get stored metadata for this session
+        metadata = self._session_metadata.get(session_id, {})
+        
         try:
             await self.websocket_service(session_id, {
                 'type': 'image_generation_progress',
                 'data': {
+                    'prompt': metadata.get('prompt'),
+                    'aspect_ratio': metadata.get('aspect_ratio'),
+                    'model': metadata.get('model'),
                     'status': status,
                     'progress': progress
                 }
@@ -134,15 +154,21 @@ class ImageOrchestrationService:
             logger.warning(f"⚠️ Failed to stream generation progress: {e}")
     
     async def _stream_generation_error(self, session_id: str, error: str):
-        """Stream generation error - send both progress and error events"""
+        """Stream generation error - send both progress and error events with metadata"""
         if not self.websocket_service:
             return
+        
+        # Get stored metadata for this session
+        metadata = self._session_metadata.get(session_id, {})
             
         try:
             # Send error via image_generation_progress (for UI updates)
             await self.websocket_service(session_id, {
                 'type': 'image_generation_progress',
                 'data': {
+                    'prompt': metadata.get('prompt'),
+                    'aspect_ratio': metadata.get('aspect_ratio'),
+                    'model': metadata.get('model'),
                     'status': 'error',
                     'error': error,
                     'progress': 0
