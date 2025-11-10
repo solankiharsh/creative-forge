@@ -86,8 +86,48 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
         return
       }
 
+      // 🔒 FIX: Clean up elements with error status that have valid fileIds
+      // This prevents the frontend from saving broken placeholder data
+      const cleanedElements = elements.map((element) => {
+        // Only fix image elements with error status that have valid fileIds
+        if (
+          element.type === 'image' &&
+          (element as any).status === 'error' &&
+          element.fileId &&
+          files[element.fileId]
+        ) {
+          console.log(`🔧 Fixing element ${element.id} with error status but valid fileId`)
+          // Create a cleaned copy of the element
+          const cleaned: any = { ...element }
+          cleaned.status = 'saved'
+          cleaned.updated = Date.now()
+
+          // Remove placeholder-specific fields
+          delete cleaned.points
+          delete cleaned.lastCommittedPoint
+          delete cleaned.startBinding
+          delete cleaned.endBinding
+          delete cleaned.startArrowhead
+          delete cleaned.endArrowhead
+
+          // Remove customData
+          delete cleaned.customData
+
+          // Fix backgroundColor and roughness
+          if (cleaned.backgroundColor === '#f0f0f0') {
+            cleaned.backgroundColor = 'transparent'
+          }
+          if (cleaned.roughness === 1) {
+            cleaned.roughness = 0
+          }
+
+          return cleaned
+        }
+        return element
+      })
+
       const data: CanvasData = {
-        elements,
+        elements: cleanedElements,
         appState: {
           ...appState,
           collaborators: undefined!,
@@ -619,15 +659,56 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
       }}
       onChange={handleChange}
       initialData={() => {
-        const data = initialData
-        console.log('👇initialData', data)
-        if (data?.appState) {
-          data.appState = {
-            ...data.appState,
+        if (!initialData) return null
+
+        // Create a deep copy to avoid mutating original data
+        const data = {
+          ...initialData,
+          appState: initialData.appState ? {
+            ...initialData.appState,
             collaborators: undefined!,
-          }
+          } : undefined,
+          elements: initialData.elements ? [...initialData.elements] : undefined,
+          files: initialData.files ? { ...initialData.files } : undefined,
         }
-        return data || null
+
+        console.log('👇initialData', data)
+
+        // Basic cleanup: Fix elements with error status or placeholder structure
+        if (data.elements) {
+          const cleanedElements = data.elements.map((element: any) => {
+            if (
+              element.type === 'image' &&
+              (element.status === 'error' ||
+                element.points ||
+                element.customData?.isPlaceholder ||
+                element.backgroundColor === '#f0f0f0' ||
+                element.roughness === 1)
+            ) {
+              const cleaned: any = { ...element }
+              cleaned.status = 'saved'
+              cleaned.updated = Date.now()
+              delete cleaned.points
+              delete cleaned.lastCommittedPoint
+              delete cleaned.startBinding
+              delete cleaned.endBinding
+              delete cleaned.startArrowhead
+              delete cleaned.endArrowhead
+              delete cleaned.customData
+              if (cleaned.backgroundColor === '#f0f0f0') {
+                cleaned.backgroundColor = 'transparent'
+              }
+              if (cleaned.roughness === 1) {
+                cleaned.roughness = 0
+              }
+              return cleaned
+            }
+            return element
+          })
+          data.elements = cleanedElements
+        }
+
+        return data
       }}
       renderEmbeddable={renderEmbeddable}
       // Allow all URLs for embeddable content

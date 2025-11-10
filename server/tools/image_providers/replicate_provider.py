@@ -463,8 +463,7 @@ class ReplicateImageProvider(ImageProviderBase):
             
             logger.info(f"✅ Replicate generation completed: {image_url[:100]}...")
             
-            # Download image to get dimensions and save locally for reliability
-            # We'll also store the CDN URL for direct use on canvas
+            # Download image to get dimensions and save locally
             image_id = generate_image_id()
             mime_type, width, height, extension = await get_image_info_and_save(
                 str(image_url), 
@@ -472,19 +471,33 @@ class ReplicateImageProvider(ImageProviderBase):
                 metadata=metadata
             )
             
-            # Save the CDN URL to a metadata file so it can be used directly on canvas
-            # The save_image_to_canvas function will check for .cdn.txt files and use the CDN URL
+            filename = f'{image_id}.{extension}'
+            file_path = os.path.join(FILES_DIR, filename)
+            
+            # Save the CDN URL to a metadata file - use CDN URL immediately for fast display
             cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
             try:
                 with open(cdn_metadata_path, 'w') as f:
                     f.write(image_url)
-                logger.info(f"💾 Saved CDN URL to {cdn_metadata_path}")
+                logger.info(f"📝 Saved CDN URL reference: {cdn_metadata_path}")
             except Exception as e:
-                logger.warning(f"⚠️  Failed to save CDN URL metadata: {e}")
+                logger.warning(f"⚠️ Failed to save CDN URL metadata: {e}")
                 # Non-critical, continue anyway
             
-            filename = f'{image_id}.{extension}'
-            logger.info(f"💾 Image saved: {filename} ({width}x{height}), CDN URL available for direct use")
+            # Upload to Supabase Storage in background (non-blocking)
+            # This allows CDN URL to be used immediately while upload happens async
+            if os.path.exists(file_path):
+                with open(file_path, 'rb') as f:
+                    file_data = f.read()
+                
+                asyncio.create_task(self._upload_to_supabase_background(
+                    filename=filename,
+                    file_path=file_path,
+                    file_data=file_data,
+                    mime_type=mime_type
+                ))
+            
+            logger.info(f"🌐 Returning immediately with CDN URL, uploading to Supabase in background")
             
             return mime_type, width, height, filename
             
@@ -492,4 +505,42 @@ class ReplicateImageProvider(ImageProviderBase):
             logger.error(f"❌ Error generating image with Replicate: {e}")
             logger.exception("Full exception details:")
             raise Exception(f"Replicate image generation failed: {str(e)}")
+    
+    async def _upload_to_supabase_background(
+        self,
+        filename: str,
+        file_path: str,
+        file_data: bytes,
+        mime_type: str
+    ) -> None:
+        """
+        Background task to upload image to Supabase Storage and clean up local file
+        
+        This runs asynchronously after the provider returns, allowing CDN URL to be used immediately
+        while permanent storage happens in the background.
+        """
+        try:
+            from services.storage_service import storage_service
+            
+            # Upload to Supabase Storage
+            storage_url = await storage_service.upload_file(
+                file_path=filename,
+                file_data=file_data,
+                content_type=mime_type,
+                directory='canvases'
+            )
+            logger.info(f"✅ Background upload complete: {storage_url[:100]}...")
+            
+            # Clean up local file after successful upload
+            try:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+                    logger.info(f"🧹 Cleaned up local file: {file_path}")
+            except Exception as cleanup_error:
+                logger.warning(f"⚠️ Failed to clean up local file {file_path}: {cleanup_error}")
+                # Non-critical, continue
+            
+        except Exception as upload_error:
+            logger.warning(f"⚠️ Background Supabase upload failed (local file kept): {upload_error}")
+            # Keep local file as fallback if upload fails
 
