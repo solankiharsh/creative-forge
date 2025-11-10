@@ -116,6 +116,9 @@ export class SocketIOManager {
       case ISocket.SessionEventType.ToolCallProgress:
         eventBus.emit('Socket::Session::ToolCallProgress', data)
         break
+      case ISocket.SessionEventType.ImageGenerationProgress:
+        eventBus.emit('Socket::Session::ImageGenerationProgress', data)
+        break
       case ISocket.SessionEventType.ImageGenerated:
         eventBus.emit('Socket::Session::ImageGenerated', data)
         break
