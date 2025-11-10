@@ -6,6 +6,7 @@ Handles image gallery and library functionality
 import os
 import json
 import time
+from datetime import datetime
 from fastapi import APIRouter, HTTPException
 from typing import List, Dict, Any
 import sys
@@ -43,6 +44,18 @@ async def get_gallery_images(limit: int = 20, offset: int = 0):
         if has_more:
             files = files[:limit]  # Remove the extra item
         
+        def _normalize_timestamp(value: Any) -> float:
+            if isinstance(value, (int, float)):
+                return float(value)
+            if isinstance(value, str):
+                try:
+                    # Support ISO 8601 strings that may end with Z
+                    sanitized = value.replace("Z", "+00:00") if value.endswith("Z") else value
+                    return datetime.fromisoformat(sanitized).timestamp()
+                except ValueError:
+                    pass
+            return time.time()
+
         # Filter for image files and format response
         images: List[Dict[str, Any]] = []
         for file in files:
@@ -78,7 +91,7 @@ async def get_gallery_images(limit: int = 20, offset: int = 0):
                     "url": public_url,  # Public URL
                     "type": "image",
                     "size": file_size,
-                    "mtime": file.get('created_at', 0),
+                    "mtime": _normalize_timestamp(file.get('created_at', 0)),
                     "is_directory": False,
                     "is_media": True,
                     "has_thumbnail": True,
@@ -122,7 +135,7 @@ async def get_gallery_images(limit: int = 20, offset: int = 0):
                         "url": cdn_url,
                         "type": "image",
                         "size": metadata_payload.get("size", 0),
-                        "mtime": metadata_payload.get("saved_at", time.time()),
+                        "mtime": _normalize_timestamp(metadata_payload.get("saved_at", time.time())),
                         "is_directory": False,
                         "is_media": True,
                         "has_thumbnail": True,
