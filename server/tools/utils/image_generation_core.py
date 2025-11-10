@@ -611,19 +611,26 @@ async def generate_image_with_provider(
         # Check if there's a placeholder for this image generation
         if placeholder_element_id:
             # We have a placeholder ID (from editing or from StreamProcessor)
-            from services.canvas_placeholder_service import update_placeholder_with_image
-            await update_placeholder_with_image(
-                session_id=session_id,
-                canvas_id=canvas_id,
-                placeholder_element_id=placeholder_element_id,
-                new_file_id=filename,
-                new_file_url=image_url,
-                mime_type=mime_type,
-                width=width,
-                height=height,
-            )
-            logger.info(f"✅ Placeholder updated with image, URL: {image_url[:100]}...")
-            placeholder_found = True
+            try:
+                from services.canvas_placeholder_service import update_placeholder_with_image
+                logger.info(f"🔄 Updating placeholder {placeholder_element_id} with generated image {filename}")
+                await update_placeholder_with_image(
+                    session_id=session_id,
+                    canvas_id=canvas_id,
+                    placeholder_element_id=placeholder_element_id,
+                    new_file_id=filename,
+                    new_file_url=image_url,
+                    mime_type=mime_type,
+                    width=width,
+                    height=height,
+                )
+                logger.info(f"✅ Placeholder updated with image, URL: {image_url[:100]}...")
+                placeholder_found = True
+            except Exception as placeholder_error:
+                logger.error(f"❌ Failed to update placeholder {placeholder_element_id}: {placeholder_error}")
+                logger.exception("Full traceback for placeholder update error:")
+                # Don't set placeholder_found = True, so it falls back to creating new element
+                # But log this so we can investigate
         else:
             # Try to find a new image placeholder in the canvas
             try:
@@ -639,20 +646,29 @@ async def generate_image_with_provider(
                         if custom_data.get('isPlaceholder') and custom_data.get('isNewImage'):
                             # Found a new image placeholder - update it
                             placeholder_element_id = element.get('id')
-                            from services.canvas_placeholder_service import update_placeholder_with_image
-                            await update_placeholder_with_image(
-                                session_id=session_id,
-                                canvas_id=canvas_id,
-                                placeholder_element_id=placeholder_element_id,
-                                new_file_id=filename,
-                                new_file_url=image_url,
-                                mime_type=mime_type,
-                                width=width,
-                                height=height,
-                            )
-                            logger.info(f"✅ Found and updated new image placeholder {placeholder_element_id} with image, URL: {image_url[:100]}...")
-                            placeholder_found = True
-                            break
+                            element_status_before = element.get('status', 'unknown')
+                            logger.info(f"🔍 Found placeholder element {placeholder_element_id} with status={element_status_before}")
+                            
+                            try:
+                                from services.canvas_placeholder_service import update_placeholder_with_image
+                                await update_placeholder_with_image(
+                                    session_id=session_id,
+                                    canvas_id=canvas_id,
+                                    placeholder_element_id=placeholder_element_id,
+                                    new_file_id=filename,
+                                    new_file_url=image_url,
+                                    mime_type=mime_type,
+                                    width=width,
+                                    height=height,
+                                )
+                                logger.info(f"✅ Found and updated new image placeholder {placeholder_element_id} with image, URL: {image_url[:100]}...")
+                                placeholder_found = True
+                                break
+                            except Exception as placeholder_error:
+                                logger.error(f"❌ Failed to update placeholder {placeholder_element_id}: {placeholder_error}")
+                                logger.exception("Full traceback for placeholder update error:")
+                                # Continue searching for other placeholders
+                                continue
             except Exception as e:
                 logger.warning(f"⚠️ Failed to find placeholder: {e}")
         

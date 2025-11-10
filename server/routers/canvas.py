@@ -106,3 +106,16 @@ async def get_shared_canvas(share_id: str) -> Dict[str, Any]:
 async def list_public_canvases() -> List[Dict[str, Any]]:
     """List all public canvases"""
     return await db_service.list_public_canvases()
+
+
+@router.post("/{id}/fix")
+async def fix_canvas_elements(id: str):
+    """Fix canvas elements with error status that have valid fileIds"""
+    try:
+        from services.canvas_placeholder_service import fix_elements_with_error_status
+        fixed_count = await fix_elements_with_error_status(id)
+        logger.info(f"Fixed {fixed_count} element(s) in canvas {id}")
+        return {"id": id, "fixed_count": fixed_count, "message": f"Fixed {fixed_count} element(s)"}
+    except Exception as e:
+        logger.error(f"Failed to fix canvas {id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fix canvas: {str(e)}")
