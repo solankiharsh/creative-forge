@@ -4,9 +4,11 @@ Uses unified Freepik service following Seedream pattern
 """
 
 import os
+import json
 import aiohttp
 import asyncio
 import ssl
+import time
 from typing import Dict, Any, Optional, Tuple
 from .image_base_provider import ImageProviderBase
 from services.freepik_unified_service import freepik_unified_service
@@ -123,9 +125,9 @@ class FreepikImageProvider(ImageProviderBase):
                 connector = aiohttp.TCPConnector(ssl=ssl_context)
                 
                 async with aiohttp.ClientSession(connector=connector) as session:
-                    async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=10.0)) as response:
+                    async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=30.0)) as response:
                         if response.status == 200:
-                            # Read just enough to get image dimensions
+                            # Download the full image data for permanent storage
                             image_data = await response.read()
                             from PIL import Image
                             from io import BytesIO
@@ -147,19 +149,44 @@ class FreepikImageProvider(ImageProviderBase):
                                 mime_type = 'image/jpeg'
                                 extension = 'jpg'
                             
-                            # Generate a filename that references the CDN URL
-                            # Store the CDN URL in the filename metadata for later retrieval
+                            # Generate a filename
                             image_id = generate_image_id()
                             filename = f'{image_id}.{extension}'
                             
-                            # Save CDN URL to a metadata file for reference
-                            # The actual image will be served from Freepik CDN
+                            # Save the image data to a local file for background upload
+                            file_path = os.path.join(FILES_DIR, filename)
+                            with open(file_path, 'wb') as f:
+                                f.write(image_data)
+                            logger.info(f"💾 Saved image to local file: {file_path} ({len(image_data)} bytes)")
+                            
+                            # Save CDN URL to metadata file - use CDN URL immediately for fast display
                             cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
                             with open(cdn_metadata_path, 'w') as f:
                                 f.write(image_url)
                             
                             logger.info(f"📝 Saved CDN URL reference: {cdn_metadata_path}")
-                            logger.info(f"🌐 Image will be served from Freepik CDN: {image_url[:100]}...")
+                            self._persist_cdn_metadata(
+                                file_id=image_id,
+                                filename=filename,
+                                image_url=image_url,  # Original CDN URL for immediate use
+                                mime_type=mime_type,
+                                width=width,
+                                height=height,
+                                metadata=metadata,
+                            )
+                            
+                            # Upload to Supabase Storage in background (non-blocking)
+                            # This allows CDN URL to be used immediately while upload happens async
+                            asyncio.create_task(self._upload_to_supabase_background(
+                                filename=filename,
+                                file_path=file_path,
+                                image_data=image_data,
+                                mime_type=mime_type,
+                                image_id=image_id,
+                                metadata=metadata
+                            ))
+                            
+                            logger.info(f"🌐 Returning immediately with CDN URL, uploading to Supabase in background")
                             
                             return mime_type, width, height, filename
             except Exception as e:
@@ -195,6 +222,15 @@ class FreepikImageProvider(ImageProviderBase):
                     with open(cdn_metadata_path, 'w') as f:
                         f.write(image_url)
                     logger.info(f"📝 Saved CDN URL reference (dimensions unavailable): {cdn_metadata_path}")
+                    self._persist_cdn_metadata(
+                        file_id=image_id,
+                        filename=filename,
+                        image_url=image_url,
+                        mime_type=mime_type,
+                        width=width,
+                        height=height,
+                        metadata=metadata,
+                    )
                 except Exception as write_error:
                     logger.warning(f"⚠️ Failed to save CDN metadata: {write_error}")
                 
@@ -256,13 +292,10 @@ class FreepikImageProvider(ImageProviderBase):
         image_url = result_urls[0]
         print(f"✅ Freepik Imagen3 image generated: {image_url}")
 
-        # Download the image and save it locally
-        filename = await self._download_and_save_image(image_url, metadata)
+        # Download the image and save it locally with embedded metadata
+        mime_type, width, height, filename = await self._download_and_save_image(image_url, metadata)
         
-        # For now, assume standard dimensions based on aspect ratio
-        width, height = self._get_dimensions_from_aspect_ratio(aspect_ratio)
-        
-        return "image/png", width, height, filename
+        return mime_type, width, height, filename
 
     def _map_aspect_ratio(self, aspect_ratio: str) -> str:
         """Map aspect ratio to Freepik Seedream v4 format"""
@@ -284,15 +317,18 @@ class FreepikImageProvider(ImageProviderBase):
             print(f"⚠️  Unknown aspect ratio '{aspect_ratio}', defaulting to square_1_1")
         return result
 
-    async def _download_and_save_image(self, image_url: str, metadata: Optional[Dict[str, Any]] = None) -> str:
-        """Download image from URL and save it locally - FIXED VERSION with SSL handling"""
+    async def _download_and_save_image(
+        self,
+        image_url: str,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> Tuple[str, int, int, str]:
+        """Download image from URL, embed metadata, and save locally with SSL handling"""
         import uuid
         from services.config_service import FILES_DIR
         
         # Generate unique filename
         file_id = str(uuid.uuid4())[:8]
-        filename = f"{file_id}.png"
-        filepath = os.path.join(FILES_DIR, filename)
+        base_path = os.path.join(FILES_DIR, file_id)
 
         # Create SSL context that doesn't verify certificates (for CDN issues)
         ssl_context = ssl.create_default_context()
@@ -308,13 +344,14 @@ class FreepikImageProvider(ImageProviderBase):
                 async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=60.0)) as response:
                     if response.status == 200:
                         image_data = await response.read()
-                        
-                        # Save to local file
-                        with open(filepath, 'wb') as f:
-                            f.write(image_data)
-                        
-                        print(f"✅ Image saved locally: {filename}")
-                        return filename
+                        mime_type, width, height, extension = await get_image_info_and_save(
+                            image_data,
+                            base_path,
+                            metadata=metadata
+                        )
+                        filename = f"{file_id}.{extension}"
+                        print(f"✅ Image saved locally with metadata: {filename}")
+                        return mime_type, width, height, filename
                     else:
                         raise Exception(f"Failed to download image: HTTP {response.status}")
             except Exception as e:
@@ -325,14 +362,71 @@ class FreepikImageProvider(ImageProviderBase):
                     import requests
                     response = requests.get(image_url, verify=False, timeout=60)
                     if response.status_code == 200:
-                        with open(filepath, 'wb') as f:
-                            f.write(response.content)
-                        print(f"✅ Image saved locally (fallback method): {filename}")
-                        return filename
+                        mime_type, width, height, extension = await get_image_info_and_save(
+                            response.content,
+                            base_path,
+                            metadata=metadata
+                        )
+                        filename = f"{file_id}.{extension}"
+                        print(f"✅ Image saved locally with metadata (fallback method): {filename}")
+                        return mime_type, width, height, filename
                     else:
                         raise Exception(f"Failed to download image (fallback): HTTP {response.status_code}")
                 except Exception as fallback_error:
                     raise Exception(f"Failed to download image: {e}. Fallback also failed: {fallback_error}")
+
+    def _persist_cdn_metadata(
+        self,
+        file_id: str,
+        filename: str,
+        image_url: str,
+        mime_type: str,
+        width: int,
+        height: int,
+        metadata: Optional[Dict[str, Any]],
+    ) -> None:
+        """Persist metadata for CDN-only assets so downstream consumers stay consistent."""
+        metadata_payload: Dict[str, Any] = {}
+        if metadata:
+            metadata_payload.update(metadata)
+
+        extension = ''
+        if '.' in filename:
+            extension = filename.split('.')[-1].lower()
+        elif '/' not in image_url:
+            extension = image_url.split('.')[-1].split('?')[0].lower()
+        else:
+            # derive extension from mime
+            extension_map = {
+                'image/png': 'png',
+                'image/jpeg': 'jpg',
+                'image/jpg': 'jpg',
+                'image/webp': 'webp',
+                'image/gif': 'gif',
+            }
+            extension = extension_map.get(mime_type.lower(), '')
+
+        metadata_payload.update(
+            {
+                "file_id": file_id,
+                "filename": filename,
+                "extension": extension,
+                "cdn_url": image_url,
+                "image_width": width,
+                "image_height": height,
+                "image_mime_type": mime_type,
+                "is_cdn_only": True,
+                "saved_at": time.time(),
+            }
+        )
+
+        metadata_path = os.path.join(FILES_DIR, f"{file_id}.metadata.json")
+        try:
+            with open(metadata_path, "w", encoding="utf-8") as metadata_file:
+                json.dump(metadata_payload, metadata_file, ensure_ascii=False, default=str)
+            logger.info(f"🧾 Saved CDN metadata JSON: {metadata_path}")
+        except Exception as error:
+            logger.warning(f"⚠️ Failed to persist CDN metadata JSON for {file_id}: {error}")
 
     async def _generate_with_gemini(
         self,
@@ -394,3 +488,43 @@ class FreepikImageProvider(ImageProviderBase):
             "traditional_3_4",
             "classic_4_3"
         ]
+    
+    async def _upload_to_supabase_background(
+        self,
+        filename: str,
+        file_path: str,
+        image_data: bytes,
+        mime_type: str,
+        image_id: str,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> None:
+        """
+        Background task to upload image to Supabase Storage and clean up local file
+        
+        This runs asynchronously after the provider returns, allowing CDN URL to be used immediately
+        while permanent storage happens in the background.
+        """
+        try:
+            from services.storage_service import storage_service
+            
+            # Upload to Supabase Storage
+            storage_url = await storage_service.upload_file(
+                file_path=filename,
+                file_data=image_data,
+                content_type=mime_type,
+                directory='canvases'
+            )
+            logger.info(f"✅ Background upload complete: {storage_url[:100]}...")
+            
+            # Clean up local file after successful upload
+            try:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+                    logger.info(f"🧹 Cleaned up local file: {file_path}")
+            except Exception as cleanup_error:
+                logger.warning(f"⚠️ Failed to clean up local file {file_path}: {cleanup_error}")
+                # Non-critical, continue
+            
+        except Exception as upload_error:
+            logger.warning(f"⚠️ Background Supabase upload failed (local file kept): {upload_error}")
+            # Keep local file as fallback if upload fails

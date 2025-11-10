@@ -356,15 +356,61 @@ async def update_placeholder_with_image(
         
         # Find and update placeholder element
         placeholder_found = False
+        placeholder_element = None
         for element in elements:
             if element.get('id') == placeholder_element_id:
+                placeholder_element = element
+                old_status = element.get('status', 'unknown')
+                old_fileId = element.get('fileId', 'none')
+                
+                logger.info(f"🔍 Found placeholder element: id={placeholder_element_id}, old_status={old_status}, old_fileId={old_fileId}")
+                
                 # Update element to use new file
                 element['fileId'] = new_file_id
-                element['status'] = 'saved'
-                element['customData'] = element.get('customData', {})
-                element['customData']['isPlaceholder'] = False
-                element['customData']['loadingAnimation'] = False
+                element['status'] = 'saved'  # Explicitly set to 'saved' for successful generation
                 element['updated'] = int(time.time() * 1000)
+                
+                # 🔒 FIX: Clean up placeholder structure to match working image elements
+                # Remove placeholder-specific fields that might cause issues
+                if 'points' in element:
+                    del element['points']
+                if 'lastCommittedPoint' in element:
+                    del element['lastCommittedPoint']
+                if 'startBinding' in element:
+                    del element['startBinding']
+                if 'endBinding' in element:
+                    del element['endBinding']
+                if 'startArrowhead' in element:
+                    del element['startArrowhead']
+                if 'endArrowhead' in element:
+                    del element['endArrowhead']
+                
+                # Clean up customData - remove placeholder flags but keep other custom data if needed
+                custom_data = element.get('customData', {})
+                if custom_data:
+                    # Remove placeholder-specific flags
+                    custom_data.pop('isPlaceholder', None)
+                    custom_data.pop('loadingAnimation', None)
+                    # If customData is now empty or only has non-critical fields, we can remove it entirely
+                    # to match the working case (which has no customData)
+                    if not custom_data or (len(custom_data) == 1 and 'aspectRatio' in custom_data):
+                        # Keep aspectRatio if it's the only thing, but we can also remove it to match working case
+                        # Actually, let's remove customData entirely to match working case
+                        element.pop('customData', None)
+                    else:
+                        element['customData'] = custom_data
+                else:
+                    element.pop('customData', None)
+                
+                # Ensure backgroundColor matches working case (transparent, not #f0f0f0)
+                if element.get('backgroundColor') == '#f0f0f0':
+                    element['backgroundColor'] = 'transparent'
+                
+                # Ensure roughness matches working case (0, not 1)
+                if element.get('roughness') == 1:
+                    element['roughness'] = 0
+                
+                logger.info(f"✅ Updated element: fileId={element.get('fileId')}, status={element.get('status')}, cleaned placeholder structure")
                 
                 # Update dimensions to match actual image (preserve natural aspect ratio)
                 if width and height:
@@ -389,7 +435,7 @@ async def update_placeholder_with_image(
                 break
         
         if not placeholder_found:
-            logger.warning(f"Placeholder element {placeholder_element_id} not found")
+            logger.error(f"❌ Placeholder element {placeholder_element_id} not found in canvas. Available element IDs: {[e.get('id') for e in elements[:10]]}")
             return
         
         # Update file data
@@ -413,9 +459,47 @@ async def update_placeholder_with_image(
         await db_service.save_canvas_data(canvas_id, json.dumps(canvas_data))
         logger.info(f"✅ Placeholder updated with image: {new_file_id}")
         
+        # 🔒 FIX 2: Verify status was saved correctly and fix if needed (fallback)
+        # Re-fetch canvas to verify the status was persisted
+        try:
+            canvas_verify = await db_service.get_canvas_data(canvas_id)
+            if canvas_verify:
+                canvas_data_verify = canvas_verify.get('data', {})
+                elements_verify = canvas_data_verify.get('elements', [])
+                updated_element_verify = next((e for e in elements_verify if e.get('id') == placeholder_element_id), None)
+                
+                if updated_element_verify:
+                    current_status = updated_element_verify.get('status')
+                    if current_status == 'error':
+                        logger.warning(f"⚠️ Status is still 'error' after update! Fixing it now...")
+                        # Fix the status
+                        updated_element_verify['status'] = 'saved'
+                        updated_element_verify['updated'] = int(time.time() * 1000)
+                        # Save again with corrected status
+                        await db_service.save_canvas_data(canvas_id, json.dumps(canvas_data_verify))
+                        logger.info(f"✅ Fixed status from 'error' to 'saved' for element {placeholder_element_id}")
+                    elif current_status != 'saved':
+                        logger.warning(f"⚠️ Status is '{current_status}' instead of 'saved'. Fixing it now...")
+                        updated_element_verify['status'] = 'saved'
+                        updated_element_verify['updated'] = int(time.time() * 1000)
+                        await db_service.save_canvas_data(canvas_id, json.dumps(canvas_data_verify))
+                        logger.info(f"✅ Fixed status from '{current_status}' to 'saved' for element {placeholder_element_id}")
+                    else:
+                        logger.info(f"✅ Verified status is correctly set to 'saved' for element {placeholder_element_id}")
+                else:
+                    logger.error(f"❌ Could not find element {placeholder_element_id} after save for verification")
+        except Exception as verify_error:
+            logger.warning(f"⚠️ Error verifying status after save: {verify_error}")
+            # Continue anyway - the update should have worked
+        
         # Broadcast placeholder update
         updated_element = next((e for e in elements if e.get('id') == placeholder_element_id), None)
         if updated_element:
+            # Ensure status is 'saved' in the broadcast (in case it was modified)
+            if updated_element.get('status') != 'saved':
+                logger.warning(f"⚠️ Status in element object is '{updated_element.get('status')}', fixing before broadcast")
+                updated_element['status'] = 'saved'
+            
             await send_to_websocket(session_id, {
                 'type': 'image_placeholder_updated',
                 'session_id': session_id,
@@ -424,4 +508,129 @@ async def update_placeholder_with_image(
                 'file': files.get(new_file_id, {}),
                 'placeholder_element_id': placeholder_element_id,
             })
+            logger.info(f"📡 Broadcasted placeholder update with status='saved'")
+            
+            # 🔒 FIX 3: Additional safeguard - run fix function to catch any edge cases
+            try:
+                fixed_count = await fix_elements_with_error_status(canvas_id, session_id)
+                if fixed_count > 0:
+                    logger.info(f"🔧 Fixed {fixed_count} additional element(s) with incorrect status")
+            except Exception as fix_error:
+                logger.warning(f"⚠️ Error running fix function (non-critical): {fix_error}")
+
+
+async def fix_elements_with_error_status(
+    canvas_id: str,
+    session_id: Optional[str] = None,
+) -> int:
+    """
+    🔒 FIX 3: Utility function to fix elements with status='error' that have valid fileIds
+    This indicates the image was generated successfully but status wasn't updated correctly.
+    
+    Args:
+        canvas_id: Canvas ID to check
+        session_id: Optional session ID for logging
+        
+    Returns:
+        int: Number of elements fixed
+    """
+    logger.info(f"🔧 Checking canvas {canvas_id} for elements with incorrect status='error'")
+    
+    fixed_count = 0
+    try:
+        async with canvas_saving_service.lock_manager.lock_canvas(canvas_id):
+            canvas = await db_service.get_canvas_data(canvas_id)
+            if canvas is None:
+                logger.warning(f"Canvas {canvas_id} not found")
+                return 0
+            
+            canvas_data = canvas.get('data', {})
+            if not canvas_data:
+                logger.warning(f"Canvas {canvas_id} has no data")
+                return 0
+                
+            elements = canvas_data.get('elements', [])
+            files = canvas_data.get('files', {})
+            
+            # Create a copy of elements to modify
+            fixed_elements = []
+            modified = False
+            
+            # Find elements with status='error' that have valid fileIds
+            for element in elements:
+                if element.get('status') == 'error':
+                    file_id = element.get('fileId')
+                    if file_id and file_id in files:
+                        # Element has valid fileId and file exists - this is a successful generation
+                        # Status should be 'saved', not 'error'
+                        element_id = element.get('id')
+                        logger.warning(f"⚠️ Found element {element_id} with status='error' but valid fileId={file_id}. Fixing...")
+                        
+                        # Create a fixed copy of the element
+                        fixed_element = dict(element)  # Make a copy
+                        
+                        # Fix status
+                        fixed_element['status'] = 'saved'
+                        fixed_element['updated'] = int(time.time() * 1000)
+                        
+                        # 🔒 Clean up placeholder structure to match working image elements
+                        # Remove placeholder-specific fields
+                        fixed_element.pop('points', None)
+                        fixed_element.pop('lastCommittedPoint', None)
+                        fixed_element.pop('startBinding', None)
+                        fixed_element.pop('endBinding', None)
+                        fixed_element.pop('startArrowhead', None)
+                        fixed_element.pop('endArrowhead', None)
+                        
+                        # Clean up customData - remove it entirely to match working case
+                        fixed_element.pop('customData', None)
+                        
+                        # Ensure backgroundColor matches working case (transparent, not #f0f0f0)
+                        if fixed_element.get('backgroundColor') == '#f0f0f0':
+                            fixed_element['backgroundColor'] = 'transparent'
+                        
+                        # Ensure roughness matches working case (0, not 1)
+                        if fixed_element.get('roughness') == 1:
+                            fixed_element['roughness'] = 0
+                        
+                        fixed_elements.append(fixed_element)
+                        fixed_count += 1
+                        modified = True
+                        logger.info(f"✅ Fixed element {element_id}: status='error' -> 'saved', cleaned placeholder structure")
+                    else:
+                        # Keep element as-is if fileId is invalid
+                        fixed_elements.append(element)
+                else:
+                    # Keep element as-is if status is not 'error'
+                    fixed_elements.append(element)
+            
+            if modified and fixed_count > 0:
+                # Update canvas_data with fixed elements
+                canvas_data['elements'] = fixed_elements
+                
+                # Save the fixed canvas data
+                logger.info(f"💾 Saving fixed canvas data with {fixed_count} fixed elements...")
+                await db_service.save_canvas_data(canvas_id, json.dumps(canvas_data))
+                logger.info(f"✅ Fixed {fixed_count} element(s) with incorrect status in canvas {canvas_id}")
+                
+                # Verify the save worked
+                try:
+                    canvas_verify = await db_service.get_canvas_data(canvas_id)
+                    if canvas_verify:
+                        elements_verify = canvas_verify.get('data', {}).get('elements', [])
+                        error_count = sum(1 for el in elements_verify if el.get('status') == 'error')
+                        if error_count == 0:
+                            logger.info(f"✅ Verified: No elements with 'error' status remaining")
+                        else:
+                            logger.warning(f"⚠️ Warning: {error_count} elements still have 'error' status after save")
+                except Exception as verify_error:
+                    logger.warning(f"⚠️ Could not verify save: {verify_error}")
+            else:
+                logger.info(f"✅ No elements with incorrect status found in canvas {canvas_id}")
+                
+    except Exception as e:
+        logger.error(f"❌ Error fixing elements with error status: {e}")
+        logger.exception("Full traceback:")
+    
+    return fixed_count
 
