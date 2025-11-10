@@ -8,6 +8,7 @@ import json
 import aiohttp
 import asyncio
 import ssl
+import time
 from typing import Dict, Any, Optional, Tuple
 from .image_base_provider import ImageProviderBase
 from services.freepik_unified_service import freepik_unified_service
@@ -164,6 +165,7 @@ class FreepikImageProvider(ImageProviderBase):
                             logger.info(f"📝 Saved CDN URL reference: {cdn_metadata_path}")
                             self._persist_cdn_metadata(
                                 file_id=image_id,
+                                filename=filename,
                                 image_url=image_url,
                                 mime_type=mime_type,
                                 width=width,
@@ -208,6 +210,7 @@ class FreepikImageProvider(ImageProviderBase):
                     logger.info(f"📝 Saved CDN URL reference (dimensions unavailable): {cdn_metadata_path}")
                     self._persist_cdn_metadata(
                         file_id=image_id,
+                        filename=filename,
                         image_url=image_url,
                         mime_type=mime_type,
                         width=width,
@@ -361,6 +364,7 @@ class FreepikImageProvider(ImageProviderBase):
     def _persist_cdn_metadata(
         self,
         file_id: str,
+        filename: str,
         image_url: str,
         mime_type: str,
         width: int,
@@ -372,14 +376,33 @@ class FreepikImageProvider(ImageProviderBase):
         if metadata:
             metadata_payload.update(metadata)
 
+        extension = ''
+        if '.' in filename:
+            extension = filename.split('.')[-1].lower()
+        elif '/' not in image_url:
+            extension = image_url.split('.')[-1].split('?')[0].lower()
+        else:
+            # derive extension from mime
+            extension_map = {
+                'image/png': 'png',
+                'image/jpeg': 'jpg',
+                'image/jpg': 'jpg',
+                'image/webp': 'webp',
+                'image/gif': 'gif',
+            }
+            extension = extension_map.get(mime_type.lower(), '')
+
         metadata_payload.update(
             {
                 "file_id": file_id,
+                "filename": filename,
+                "extension": extension,
                 "cdn_url": image_url,
                 "image_width": width,
                 "image_height": height,
                 "image_mime_type": mime_type,
                 "is_cdn_only": True,
+                "saved_at": time.time(),
             }
         )
 
