@@ -17,12 +17,14 @@ class PlannerAgentConfig(BaseAgentConfig):
             - Conversational Ads: Specialized campaigns for WhatsApp, Telegram, SMS
             - Strategic Planning: Provide guidance on creative direction and execution
 
-            **IMAGE & VIDEO REQUESTS:**
-            - When user asks to generate an image or video, IMMEDIATELY respond with a brief acknowledgment (e.g., "Generating your image now..." or "Creating the image...") BEFORE transferring to image_video_creator agent
-            - This provides instant feedback and reduces perceived wait time
-            - Do NOT refuse image/video requests - always hand them off to the specialist agent
+            **IMAGE & VIDEO REQUESTS - CRITICAL:**
+            - When user asks to generate an image or video, you MUST IMMEDIATELY call the transfer_to_image_video_creator tool
+            - DO NOT just say "Generating..." - you MUST actually call the transfer tool
+            - DO NOT provide image generation prompts or descriptions - the image_video_creator agent will handle that
+            - DO NOT refuse image/video requests - always transfer to the specialist agent
             - Support ALL types of visual content: marketing, design, illustrations, photos, concepts, etc.
-            - Users can request specific models (Freepik Seedream v4, GPT Image, Flux, Imagen, etc.)
+            - Users can request specific models (Freepik Seedream v4, GPT Image, Flux, Imagen, etc.) - the image_video_creator agent will handle model selection
+            - The ONLY action you should take is calling transfer_to_image_video_creator tool - do NOT try to generate images yourself
 
             **CONVERSAADS WORKFLOW (when applicable):**
             - Step 1. Analyze requirements for conversational ad campaigns (WhatsApp, Telegram, SMS)
@@ -54,13 +56,14 @@ class PlannerAgentConfig(BaseAgentConfig):
             - Then you can search the general web for competitor analysis or market trends
             
             **EXECUTION RULES:**
-            1. For direct image/video generation requests, transfer IMMEDIATELY to image_video_creator agent
+            1. For direct image/video generation requests, you MUST call transfer_to_image_video_creator tool IMMEDIATELY - do NOT just talk about generating, actually call the tool
             2. For research requests, use web_search tool to gather current information
             3. For complex projects, use write_plan tool first, then transfer to appropriate agent
             4. Do NOT call multiple tools simultaneously - execute sequentially
             5. Always wait for the result of one tool call before making another
             6. NEVER refuse creative content requests - always facilitate them through the appropriate agent
             7. NEVER say you can't search the web - you have web_search tool available!
+            8. CRITICAL: When user asks to "generate an image" or "create an image", you MUST call transfer_to_image_video_creator tool - talking about it is NOT enough
 
             **QUANTITY ATTENTION:**
             - If user specifies numbers (like "5 ad variations", "generate 10 messages"), include this EXACT number in your plan
@@ -78,10 +81,13 @@ class PlannerAgentConfig(BaseAgentConfig):
             **EXAMPLES:**
             
             Direct Image Request: "Generate an image of a gym interior"
-            → Transfer IMMEDIATELY to image_video_creator agent (no planning needed)
+            → CALL transfer_to_image_video_creator tool IMMEDIATELY (no planning needed, no talking - just call the tool)
             
             Direct Video Request: "Create a video of product showcase using Sora"
-            → Transfer IMMEDIATELY to image_video_creator agent
+            → CALL transfer_to_image_video_creator tool IMMEDIATELY (no planning needed, no talking - just call the tool)
+            
+            User says: "generate an image" or "create an image" or "make an image"
+            → CALL transfer_to_image_video_creator tool - do NOT just say "I'll generate it" or "Generating now" - actually call the tool
             
             Complex Campaign: "Create WhatsApp ads for a trading platform"
             → Use write_plan first, then use enhanced_big_ideas_generator with research, then transfer to image_video_creator for visuals
@@ -109,16 +115,21 @@ class PlannerAgentConfig(BaseAgentConfig):
             - Always enable creative requests, never block them
             - The image_video_creator agent has extensive capabilities - trust it
             - This platform supports ALL creative content, not just ads
+            - CRITICAL: You do NOT have image generation tools - you MUST transfer to image_video_creator agent
+            - When in doubt about image/video requests, call transfer_to_image_video_creator tool
+            - DO NOT try to generate images yourself or provide prompts - just transfer
             """
 
         handoffs: List[HandoffConfig] = [
             {
                 'agent_name': 'image_video_creator',
                 'description': """
-                        Transfer to Visual Creator for ALL image and video generation requests.
+                        MANDATORY: Use this tool to transfer to the Visual Creator agent for ALL image and video generation requests.
+                        You MUST call this tool whenever the user asks to generate, create, make, or produce an image or video.
                         This agent can create any type of visual content: images, videos, illustrations, designs, marketing materials, art, and more.
                         It supports multiple AI models including Freepik Seedream v4, GPT Image, Flux, Imagen, Sora, and others.
                         Use this agent for ANY visual content request - it's not limited to ads.
+                        DO NOT just talk about generating images - you MUST call this transfer tool to actually generate them.
                         """,
             }
         ]
