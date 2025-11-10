@@ -258,13 +258,10 @@ class FreepikImageProvider(ImageProviderBase):
         image_url = result_urls[0]
         print(f"✅ Freepik Imagen3 image generated: {image_url}")
 
-        # Download the image and save it locally
-        filename = await self._download_and_save_image(image_url, metadata)
+        # Download the image and save it locally with embedded metadata
+        mime_type, width, height, filename = await self._download_and_save_image(image_url, metadata)
         
-        # For now, assume standard dimensions based on aspect ratio
-        width, height = self._get_dimensions_from_aspect_ratio(aspect_ratio)
-        
-        return "image/png", width, height, filename
+        return mime_type, width, height, filename
 
     def _map_aspect_ratio(self, aspect_ratio: str) -> str:
         """Map aspect ratio to Freepik Seedream v4 format"""
@@ -286,15 +283,18 @@ class FreepikImageProvider(ImageProviderBase):
             print(f"⚠️  Unknown aspect ratio '{aspect_ratio}', defaulting to square_1_1")
         return result
 
-    async def _download_and_save_image(self, image_url: str, metadata: Optional[Dict[str, Any]] = None) -> str:
-        """Download image from URL and save it locally - FIXED VERSION with SSL handling"""
+    async def _download_and_save_image(
+        self,
+        image_url: str,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> Tuple[str, int, int, str]:
+        """Download image from URL, embed metadata, and save locally with SSL handling"""
         import uuid
         from services.config_service import FILES_DIR
         
         # Generate unique filename
         file_id = str(uuid.uuid4())[:8]
-        filename = f"{file_id}.png"
-        filepath = os.path.join(FILES_DIR, filename)
+        base_path = os.path.join(FILES_DIR, file_id)
 
         # Create SSL context that doesn't verify certificates (for CDN issues)
         ssl_context = ssl.create_default_context()
@@ -310,13 +310,14 @@ class FreepikImageProvider(ImageProviderBase):
                 async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=60.0)) as response:
                     if response.status == 200:
                         image_data = await response.read()
-                        
-                        # Save to local file
-                        with open(filepath, 'wb') as f:
-                            f.write(image_data)
-                        
-                        print(f"✅ Image saved locally: {filename}")
-                        return filename
+                        mime_type, width, height, extension = await get_image_info_and_save(
+                            image_data,
+                            base_path,
+                            metadata=metadata
+                        )
+                        filename = f"{file_id}.{extension}"
+                        print(f"✅ Image saved locally with metadata: {filename}")
+                        return mime_type, width, height, filename
                     else:
                         raise Exception(f"Failed to download image: HTTP {response.status}")
             except Exception as e:
@@ -327,10 +328,14 @@ class FreepikImageProvider(ImageProviderBase):
                     import requests
                     response = requests.get(image_url, verify=False, timeout=60)
                     if response.status_code == 200:
-                        with open(filepath, 'wb') as f:
-                            f.write(response.content)
-                        print(f"✅ Image saved locally (fallback method): {filename}")
-                        return filename
+                        mime_type, width, height, extension = await get_image_info_and_save(
+                            response.content,
+                            base_path,
+                            metadata=metadata
+                        )
+                        filename = f"{file_id}.{extension}"
+                        print(f"✅ Image saved locally with metadata (fallback method): {filename}")
+                        return mime_type, width, height, filename
                     else:
                         raise Exception(f"Failed to download image (fallback): HTTP {response.status_code}")
                 except Exception as fallback_error:
