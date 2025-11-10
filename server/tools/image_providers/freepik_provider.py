@@ -66,19 +66,17 @@ class FreepikImageProvider(ImageProviderBase):
         freepik_aspect_ratio = self._map_aspect_ratio(aspect_ratio)
 
         # Create progress callback if session_id is available in metadata
+        # Use orchestration service to ensure metadata is included in all progress updates
         progress_callback = None
         session_id = metadata.get('session_id') if metadata else None
         if session_id:
-            from services.websocket_service import send_to_websocket
+            from services.image_orchestration_service import image_orchestration_service
             async def progress_cb(status: str, progress: int):
                 try:
-                    await send_to_websocket(session_id, {
-                        'type': 'image_generation_progress',
-                        'data': {
-                            'status': status,
-                            'progress': progress
-                        }
-                    })
+                    # Use orchestration service to send progress with metadata
+                    await image_orchestration_service._stream_generation_progress(
+                        session_id, progress, status
+                    )
                 except Exception as e:
                     print(f"⚠️ Failed to send progress update: {e}")
             progress_callback = progress_cb
