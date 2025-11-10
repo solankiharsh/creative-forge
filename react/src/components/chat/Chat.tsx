@@ -599,16 +599,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   )
 
   const handleImageGenerationProgress = useCallback(
-    (data: TEvents['Socket::Session::ImageGenerationProgress']) => {
-      console.log('🖼️ Image generation progress:', data.data)
+    (event: TEvents['Socket::Session::ImageGenerationProgress']) => {
+      if (event.session_id && event.session_id !== sessionId) {
+        return
+      }
+
+      const progressData = event.data ?? {}
+      console.log('🖼️ Image generation progress:', progressData)
 
       // Update last activity timestamp when progress is received
       lastToolActivityRef.current = Date.now()
 
       // Handle errors in image generation
-      if (data.data.status === 'error' && data.data.error) {
+      if (progressData.status === 'error' && progressData.error) {
         setPending(false)
-        toast.error(`Image generation failed: ${data.data.error}`, {
+        toast.error(`Image generation failed: ${progressData.error}`, {
           closeButton: true,
           duration: 10000,
           style: { color: 'red' },
@@ -617,29 +622,34 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }
 
       // Clear pending when generation is completed
-      if (data.data.status === 'completed' || data.data.progress === 100) {
+      if (progressData.status === 'completed' || progressData.progress === 100) {
         console.log('✅ Image generation completed, clearing pending state')
         setPending(false)
         return
       }
 
+      // Ensure pending state is active while generation is in progress
+      if (!pending) {
+        setPending(true)
+      }
+
       // Update the UI with real-time metadata
-      if (data.data.prompt) {
+      if (progressData.prompt) {
         // You can update a state variable here to show the prompt in real-time
-        console.log('📝 Prompt:', data.data.prompt)
+        console.log('📝 Prompt:', progressData.prompt)
       }
 
-      if (data.data.aspect_ratio) {
+      if (progressData.aspect_ratio) {
         // You can update a state variable here to show the aspect ratio in real-time
-        console.log('📐 Aspect Ratio:', data.data.aspect_ratio)
+        console.log('📐 Aspect Ratio:', progressData.aspect_ratio)
       }
 
-      if (data.data.model || data.data.provider) {
+      if (progressData.model || progressData.provider) {
         // You can update a state variable here to show the model/provider in real-time
-        console.log('🤖 Model/Provider:', data.data.model, data.data.provider)
+        console.log('🤖 Model/Provider:', progressData.model, progressData.provider)
       }
     },
-    []
+    [pending, sessionId]
   )
 
   const handleAllMessages = useCallback(
