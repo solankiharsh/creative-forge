@@ -159,17 +159,38 @@ class SupabaseStorageService:
                 except Exception as metadata_error:
                     logger.debug(f"Could not parse CDN metadata JSON: {metadata_error}")
             
-            if cdn_url and ('cdn-magnific.freepik.com' in cdn_url or 'freepik.com' in cdn_url):
-                logger.debug(f"🌐 Returning Freepik CDN URL for {file_path}: {cdn_url[:100]}...")
-                return cdn_url
+            # Optimization: Use CDN URL immediately for fast display, then switch to Supabase after background upload
+            # This applies to any CDN (Freepik, Replicate, etc.) - CDN URLs may have expiration tokens
+            supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
+            
+            if cdn_url and cdn_url.startswith(('http://', 'https://')):
+                local_file_path = os.path.join(FILES_DIR, filename)
+                
+                # Strategy: Use CDN URL immediately for fast display
+                # Background upload happens async, and once complete, local file is cleaned up
+                # After cleanup, we'll use Supabase URL on next access (more reliable long-term)
+                
+                # If local file doesn't exist, background upload likely completed and file was cleaned up
+                # In this case, prefer Supabase URL (permanent, won't expire)
+                if not os.path.exists(local_file_path):
+                    # Upload completed and file cleaned up - use Supabase URL (permanent)
+                    logger.debug(f"🌐 Upload completed, using Supabase URL (permanent): {supabase_url[:100]}...")
+                    return supabase_url
+                else:
+                    # File exists locally - upload in progress or just started
+                    # Use CDN URL immediately for fast display (optimization)
+                    logger.debug(f"🌐 Using CDN URL immediately (fast display, upload in progress): {cdn_url[:100]}...")
+                    return cdn_url
+            
+            # Default: return Supabase Storage URL
+            logger.debug(f"🌐 Returning Supabase Storage URL: {supabase_url[:100]}...")
+            return supabase_url
         except Exception as e:
             logger.debug(f"Could not check for CDN URL: {e}")
         
-        # Default: return Supabase Storage URL
-        # Always return Supabase URL - don't use localhost fallback
-        # If file isn't in Supabase, the frontend will handle the error gracefully
+        # Fallback: return Supabase Storage URL
         supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
-        logger.debug(f"🌐 Returning Supabase Storage URL: {supabase_url[:100]}...")
+        logger.debug(f"🌐 Returning Supabase Storage URL (fallback): {supabase_url[:100]}...")
         return supabase_url
     
     async def get_signed_url(self, file_path: str, expires_in: int = 3600) -> str:

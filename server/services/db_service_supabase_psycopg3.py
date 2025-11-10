@@ -32,20 +32,20 @@ class SupabaseDatabaseService:
         """Get or create connection pool with fallback to direct connections"""
         if self._pool is None:
             try:
-                # Try to create a minimal pool first
+                # Create connection pool with reasonable size for concurrent requests
                 self._pool = psycopg_pool.AsyncConnectionPool(
                     self.database_url,
-                    min_size=0,  # No initial connections
-                    max_size=1,  # Single connection pool
-                    max_idle=10,  # 10 seconds idle timeout
-                    max_lifetime=60,  # 1 minute max lifetime
-                    timeout=3,  # 3 second connection timeout
-                    max_waiting=2,  # Limit waiting clients
+                    min_size=2,  # Keep 2 connections ready
+                    max_size=10,  # Allow up to 10 concurrent connections
+                    max_idle=300,  # 5 minutes idle timeout (connections can be reused)
+                    max_lifetime=3600,  # 1 hour max lifetime (recycle connections periodically)
+                    timeout=10,  # 10 second connection timeout
+                    max_waiting=20,  # Allow up to 20 requests to wait for a connection
                     reconnect_timeout=10,  # 10 seconds reconnect timeout
                     kwargs={
                         "autocommit": True,
                         "prepare_threshold": None,
-                        "connect_timeout": 3,  # 3 second connect timeout
+                        "connect_timeout": 5,  # 5 second connect timeout
                     }
                 )
                 print(f"✅ Database pool created successfully")
