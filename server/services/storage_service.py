@@ -135,20 +135,33 @@ class SupabaseStorageService:
         try:
             from services.config_service import FILES_DIR
             import os
+            import json
             
             # Extract filename without directory prefix
             filename = os.path.basename(file_path)
             # Remove extension to get base name
-            base_name = os.path.splitext(filename)[0]
+            base_name, _ = os.path.splitext(filename)
             
             # Check for CDN metadata file
             cdn_metadata_path = os.path.join(FILES_DIR, f'{base_name}.cdn.txt')
+            metadata_json_path = os.path.join(FILES_DIR, f'{base_name}.metadata.json')
+            cdn_url: str | None = None
             if os.path.exists(cdn_metadata_path):
                 with open(cdn_metadata_path, 'r') as f:
                     cdn_url = f.read().strip()
-                if cdn_url and ('cdn-magnific.freepik.com' in cdn_url or 'freepik.com' in cdn_url):
-                    logger.debug(f"🌐 Returning Freepik CDN URL for {file_path}: {cdn_url[:100]}...")
-                    return cdn_url
+            
+            # Fallback to metadata JSON if CDN text missing or empty
+            if (not cdn_url or not cdn_url.startswith(('http://', 'https://'))) and os.path.exists(metadata_json_path):
+                try:
+                    with open(metadata_json_path, 'r', encoding='utf-8') as metadata_file:
+                        metadata_payload = json.load(metadata_file)
+                        cdn_url = metadata_payload.get('cdn_url') or cdn_url
+                except Exception as metadata_error:
+                    logger.debug(f"Could not parse CDN metadata JSON: {metadata_error}")
+            
+            if cdn_url and ('cdn-magnific.freepik.com' in cdn_url or 'freepik.com' in cdn_url):
+                logger.debug(f"🌐 Returning Freepik CDN URL for {file_path}: {cdn_url[:100]}...")
+                return cdn_url
         except Exception as e:
             logger.debug(f"Could not check for CDN URL: {e}")
         
