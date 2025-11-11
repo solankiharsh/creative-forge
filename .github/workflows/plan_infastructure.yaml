@@ -147,10 +147,21 @@ jobs:
         env:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
         run: |
+          # Setup SSH
+          mkdir -p ~/.ssh
           echo "$DERIV_AI_TF_MODULES_READ" > github_deriv_tf_module.pem
           chmod 400 github_deriv_tf_module.pem
+          
+          # Add GitHub to known hosts
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          
+          # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
+          
+          # Test SSH connection
+          ssh -T git@github.com || true
 
           terraform init -backend-config="key=state/dev/$SERVICE_NAME"
 
@@ -242,10 +253,21 @@ jobs:
         env:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
         run: |
+          # Setup SSH
+          mkdir -p ~/.ssh
           echo "$DERIV_AI_TF_MODULES_READ" > github_deriv_tf_module.pem
           chmod 400 github_deriv_tf_module.pem
+          
+          # Add GitHub to known hosts
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          
+          # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
+          
+          # Test SSH connection
+          ssh -T git@github.com || true
 
           terraform init -backend-config="key=state/prod/$SERVICE_NAME"
 
@@ -329,10 +351,21 @@ jobs:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
           SERVICE_NAME: ${{ env.SERVICE_NAME }}
         run: |
+          # Setup SSH
+          mkdir -p ~/.ssh
           echo "$DERIV_AI_TF_MODULES_READ" > github_deriv_tf_module.pem
           chmod 400 github_deriv_tf_module.pem
+          
+          # Add GitHub to known hosts
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          
+          # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
+          
+          # Test SSH connection
+          ssh -T git@github.com || true
 
           terraform init -backend-config="key=state/dev/$SERVICE_NAME"
 
@@ -383,10 +416,21 @@ jobs:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
           SERVICE_NAME: ${{ env.SERVICE_NAME }}
         run: |
+          # Setup SSH
+          mkdir -p ~/.ssh
           echo "$DERIV_AI_TF_MODULES_READ" > github_deriv_tf_module.pem
           chmod 400 github_deriv_tf_module.pem
+          
+          # Add GitHub to known hosts
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          
+          # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
+          
+          # Test SSH connection
+          ssh -T git@github.com || true
 
           terraform init -backend-config="key=state/prod/$SERVICE_NAME"
 
