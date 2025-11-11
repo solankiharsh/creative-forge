@@ -101,7 +101,7 @@ async def preprocess_message_content(
                         try:
                             # Extract filename from file_id
                             filename = file_id if '.' in file_id else f"{file_id}.png"
-                            supabase_url = storage_service.get_public_url(f"canvases/{filename}")
+                            supabase_url = await storage_service.get_public_url(f"canvases/{filename}")
                             url = supabase_url
                             logger.info(f"✅ Converted localhost URL to Supabase URL: {url[:100]}...")
                         except Exception as e:
@@ -111,7 +111,7 @@ async def preprocess_message_content(
                         # If it's not a full URL, try to construct Supabase URL
                         try:
                             filename = file_id if '.' in file_id else f"{file_id}.png"
-                            supabase_url = storage_service.get_public_url(f"canvases/{filename}")
+                            supabase_url = await storage_service.get_public_url(f"canvases/{filename}")
                             url = supabase_url
                             logger.info(f"✅ Constructed Supabase URL: {url[:100]}...")
                         except Exception as e:

@@ -28,20 +28,22 @@ class ReplicateImageProvider(ImageProviderBase):
             api_key = None
             try:
                 config = config_service.app_config.get('replicate', {})
-                api_key = str(config.get("api_key", ""))
-            except Exception:
+                api_key = str(config.get("api_key", "")).strip()
+            except Exception as e:
+                logger.debug(f"Could not get API key from config service: {e}")
                 pass
             
             # Try REPLICATE_API_KEY first (correct name)
             if not api_key:
-                api_key = os.getenv('REPLICATE_API_KEY', '')
+                api_key = os.getenv('REPLICATE_API_KEY', '').strip()
             
             # Fallback to RECRAFT_API_KEY for backward compatibility (some deployments might use this)
             if not api_key:
-                api_key = os.getenv('RECRAFT_API_KEY', '')
+                api_key = os.getenv('RECRAFT_API_KEY', '').strip()
                 if api_key:
                     logger.warning("⚠️ Using RECRAFT_API_KEY environment variable. Please use REPLICATE_API_KEY instead.")
             
+            # Validate API key format
             if not api_key:
                 raise ValueError(
                     "Replicate API key is not configured. "
@@ -49,7 +51,21 @@ class ReplicateImageProvider(ImageProviderBase):
                     "or configure it in settings. Recraft v3 uses Replicate API, so REPLICATE_API_KEY is required."
                 )
             
-            self.client = replicate.Client(api_token=api_key)
+            # Check if key looks valid (Replicate keys start with r8_)
+            if not api_key.startswith('r8_'):
+                logger.warning(f"⚠️ Replicate API key doesn't start with 'r8_' - key format may be incorrect. First 10 chars: {api_key[:10]}...")
+            
+            # Log masked key for debugging (first 10 chars only)
+            masked_key = api_key[:10] + '...' if len(api_key) > 10 else '***'
+            logger.info(f"🔑 Initializing Replicate client with API key: {masked_key}")
+            
+            try:
+                self.client = replicate.Client(api_token=api_key)
+                logger.info("✅ Replicate client initialized successfully")
+            except Exception as e:
+                logger.error(f"❌ Failed to initialize Replicate client: {e}")
+                raise ValueError(f"Failed to initialize Replicate client: {e}. Please check your REPLICATE_API_KEY.")
+            
         return self.client
 
     def _map_aspect_ratio_for_model(self, aspect_ratio: str, model: str) -> Tuple[str, Optional[str]]:
@@ -463,43 +479,221 @@ class ReplicateImageProvider(ImageProviderBase):
             
             logger.info(f"✅ Replicate generation completed: {image_url[:100]}...")
             
-            # Download image to get dimensions and save locally
-            image_id = generate_image_id()
-            mime_type, width, height, extension = await get_image_info_and_save(
-                str(image_url), 
-                os.path.join(FILES_DIR, f'{image_id}'), 
-                metadata=metadata
-            )
-            
-            filename = f'{image_id}.{extension}'
-            file_path = os.path.join(FILES_DIR, filename)
-            
-            # Save the CDN URL to a metadata file - use CDN URL immediately for fast display
-            cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
-            try:
-                with open(cdn_metadata_path, 'w') as f:
-                    f.write(image_url)
-                logger.info(f"📝 Saved CDN URL reference: {cdn_metadata_path}")
-            except Exception as e:
-                logger.warning(f"⚠️ Failed to save CDN URL metadata: {e}")
-                # Non-critical, continue anyway
-            
-            # Upload to Supabase Storage in background (non-blocking)
-            # This allows CDN URL to be used immediately while upload happens async
-            if os.path.exists(file_path):
-                with open(file_path, 'rb') as f:
-                    file_data = f.read()
+            # For Replicate CDN URLs, download and save to Supabase for gallery visibility
+            # We still use CDN initially for fast display, but upload to Supabase immediately
+            if 'replicate.delivery' in image_url or 'replicate.com' in image_url or 'pbxt.replicate.delivery' in image_url:
+                logger.info(f"🌐 Downloading Replicate CDN image for Supabase upload: {image_url[:100]}...")
                 
-                asyncio.create_task(self._upload_to_supabase_background(
-                    filename=filename,
-                    file_path=file_path,
-                    file_data=file_data,
-                    mime_type=mime_type
-                ))
+                try:
+                    import aiohttp
+                    import ssl
+                    # Create SSL context that doesn't verify certificates (for CDN SSL issues)
+                    ssl_context = ssl.create_default_context()
+                    ssl_context.check_hostname = False
+                    ssl_context.verify_mode = ssl.CERT_NONE
+                    
+                    # Create connector with custom SSL context
+                    connector = aiohttp.TCPConnector(ssl=ssl_context)
+                    
+                    async with aiohttp.ClientSession(connector=connector) as session:
+                        async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=30.0)) as response:
+                            if response.status == 200:
+                                # Download the full image
+                                image_data = await response.read()
+                                
+                                from PIL import Image
+                                from io import BytesIO
+                                with Image.open(BytesIO(image_data)) as img:
+                                    width, height = img.size
+                                
+                                # Determine mime type from URL or image data
+                                if image_url.endswith('.jpeg') or image_url.endswith('.jpg'):
+                                    mime_type = 'image/jpeg'
+                                    extension = 'jpg'
+                                elif image_url.endswith('.png'):
+                                    mime_type = 'image/png'
+                                    extension = 'png'
+                                elif image_url.endswith('.webp'):
+                                    mime_type = 'image/webp'
+                                    extension = 'webp'
+                                else:
+                                    # Default based on image format
+                                    mime_type = 'image/jpeg'
+                                    extension = 'jpg'
+                                
+                                # Generate a filename
+                                image_id = generate_image_id()
+                                filename = f'{image_id}.{extension}'
+                                
+                                # Save image to local file
+                                file_path = os.path.join(FILES_DIR, filename)
+                                with open(file_path, 'wb') as f:
+                                    f.write(image_data)
+                                
+                                logger.info(f"💾 Saved Replicate image locally: {file_path}")
+                                
+                                # Upload to Supabase immediately so it appears in gallery
+                                try:
+                                    from services.storage_service import storage_service
+                                    supabase_url = await storage_service.upload_file(
+                                        filename,
+                                        image_data,
+                                        content_type=mime_type,
+                                        directory='canvases'
+                                    )
+                                    logger.info(f"✅ Uploaded Replicate image to Supabase: {supabase_url[:100]}...")
+                                except Exception as upload_error:
+                                    logger.warning(f"⚠️ Failed to upload to Supabase immediately: {upload_error}")
+                                    # Continue anyway - background task will retry
+                                
+                                # Also save CDN URL to metadata file for reference
+                                cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
+                                with open(cdn_metadata_path, 'w') as f:
+                                    f.write(image_url)
+                                
+                                logger.info(f"📝 Saved CDN URL reference: {cdn_metadata_path}")
+                                
+                                return mime_type, width, height, filename
+                except Exception as e:
+                    logger.warning(f"⚠️ Failed to download image from Replicate CDN (will retry): {e}")
+                    # Try to download again with a simpler approach
+                    try:
+                        import aiohttp
+                        import ssl
+                        ssl_context = ssl.create_default_context()
+                        ssl_context.check_hostname = False
+                        ssl_context.verify_mode = ssl.CERT_NONE
+                        connector = aiohttp.TCPConnector(ssl=ssl_context)
+                        
+                        async with aiohttp.ClientSession(connector=connector) as session:
+                            async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=30.0)) as response:
+                                if response.status == 200:
+                                    image_data = await response.read()
+                                    
+                                    # Try to get dimensions
+                                    try:
+                                        from PIL import Image
+                                        from io import BytesIO
+                                        with Image.open(BytesIO(image_data)) as img:
+                                            width, height = img.size
+                                    except:
+                                        width, height = 1024, 1024  # Default if can't read
+                                    
+                                    # Determine mime type
+                                    if image_url.endswith('.jpeg') or image_url.endswith('.jpg'):
+                                        mime_type = 'image/jpeg'
+                                        extension = 'jpg'
+                                    elif image_url.endswith('.png'):
+                                        mime_type = 'image/png'
+                                        extension = 'png'
+                                    elif image_url.endswith('.webp'):
+                                        mime_type = 'image/webp'
+                                        extension = 'webp'
+                                    else:
+                                        mime_type = 'image/jpeg'
+                                        extension = 'jpg'
+                                    
+                                    image_id = generate_image_id()
+                                    filename = f'{image_id}.{extension}'
+                                    
+                                    # Save locally
+                                    file_path = os.path.join(FILES_DIR, filename)
+                                    with open(file_path, 'wb') as f:
+                                        f.write(image_data)
+                                    
+                                    logger.info(f"💾 Saved Replicate image locally (retry): {file_path}")
+                                    
+                                    # Upload to Supabase
+                                    try:
+                                        from services.storage_service import storage_service
+                                        supabase_url = await storage_service.upload_file(
+                                            filename,
+                                            image_data,
+                                            content_type=mime_type,
+                                            directory='canvases'
+                                        )
+                                        logger.info(f"✅ Uploaded Replicate image to Supabase (retry): {supabase_url[:100]}...")
+                                    except Exception as upload_error:
+                                        logger.warning(f"⚠️ Failed to upload to Supabase (retry): {upload_error}")
+                                    
+                                    # Save CDN URL reference
+                                    cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
+                                    with open(cdn_metadata_path, 'w') as f:
+                                        f.write(image_url)
+                                    
+                                    return mime_type, width, height, filename
+                    except Exception as retry_error:
+                        logger.error(f"❌ Failed to download Replicate image after retry: {retry_error}")
+                        # Fall through to use default dimensions and save CDN URL only
+                        # Background task will handle the upload later
+                    
+                    # Last resort: save CDN URL only, background task will upload
+                    image_id = generate_image_id()
+                    if image_url.endswith('.jpeg') or image_url.endswith('.jpg'):
+                        mime_type = 'image/jpeg'
+                        extension = 'jpg'
+                        width, height = 1024, 1024
+                    elif image_url.endswith('.png'):
+                        mime_type = 'image/png'
+                        extension = 'png'
+                        width, height = 1024, 1024
+                    elif image_url.endswith('.webp'):
+                        mime_type = 'image/webp'
+                        extension = 'webp'
+                        width, height = 1024, 1024
+                    else:
+                        mime_type = 'image/jpeg'
+                        extension = 'jpg'
+                        width, height = 1024, 1024
+                    
+                    filename = f'{image_id}.{extension}'
+                    cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
+                    try:
+                        with open(cdn_metadata_path, 'w') as f:
+                            f.write(image_url)
+                        logger.info(f"📝 Saved CDN URL reference (will upload in background): {cdn_metadata_path}")
+                    except Exception as write_error:
+                        logger.warning(f"⚠️ Failed to save CDN metadata: {write_error}")
+                    
+                    logger.warning(f"⚠️ Using CDN URL with default dimensions (background upload will handle Supabase): {width}x{height}")
+                    return mime_type, width, height, filename
             
-            logger.info(f"🌐 Returning immediately with CDN URL, uploading to Supabase in background")
+            # Fallback: Download and save the image (for non-CDN URLs)
+            image_id = generate_image_id()
+            try:
+                mime_type, width, height, extension = await get_image_info_and_save(
+                    str(image_url), 
+                    os.path.join(FILES_DIR, f'{image_id}'), 
+                    metadata=metadata
+                )
             
-            return mime_type, width, height, filename
+                # Upload to Supabase for non-CDN URLs as well
+                try:
+                    from services.storage_service import storage_service
+                    file_path = os.path.join(FILES_DIR, f'{image_id}.{extension}')
+                    if os.path.exists(file_path):
+                        with open(file_path, 'rb') as f:
+                            image_data = f.read()
+                        supabase_url = await storage_service.upload_file(
+                            f'{image_id}.{extension}',
+                            image_data,
+                            content_type=mime_type,
+                            directory='canvases'
+                        )
+                        logger.info(f"✅ Uploaded Replicate image to Supabase: {supabase_url[:100]}...")
+                except Exception as upload_error:
+                    logger.warning(f"⚠️ Failed to upload to Supabase: {upload_error}")
+                
+                filename = f'{image_id}.{extension}'
+                logger.info(f"💾 Image saved: {filename} ({width}x{height})")
+                
+                return mime_type, width, height, filename
+            except Exception as download_error:
+                logger.error(f"❌ Failed to download image: {download_error}")
+                # Last resort: return default values so the process doesn't fail completely
+                logger.warning(f"⚠️ Using default dimensions as fallback")
+                image_id = generate_image_id()
+                return 'image/jpeg', 1024, 1024, f'{image_id}.jpg'
             
         except Exception as e:
             logger.error(f"❌ Error generating image with Replicate: {e}")

@@ -137,10 +137,13 @@ class ComfyUIProvider(ImageProviderBase, provider_name="comfyui"):
             print("🦄image execution outputs", execution.outputs)
             url = execution.outputs[0]
 
+            # Get metadata from kwargs to pass to get_image_info_and_save
+            metadata = kwargs.get('metadata', {})
+            
             # Save the image
             image_id = generate_image_id()
             mime_type, width, height, extension = await get_image_info_and_save(
-                url, os.path.join(FILES_DIR, f"{image_id}")
+                url, os.path.join(FILES_DIR, f"{image_id}"), metadata=metadata
             )
             filename = f"{image_id}.{extension}"
             return mime_type, width, height, filename
@@ -190,10 +193,13 @@ class ComfyUIWorkflowProvider(ImageProviderBase, provider_name="comfyui_workflow
 
             url = execution.outputs[0]
 
+            # Get metadata from kwargs to pass to get_image_info_and_save
+            metadata = kwargs.get('metadata', {})
+            
             # Save the image
             image_id = generate_image_id()
             mime_type, width, height, extension = await get_image_info_and_save(
-                url, os.path.join(FILES_DIR, f"{image_id}")
+                url, os.path.join(FILES_DIR, f"{image_id}"), metadata=metadata
             )
 
             filename = f"{image_id}.{extension}"
