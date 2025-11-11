@@ -1,0 +1,153 @@
+name: Build and deploy to production environment
+
+on:
+  workflow_dispatch:
+
+env:
+  SERVICE_NAME: ${{ vars.SERVICE_NAME }}
+  SHOULD_EXPOSE: ${{ vars.SHOULD_EXPOSE }}
+  ENVIRONMENT: prod
+
+permissions:
+  id-token: write # Necessary to authenticate to AWS using OIDC
+  contents: write # Necessary to push tags
+  actions: read # Necessary to check workflow status
+
+jobs:
+  wait_for_infrastructure:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for running infrastructure workflows
+        run: |
+          echo "Checking for running infrastructure workflows..."
+          echo "Current commit SHA: ${{ github.sha }}"
+          
+          # Check for running plan_infrastructure workflows for the SAME commit
+          # First, get the workflow ID
+          workflow_id=$(gh api \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            /repos/${{ github.repository }}/actions/workflows \
+            --jq '.workflows[] | select(.path == ".github/workflows/plan_infastructure.yaml") | .id')
+          
+          if [ -z "$workflow_id" ]; then
+            echo "Plan infrastructure workflow not found. Safe to proceed."
+            exit 0
+          fi
+          
+          echo "Found plan_infrastructure workflow with ID: $workflow_id"
+          
+          running_workflows=$(gh api \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            /repos/${{ github.repository }}/actions/workflows/$workflow_id/runs \
+            --jq '.workflow_runs[] | select((.status == "in_progress" or .status == "queued") and .head_sha == "${{ github.sha }}") | .id')
+          
+          if [ -z "$running_workflows" ]; then
+            echo "No infrastructure workflows running for this commit. Safe to proceed."
+            exit 0
+          fi
+          
+          echo "Found running infrastructure workflow(s) for this commit. Waiting for completion..."
+          echo "This ensures production deployment uses the latest infrastructure settings."
+          
+          # Wait for all running workflows to complete
+          for workflow_id in $running_workflows; do
+            echo "Waiting for workflow run #$workflow_id (commit: ${{ github.sha }})..."
+            
+            while true; do
+              status=$(gh api \
+                -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                /repos/${{ github.repository }}/actions/runs/$workflow_id \
+                --jq '.status')
+              
+              if [ "$status" = "completed" ]; then
+                conclusion=$(gh api \
+                  -H "Accept: application/vnd.github+json" \
+                  -H "X-GitHub-Api-Version: 2022-11-28" \
+                  /repos/${{ github.repository }}/actions/runs/$workflow_id \
+                  --jq '.conclusion')
+                
+                echo "Infrastructure workflow completed with status: $conclusion"
+                
+                if [ "$conclusion" != "success" ]; then
+                  echo "Infrastructure workflow failed. Aborting production deployment."
+                  echo "Please fix infrastructure issues before deploying to production."
+                  exit 1
+                fi
+                break
+              fi
+              
+              echo "Status: $status - waiting 30 seconds..."
+              sleep 30
+            done
+          done
+          
+          echo "All infrastructure workflows for this commit completed successfully!"
+          echo "Proceeding with production deployment..."
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build_and_tag:
+    needs: wait_for_infrastructure
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0 # Fetches all history for all tags
+
+      - name: Generate tag name
+        id: generate-tag
+        uses: "deriv-ai/shared-pipelines/.github/actions/generate_tag@6871e9fc665bbef9765dc2afdf84eb1b9a80a2bc"
+        with:
+          ENVIRONMENT: ${{ env.ENVIRONMENT }}
+
+      - name: Configure AWS Credentials
+        uses: "deriv-ai/shared-pipelines/.github/actions/configure_aws_credentials@6871e9fc665bbef9765dc2afdf84eb1b9a80a2bc"
+
+      - name: Retrieve secrets
+        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+        continue-on-error: true
+        with:
+          parse-json-secrets: true
+          secret-ids: |
+            deriv-ai/${{ env.ENVIRONMENT }}/${{ env.SERVICE_NAME }}
+
+      - name: Unprefix secrets
+        run: |
+          secret_name_lower="DERIV_AI_PROD_${{ vars.SERVICE_NAME }}"
+          secret_name_upper="${secret_name_lower^^}"
+          secret_name="${secret_name_upper//-/_}"
+          echo $secret_name
+          for variable in $(env | grep "^${secret_name}_" | cut -d= -f1); do
+            value=$(eval echo \${$variable})
+            echo "${variable#${secret_name}_}=${value}" >> $GITHUB_ENV
+          done
+
+      - name: Build and push image
+        id: build-and-push-image
+        uses: "deriv-ai/shared-pipelines/.github/actions/build_and_push_multi_image@6871e9fc665bbef9765dc2afdf84eb1b9a80a2bc"
+        with:
+          ENVIRONMENT: ${{ env.ENVIRONMENT }}
+          TAG: ${{ steps.generate-tag.outputs.tag }}
+          SERVICE_NAME: ${{ env.SERVICE_NAME }}
+
+      - name: Deploy to ECS
+        id: deploy-ecs
+        uses: "deriv-ai/shared-pipelines/.github/actions/deploy_multi_ecs@6871e9fc665bbef9765dc2afdf84eb1b9a80a2bc"
+        timeout-minutes: 15 # when the ECS deployment takes too long, this will fail the job
+        with:
+          ENVIRONMENT: ${{ env.ENVIRONMENT }}
+          IMAGES: ${{ steps.build-and-push-image.outputs.images }}
+          SERVICE_NAME: ${{ env.SERVICE_NAME }}
+
+      - name: Create and push tag
+        env:
+          TAG: ${{ steps.generate-tag.outputs.tag }}
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git tag $TAG
+          git push origin $TAG
