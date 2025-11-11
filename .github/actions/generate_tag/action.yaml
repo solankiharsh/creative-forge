@@ -1,0 +1,51 @@
+name: Generate Tag
+description: Generates a tag for the current day and revision with the format dev_VYYYYMMDD_REVISION for development and prod_VYYYYMMDD_REVISION for production
+
+inputs:
+  ENVIRONMENT:
+    description: "Environment to generate tag for (dev / prod)"
+    required: true
+
+outputs:
+  tag:
+    description: "Generated tag"
+    value: ${{ steps.generate-tag.outputs.tag }}
+
+runs:
+  using: composite
+  steps:
+    - name: Generate Tag
+      id: generate-tag
+      shell: bash
+      run: |
+        # Get current date in YYYYMMDD format
+        DATE=$(date '+%Y%m%d')
+
+        # Create the base tag prefix based on environment
+        if [ "${{ inputs.ENVIRONMENT }}" = "prod" ]; then
+          TAG_PREFIX="prod_V${DATE}_"
+        else
+          TAG_PREFIX="dev_V${DATE}_"
+        fi
+
+        # Pull all tags
+        git fetch --tags
+
+        # Find all existing tags for today and get the highest revision
+        LATEST_TAG=$(git tag | grep "^${TAG_PREFIX}" | sort -V | tail -n 1 || echo "")
+
+        if [ -z "$LATEST_TAG" ]; then
+          # No tags exist for today, start with revision 0
+          REVISION=0
+        else
+          # Extract the revision number and increment
+          CURRENT_REVISION=$(echo $LATEST_TAG | sed "s/${TAG_PREFIX}//")
+          REVISION=$((CURRENT_REVISION + 1))
+        fi
+
+        # Create the new tag name
+        NEW_TAG="${TAG_PREFIX}${REVISION}"
+
+        # Output the tag for use in later steps
+        echo "tag=$NEW_TAG" >> $GITHUB_OUTPUT
+        echo "Generated tag: $NEW_TAG"

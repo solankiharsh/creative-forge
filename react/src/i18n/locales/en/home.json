@@ -1,0 +1,57 @@
+{
+  "title": "AI-powered digital experiences that convert quickly",
+  "subtitle": "Create content fast. Personalize with ease. Test, analyze, and repeat. Then scale it all with AI.",
+  "hero": {
+    "tagline": "Everything you need to create, all in One",
+    "description": "AI-powered and best-in-class (4x and counting)"
+  },
+  "aiAgents": {
+    "title": "Ready, set, scale: Meet your AI agents",
+    "subtitle": "Ideate with Creative Forge AI",
+    "description": "Optimize every part of your creative experience",
+    "features": "Launch campaigns with ease. Never run out of creative ideas. Get meaningful insights with the click of a button. All with the power of AI.",
+    "imageGenerator": {
+      "title": "Image Generator Agent",
+      "description": "Create stunning visuals with GPT Image 1, Imagen 4, and Recraft v3",
+      "status": "Active"
+    },
+    "videoGenerator": {
+      "title": "Video Generator Agent",
+      "description": "Transform ideas into motion with Google Veo3",
+      "status": "Active"
+    },
+    "designAgent": {
+      "title": "Design Agent",
+      "description": "Generate 3D fintech icons and creative assets",
+      "status": "Active"
+    },
+    "comfyuiAgent": {
+      "title": "ComfyUI Agent",
+      "description": "Advanced image modification and workflow automation",
+      "status": "Active"
+    }
+  },
+  "dataDriven": {
+    "title": "Ditch that 'gut-feel'",
+    "description": "As a creator and marketer, start using 'data-driven' creation and see your team scale content and campaigns while delivering real ROI.",
+    "metric": "35%",
+    "metricLabel": "increase in creative impact"
+  },
+  "contentOrchestration": {
+    "title": "Content and experiences that do everything but disappoint",
+    "subtitle": "Accelerate the entire creative supply chain",
+    "description": "Plan, create, and publish high-quality experiences with AI-powered tools fit for you. Generate on-brand content, automate tedious tasks, and impress every customer.",
+    "cta": "Discover Content Orchestration"
+  },
+  "aiWorkforce": {
+    "title": "Did we mention AI?",
+    "subtitle": "Meet Creative Forge AI: your infinite creative workforce",
+    "description": "Powered by specialized AI agents, Creative Forge is always in-context to your brand, connected across your workflows, and able to take proactive action against complex creative requests.",
+    "cta": "Discover how to make your 'wow'"
+  },
+  "allProjects": "All Projects",
+  "noCanvases": "No canvases yet",
+  "newCanvas": "Untitled",
+  "startCreating": "Start Creating",
+  "seeAllFeatures": "See all features"
+}

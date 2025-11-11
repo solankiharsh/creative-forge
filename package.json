@@ -1,0 +1,28 @@
+{
+  "name": "creative-forge",
+  "version": "1.0.30",
+  "description": "AI design agent web application",
+  "author": "Harsh Solanki",
+  "scripts": {
+    "dev:react": "cd react && npm run dev",
+    "dev:backend": "cd server && python3 main.py",
+    "dev": "concurrently \"npm run dev:react\" \"npm run dev:backend\"",
+    "build:react": "cd react && npm run build",
+    "start:backend": "cd server && python3 main.py",
+    "test": "echo \"Tests not configured yet\""
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.4",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.3"
+  },
+  "dependencies": {
+    "@google/gemini-cli-core": "^0.1.9",
+    "7zip-min": "^2.1.0",
+    "got": "11.8.6",
+    "os-proxy-config": "^1.1.2",
+    "playwright": "^1.52.0",
+    "playwright-extra": "^4.3.6",
+    "playwright-extra-plugin-stealth": "^0.0.1"
+  }
+}

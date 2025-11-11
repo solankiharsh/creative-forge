@@ -1,0 +1,56 @@
+name: Get latest image URI and tag
+description: Retrieves the latest image URI and tag for development and production
+
+inputs:
+  SERVICE_NAME:
+    description: "Name of the service"
+    required: true
+  ENVIRONMENT:
+    description: "Environment to get the image for (dev / prod)"
+    required: true
+
+outputs:
+  IMAGE:
+    description: "Image URI, defaults to public.ecr.aws/docker/library/httpd:latest"
+    value: ${{ steps.get-image.outputs.image }}
+
+runs:
+  using: composite
+  steps:
+    - name: Get the latest image tag
+      id: get-image
+      shell: bash
+      run: |
+        REPO_NAME="deriv-ai/${{ inputs.ENVIRONMENT }}/${{ inputs.SERVICE_NAME }}"
+        if aws ecr describe-repositories --repository-names "$REPO_NAME" > /dev/null 2>&1; then
+          echo "Repository $REPO_NAME exists."
+
+          URI=$(aws ecr describe-repositories --repository-names "$REPO_NAME" \
+            --query 'repositories[0].repositoryUri' --output text)
+
+          get_latest_tag() {
+            prefix=$1
+            aws ecr describe-images --repository-name "$REPO_NAME" \
+              --query "reverse(sort_by(imageDetails[?imageTags && length(imageTags) > \`0\` && starts_with(imageTags[0], \`${prefix}\`)], &imagePushedAt))[0].imageTags[0]" \
+              --output text
+          }
+
+          if [ "${{ inputs.ENVIRONMENT }}" = "prod" ]; then
+            TAG_PREFIX="prod_"
+          else
+            TAG_PREFIX="dev_"
+          fi
+
+          TAG=$(get_latest_tag "${TAG_PREFIX}")
+
+          if [[ -z "$TAG" || "$TAG" == "None" ]]; then
+            echo "No ${TAG_PREFIX} tag found, using default image"
+            echo "image=public.ecr.aws/docker/library/httpd:latest" >> $GITHUB_OUTPUT
+          else
+            echo "image=${URI}:${TAG}" >> $GITHUB_OUTPUT
+          fi
+
+        else
+          echo "Repository $REPO_NAME does not exist, using default images"
+          echo "image=public.ecr.aws/docker/library/httpd:latest" >> $GITHUB_OUTPUT
+        fi
