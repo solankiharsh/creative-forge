@@ -278,9 +278,9 @@ async def save_image_to_canvas(
             try:
                 file_exists = await storage_service.file_exists(f"canvases/{filename}")
                 if file_exists:
-                    url = storage_service.get_public_url(f"canvases/{filename}")
+                    url = await storage_service.get_public_url(f"canvases/{filename}")
                     # Verify it's actually a Supabase URL, not a localhost fallback
-                    if url and (url.startswith('http://localhost') or url.startswith('http://127.0.0.1')):
+                    if url and isinstance(url, str) and (url.startswith('http://localhost') or url.startswith('http://127.0.0.1')):
                         # get_public_url returned a localhost fallback, so file doesn't actually exist in Supabase
                         print(f"⚠️ File not actually in Supabase Storage (got localhost fallback), will upload")
                         url = None

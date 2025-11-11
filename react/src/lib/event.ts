@@ -63,6 +63,7 @@ export type TEvents = {
   'Socket::Session::ImageGenerated': ISocket.SessionImageGeneratedEvent
   'Socket::Session::ImageGenerationProgress': {
     type: 'image_generation_progress';
+    session_id?: string;
     data: {
       prompt?: string;
       aspect_ratio?: string;

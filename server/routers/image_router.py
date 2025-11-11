@@ -244,7 +244,7 @@ async def get_file(file_id: str):
         logger.debug(f'🦄get_file file_id: {file_id} (DEV/PROD - Enhanced)')
         
         try:
-            return enhanced_file_service.serve_file(file_id)
+            return await enhanced_file_service.serve_file(file_id)
         except HTTPException:
             raise
         except Exception as e:
