@@ -29,6 +29,7 @@ locals {
   images = jsondecode(var.images)
   # TODO put secret arn here
   secret_arn = ""
+  # Test change to trigger plan_infastructure workflow
 }
 
 # replace with real name
