@@ -25,8 +25,8 @@ permissions:
 
 jobs:
   check_environment:
-    # Skip if PR is closed or merged
-    if: github.event_name != 'pull_request' || github.event.pull_request.state == 'open'
+    # Skip only if PR action is 'closed' (when PR is closed/merged)
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     outputs:
       has_dev: ${{ steps.set-outputs.outputs.has_dev }}
