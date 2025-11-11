@@ -515,48 +515,70 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 return
               }
               toolCall.function.arguments += data.text
-
-              // Extract prompt and aspect_ratio from arguments immediately if it's an image generation tool
-              try {
-                const fullArgs = toolCall.function.arguments
-                // Try to parse the full arguments (might be incomplete JSON)
-                let args: any = {}
-                try {
-                  args = JSON.parse(fullArgs)
-                } catch (e) {
-                  // If incomplete JSON, try to extract fields manually
-                  const promptMatch = fullArgs.match(/"prompt"\s*:\s*"([^"]*)"/)
-                  const aspectMatch = fullArgs.match(/"aspect_ratio"\s*:\s*"([^"]*)"/)
-                  if (promptMatch) args.prompt = promptMatch[1]
-                  if (aspectMatch) args.aspect_ratio = aspectMatch[1]
-                }
-
-                const name = toolCall.function.name
-                if ((name.includes('image') || name.includes('generate')) && (args.prompt || args.aspect_ratio)) {
-                  setImageGenerationProgress((prev) => ({
-                    ...prev,
-                    [data.id]: {
-                      prompt: args.prompt ?? prev[data.id]?.prompt,
-                      aspect_ratio: args.aspect_ratio ?? prev[data.id]?.aspect_ratio,
-                      model: prev[data.id]?.model,
-                      provider: prev[data.id]?.provider,
-                      status: prev[data.id]?.status || 'starting',
-                      progress: prev[data.id]?.progress || 0,
-                    },
-                  }))
-                  console.log('📝 Extracted prompt/aspect_ratio from tool call arguments:', {
-                    toolCallId: data.id,
-                    prompt: args.prompt,
-                    aspect_ratio: args.aspect_ratio,
-                  })
-                }
-              } catch (e) {
-                // Arguments might be incomplete, that's okay
-              }
             }
           }
         })
       )
+
+      // Extract prompt and aspect_ratio from arguments immediately if it's an image generation tool
+      // Do this OUTSIDE of produce() since we're calling another state setter
+      try {
+        // Find the tool call in the current messages state to get the updated arguments
+        setMessages((currentMessages) => {
+          const lastMessage = currentMessages.find(
+            (m) =>
+              m.role === 'assistant' &&
+              m.tool_calls &&
+              m.tool_calls.find((t) => t.id == data.id)
+          ) as AssistantMessage
+
+          if (lastMessage) {
+            const toolCall = lastMessage.tool_calls!.find(
+              (t) => t.id == data.id
+            )
+            if (toolCall) {
+              const fullArgs = toolCall.function.arguments
+              // Try to parse the full arguments (might be incomplete JSON)
+              let args: any = {}
+              try {
+                args = JSON.parse(fullArgs)
+              } catch (e) {
+                // If incomplete JSON, try to extract fields manually
+                const promptMatch = fullArgs.match(/"prompt"\s*:\s*"([^"]*)"/)
+                const aspectMatch = fullArgs.match(/"aspect_ratio"\s*:\s*"([^"]*)"/)
+                if (promptMatch) args.prompt = promptMatch[1]
+                if (aspectMatch) args.aspect_ratio = aspectMatch[1]
+              }
+
+              const name = toolCall.function.name
+              if ((name.includes('image') || name.includes('generate')) && (args.prompt || args.aspect_ratio)) {
+                const toolCallId = toolCall.id
+                setImageGenerationProgress((prev) => ({
+                  ...prev,
+                  [toolCallId]: {
+                    prompt: args.prompt ?? prev[toolCallId]?.prompt,
+                    aspect_ratio: args.aspect_ratio ?? prev[toolCallId]?.aspect_ratio,
+                    model: prev[toolCallId]?.model,
+                    provider: prev[toolCallId]?.provider,
+                    status: prev[toolCallId]?.status || 'starting',
+                    progress: prev[toolCallId]?.progress || 0,
+                  },
+                }))
+                console.log('📝 Extracted prompt/aspect_ratio from tool call arguments:', {
+                  toolCallId: toolCallId,
+                  prompt: args.prompt,
+                  aspect_ratio: args.aspect_ratio,
+                })
+              }
+            }
+          }
+          return currentMessages
+        })
+      } catch (e) {
+        // Arguments might be incomplete, that's okay
+        console.warn('⚠️ Failed to extract image generation metadata from tool call arguments:', e)
+      }
+
       scrollToBottom()
     },
     [sessionId, scrollToBottom, pendingToolConfirmations]
@@ -707,10 +729,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           if (imageToolCall) {
             console.log('📝 Found image tool call:', imageToolCall.id, imageToolCall.function.name)
             console.log('📝 Progress data:', {
-              prompt: data.data.prompt,
-              aspect_ratio: data.data.aspect_ratio,
-              model: data.data.model,
-              provider: data.data.provider,
+              prompt: progressData.prompt,
+              aspect_ratio: progressData.aspect_ratio,
+              model: progressData.model,
+              provider: progressData.provider,
             })
 
             // Store progress metadata for this tool call
@@ -719,12 +741,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               const updated = {
                 ...prev,
                 [imageToolCall.id]: {
-                  prompt: data.data.prompt ?? prev[imageToolCall.id]?.prompt,
-                  aspect_ratio: data.data.aspect_ratio ?? prev[imageToolCall.id]?.aspect_ratio,
-                  model: data.data.model ?? prev[imageToolCall.id]?.model,
-                  provider: data.data.provider ?? prev[imageToolCall.id]?.provider,
-                  status: data.data.status ?? prev[imageToolCall.id]?.status,
-                  progress: data.data.progress ?? prev[imageToolCall.id]?.progress,
+                  prompt: progressData.prompt ?? prev[imageToolCall.id]?.prompt,
+                  aspect_ratio: progressData.aspect_ratio ?? prev[imageToolCall.id]?.aspect_ratio,
+                  model: progressData.model ?? prev[imageToolCall.id]?.model,
+                  provider: progressData.provider ?? prev[imageToolCall.id]?.provider,
+                  status: progressData.status ?? prev[imageToolCall.id]?.status,
+                  progress: progressData.progress ?? prev[imageToolCall.id]?.progress,
                 },
               }
               console.log('💾 Updated imageGenerationProgress:', updated)
@@ -742,7 +764,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
       // Clear pending when generation is completed (after storing metadata)
       // But preserve the metadata so it stays visible in the purple component
-      if (data.data.status === 'completed' || data.data.progress === 100) {
+      if (progressData.status === 'completed' || progressData.progress === 100) {
         console.log('✅ Image generation completed, clearing pending state')
         setPending(false)
         // Metadata is already stored above, so it will persist in the UI
@@ -771,14 +793,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }
 
       setPending(false)
-        setMessagesWithLogging(
-          produce((prev) => {
-            const lastMsg = prev.at(-1)
-            if (lastMsg && (lastMsg as any).isThinking) {
-              prev.pop()
-            }
-          })
-        )
+      setMessagesWithLogging(
+        produce((prev) => {
+          const lastMsg = prev.at(-1)
+          if (lastMsg && (lastMsg as any).isThinking) {
+            prev.pop()
+          }
+        })
+      )
       scrollToBottom()
 
       // after chat is done, update balance

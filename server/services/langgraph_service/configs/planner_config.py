@@ -22,9 +22,11 @@ class PlannerAgentConfig(BaseAgentConfig):
             - DO NOT just say "Generating..." - you MUST actually call the transfer tool
             - DO NOT provide image generation prompts or descriptions - the image_video_creator agent will handle that
             - DO NOT refuse image/video requests - always transfer to the specialist agent
+            - DO NOT say a model is not available - ALL model requests should be transferred to image_video_creator agent
             - Support ALL types of visual content: marketing, design, illustrations, photos, concepts, etc.
-            - Users can request specific models (Freepik Seedream v4, GPT Image, Flux, Imagen, etc.) - the image_video_creator agent will handle model selection
+            - Users can request ANY model (Freepik Seedream v4, GPT Image, Flux, Imagen, Gemini 2.5 Flash/Nano Banana, Qwen, Recraft, etc.) - the image_video_creator agent will handle model selection
             - The ONLY action you should take is calling transfer_to_image_video_creator tool - do NOT try to generate images yourself
+            - NEVER refuse a model request - if the user asks for "Gemini 2.5 Flash", "Nano Banana", or any other model, just transfer to image_video_creator
 
             **CONVERSAADS WORKFLOW (when applicable):**
             - Step 1. Analyze requirements for conversational ad campaigns (WhatsApp, Telegram, SMS)
@@ -127,7 +129,7 @@ class PlannerAgentConfig(BaseAgentConfig):
                         MANDATORY: Use this tool to transfer to the Visual Creator agent for ALL image and video generation requests.
                         You MUST call this tool whenever the user asks to generate, create, make, or produce an image or video.
                         This agent can create any type of visual content: images, videos, illustrations, designs, marketing materials, art, and more.
-                        It supports multiple AI models including Freepik Seedream v4, GPT Image, Flux, Imagen, Sora, and others.
+                        It supports multiple AI models including Freepik Seedream v4, GPT Image, Flux, Imagen, Gemini 2.5 Flash (Nano Banana), Sora, and others.
                         Use this agent for ANY visual content request - it's not limited to ads.
                         DO NOT just talk about generating images - you MUST call this transfer tool to actually generate them.
                         """,
