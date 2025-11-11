@@ -146,7 +146,6 @@ jobs:
         id: init
         env:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
-          GIT_SSH_COMMAND: "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
         run: |
           # Setup SSH
           mkdir -p ~/.ssh
@@ -157,15 +156,27 @@ jobs:
           ssh-keyscan github.com >> ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
           
+          # Configure SSH config to use the key for github.com
+          cat >> ~/.ssh/config << EOF
+          Host github.com
+            HostName github.com
+            User git
+            IdentityFile $(pwd)/github_deriv_tf_module.pem
+            StrictHostKeyChecking no
+            IdentitiesOnly yes
+          EOF
+          chmod 600 ~/.ssh/config
+          
           # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
           
-          # Configure git to use SSH with the key
-          export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no -F /dev/null -o IdentityFile=$(pwd)/github_deriv_tf_module.pem"
+          # Configure git to use SSH with the key (Terraform uses git internally)
+          export GIT_SSH_COMMAND="ssh -F ~/.ssh/config"
           
-          # Test SSH connection
+          # Test SSH connection and repository access
           ssh -T git@github.com || true
+          git ls-remote git@github.com:deriv-ai/shared-pipelines.git || echo "⚠️ Cannot access shared-pipelines repository"
 
           terraform init -backend-config="key=state/dev/$SERVICE_NAME"
 
@@ -256,7 +267,6 @@ jobs:
         id: init
         env:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
-          GIT_SSH_COMMAND: "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
         run: |
           # Setup SSH
           mkdir -p ~/.ssh
@@ -267,15 +277,27 @@ jobs:
           ssh-keyscan github.com >> ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
           
+          # Configure SSH config to use the key for github.com
+          cat >> ~/.ssh/config << EOF
+          Host github.com
+            HostName github.com
+            User git
+            IdentityFile $(pwd)/github_deriv_tf_module.pem
+            StrictHostKeyChecking no
+            IdentitiesOnly yes
+          EOF
+          chmod 600 ~/.ssh/config
+          
           # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
           
-          # Configure git to use SSH with the key
-          export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no -F /dev/null -o IdentityFile=$(pwd)/github_deriv_tf_module.pem"
+          # Configure git to use SSH with the key (Terraform uses git internally)
+          export GIT_SSH_COMMAND="ssh -F ~/.ssh/config"
           
-          # Test SSH connection
+          # Test SSH connection and repository access
           ssh -T git@github.com || true
+          git ls-remote git@github.com:deriv-ai/shared-pipelines.git || echo "⚠️ Cannot access shared-pipelines repository"
 
           terraform init -backend-config="key=state/prod/$SERVICE_NAME"
 
@@ -368,15 +390,27 @@ jobs:
           ssh-keyscan github.com >> ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
           
+          # Configure SSH config to use the key for github.com
+          cat >> ~/.ssh/config << EOF
+          Host github.com
+            HostName github.com
+            User git
+            IdentityFile $(pwd)/github_deriv_tf_module.pem
+            StrictHostKeyChecking no
+            IdentitiesOnly yes
+          EOF
+          chmod 600 ~/.ssh/config
+          
           # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
           
           # Configure git to use SSH with the key (Terraform uses git internally)
-          export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no -F /dev/null -o IdentityFile=$(pwd)/github_deriv_tf_module.pem"
+          export GIT_SSH_COMMAND="ssh -F ~/.ssh/config"
           
-          # Test SSH connection
+          # Test SSH connection and repository access
           ssh -T git@github.com || true
+          git ls-remote git@github.com:deriv-ai/shared-pipelines.git || echo "⚠️ Cannot access shared-pipelines repository"
 
           terraform init -backend-config="key=state/dev/$SERVICE_NAME"
 
@@ -436,15 +470,27 @@ jobs:
           ssh-keyscan github.com >> ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
           
+          # Configure SSH config to use the key for github.com
+          cat >> ~/.ssh/config << EOF
+          Host github.com
+            HostName github.com
+            User git
+            IdentityFile $(pwd)/github_deriv_tf_module.pem
+            StrictHostKeyChecking no
+            IdentitiesOnly yes
+          EOF
+          chmod 600 ~/.ssh/config
+          
           # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
           
           # Configure git to use SSH with the key (Terraform uses git internally)
-          export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no -F /dev/null -o IdentityFile=$(pwd)/github_deriv_tf_module.pem"
+          export GIT_SSH_COMMAND="ssh -F ~/.ssh/config"
           
-          # Test SSH connection
+          # Test SSH connection and repository access
           ssh -T git@github.com || true
+          git ls-remote git@github.com:deriv-ai/shared-pipelines.git || echo "⚠️ Cannot access shared-pipelines repository"
 
           terraform init -backend-config="key=state/prod/$SERVICE_NAME"
 
