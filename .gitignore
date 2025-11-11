@@ -1,9 +1,66 @@
-# Environments
+# Environments - NEVER COMMIT THESE!
 .env
 .env.*
+.env.local
+.env.*.local
+*.env
+*.env.*
+*backup.env
+.env.*backup*
+react/.env
+react/.env.local
+server/.env
+server/.env.local
+server/migration_env/
+cleanup_downloads/
+# Sensitive files that might contain secrets
+**/secrets.*
+**/*secret*
+**/*password*
+**/*credentials*
+
+# Backup files
+*.backup
+*.backup_*
+*_backup
+*_backup.*
+*.bak
+*.old
 .venv
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+server/logs/
+node_modules/
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ignore all dist/ folders
+dist/
+# Allow react/dist/ by also un-ignoring the parent
+!react/
+!react/dist/
+
+build
+.DS_Store
+docs/
+# User data
+user_data/
+
+.continue
+
+# Configuration files (may contain sensitive data)
+server/user_data/config.toml
+server/user_data/settings.json
+local_data/
+# Test files with secrets
+test_site_sense*.py
+test_scripts/
+tasks/
+*.log
+scripts/
+docs/scripts/

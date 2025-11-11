@@ -1,0 +1,184 @@
+name: Create new repository
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository_name:
+        description: "Name of the new repository"
+        required: true
+      should_expose:
+        description: "Whether the service should be exposed, i.e. it has a frontend UI"
+        required: true
+        default: "false"
+      service_to_migrate:
+        description: "The service to migrate to the new repository from regentmarkets/deriv-ai"
+        required: false
+        default: ""
+      secrets:
+        description: "Secrets to be passed to the new repository"
+        required: false
+        default: ""
+
+env:
+  REGENTMARKETS_REPOSITORY_URI: "regentmarkets/deriv-ai"
+
+jobs:
+  create_repository:
+    name: Terraform Apply
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./terraform/github_repository
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: 1.5.6 # or your preferred version
+
+      - name: Check if repository already exists
+        env:
+          GITHUB_TOKEN: ${{ secrets.TF_GITHUB_REPOSITORY_WRITE }}
+          REPO_NAME: ${{ github.event.inputs.repository_name }}
+          OWNER: "deriv-ai"
+        run: |
+          echo "Checking if repository '${OWNER}/${REPO_NAME}' exists..."
+          status_code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Authorization: token $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github.v3+json" \
+            "https://api.github.com/repos/${OWNER}/${REPO_NAME}")
+          if [ "$status_code" == "200" ]; then
+            echo "Repository ${OWNER}/${REPO_NAME} already exists."
+            exit 1
+          elif [ "$status_code" == "404" ]; then
+            echo "Repository does not exist. Proceeding with Terraform."
+          else
+            echo "Unexpected response from GitHub API: HTTP $status_code"
+            exit 1
+          fi
+      - name: Validate repository name input format
+        env:
+          REPO_NAME: ${{ github.event.inputs.repository_name }}
+        run: |
+          echo "Validating repository name input '$REPO_NAME'..."
+          if [[ ! "$REPO_NAME" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "ERROR: repository_name must only contain lowercase letters, digits, and dashes (-). No spaces or other characters allowed."
+            echo "Example valid format: my-test-app"
+            exit 1
+          fi
+          echo "repository_name format is valid."
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform validate
+        id: validate
+        run: terraform validate
+
+      - name: Terraform Apply
+        env:
+          GITHUB_ORGANIZATION: "deriv-ai"
+          GITHUB_OWNER: "deriv-ai"
+          TF_DEBUG: true
+          REPO_NAME: ${{ github.event.inputs.repository_name }}
+          SHOULD_EXPOSE: ${{ github.event.inputs.should_expose }}
+          TF_GITHUB_TOKEN: ${{ secrets.TF_GITHUB_REPOSITORY_WRITE }}
+        run: terraform apply -auto-approve -var="github_token=$TF_GITHUB_TOKEN" -var="github_owner=deriv-ai" -var="repository_name=$REPO_NAME" -var="service_name=$REPO_NAME" -var="should_expose=$SHOULD_EXPOSE"
+  create_pull_request:
+    name: Create Pull Request
+    needs: create_repository
+    runs-on: ubuntu-latest
+    if: github.event.inputs.service_to_migrate != ''
+    steps:
+      - name: Check out source repository
+        uses: actions/checkout@v3
+        with:
+          repository: ${{ env.REGENTMARKETS_REPOSITORY_URI }}
+          path: source-repo
+          token: ${{ secrets.TF_GITHUB_REPOSITORY_WRITE }}
+
+      - name: Check out target repository
+        uses: actions/checkout@v3
+        with:
+          repository: deriv-ai/${{ github.event.inputs.repository_name }}
+          path: target-repo
+          token: ${{ secrets.TF_GITHUB_REPOSITORY_WRITE }}
+
+      - name: Copy files from source to target
+        env:
+          SERVICE_TO_MIGRATE: ${{ github.event.inputs.service_to_migrate }}
+        run: |
+          # Copy everything from cs-summarizer folder to target repo root
+          cp -R source-repo/$SERVICE_TO_MIGRATE/* target-repo/
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.TF_GITHUB_REPOSITORY_WRITE }}
+          path: target-repo
+          commit-message: "feat: migrate codebase from regentmarkets deriv-ai repository to current repository"
+          branch: "feat/init"
+          base: "dev"
+          delete-branch: true
+          title: "Migrate codebase regentmarkets/deriv-ai/${{ github.event.inputs.service_to_migrate }} to current repository"
+          body: |
+            Migrated codebase from `regentmarkets/deriv-ai/${{ github.event.inputs.service_to_migrate }}` to current repository.
+            Once this pull request is merged, it will trigger a development deployment of the service.
+          draft: false
+
+  create_secrets:
+    name: Create Secrets
+    runs-on: ubuntu-latest
+    needs: create_pull_request
+    if: github.event.inputs.secrets != ''
+    steps:
+      - name: Create secrets
+        run: |
+          aws secretsmanager create-secret --name deriv-ai/${GITHUB_REPOSITORY_NAME} --secret-string "${{ github.event.inputs.secrets }}"
+
+  setup_infastructure:
+    name: Setup Infastructure
+    runs-on: ubuntu-latest
+    needs: create_secrets
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v3
+        with:
+          repository: deriv-ai/${{ github.event.inputs.repository_name }}
+          token: ${{ secrets.TF_GITHUB_REPOSITORY_WRITE }}
+
+      - name: Check docker-compose.yml exists
+        run: |
+          if [ ! -f "docker-compose.yml" ]; then
+            echo "ERROR: docker-compose.yml does not exist in the repository."
+            exit 1
+          fi
+
+      - name: Generate Terraform files for development/production environment
+        run: |
+          docker pull terraform-agent:latest
+          docker run -e OPENAI_API_KEY=${{ secrets.TERRAFORM_AGENT_OPENAI_API_KEY }} terraform-agent:latest "<terraform>$(cat deployment/terraform/dev/main.tf)</terraform>\n<docker-compose>$(cat docker-compose.yml)</docker-compose><aws_secrets_arn>${{ github.event.inputs.aws_secrets_arn }}</aws_secrets_arn>" > deployment/terraform/dev/main.tf
+          docker run -e OPENAI_API_KEY=${{ secrets.TERRAFORM_AGENT_OPENAI_API_KEY }} terraform-agent:latest "<terraform>$(cat deployment/terraform/prod/main.tf)</terraform>\n<docker-compose>$(cat docker-compose.yml)</docker-compose><aws_secrets_arn>${{ github.event.inputs.aws_secrets_arn }}</aws_secrets_arn>" > deployment/terraform/prod/main.tf
+
+      - name: Configure AWS Credentials
+        uses: "deriv-ai/shared-pipelines/.github/actions/configure_aws_credentials@refactor"
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: 1.3.0
+
+      - name: Terraform init
+        id: init
+        env:
+          DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
+        run: |
+          echo "$DERIV_AI_TF_MODULES_READ" > github_deriv_tf_module.pem
+          chmod 400 github_deriv_tf_module.pem
+          eval $(ssh-agent)
+          ssh-add github_deriv_tf_module.pem
+
+          terraform init -backend-config="key=state/dev/${{ env.SERVICE_NAME }}"

@@ -1,0 +1,27 @@
+# reusable-sonar.yml
+name: Reusable SonarQube Analysis
+
+on:
+  workflow_call:
+    # No need to declare SONAR_TOKEN here when using inherit
+
+jobs:
+  sonarqube:
+    name: SonarQube
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0  
+      - name: Download coverage reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: coverage-reports
+      - name: Download security reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: security-reports
+      - name: SonarQubeScan
+        uses: SonarSource/sonarqube-scan-action@2500896589ef8f7247069a56136f8dc177c27ccf
+        env: 
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

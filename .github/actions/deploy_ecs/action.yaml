@@ -1,0 +1,41 @@
+name: Deploy to ECS
+description: Deploy the tagged image to Amazon ECS
+
+inputs:
+  SERVICE_NAME:
+    description: "Service name"
+    required: true
+  IMAGE:
+    description: "Image to deploy"
+    required: true
+  ENVIRONMENT:
+    description: "Environment to deploy to (dev / prod)"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Download task definition
+      shell: bash
+      run: |
+        aws ecs describe-task-definition --task-definition deriv-ai-${{ inputs.ENVIRONMENT }}-${{ inputs.SERVICE_NAME }}-task-definition --query taskDefinition > task-definition.json
+    - name: Fill in the new image ID in the Amazon ECS task definition
+      id: task-def
+      uses: aws-actions/amazon-ecs-render-task-definition@v1
+      with:
+        task-definition: task-definition.json
+        container-name: ${{ inputs.SERVICE_NAME }}
+        image: ${{ inputs.IMAGE }}
+
+    - name: Get the task definition
+      shell: bash
+      run: |
+        echo "Task definition: ${{ steps.task-def.outputs.task-definition }}"
+        cat task-definition.json
+    - name: Deploy Amazon ECS task definition
+      uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+      with:
+        task-definition: ${{ steps.task-def.outputs.task-definition }}
+        service: ${{ inputs.SERVICE_NAME }}-service
+        cluster: deriv-ai-${{ inputs.ENVIRONMENT }}
+        wait-for-service-stability: true

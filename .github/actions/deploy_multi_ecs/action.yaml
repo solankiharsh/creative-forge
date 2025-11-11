@@ -1,0 +1,76 @@
+name: Deploy to ECS
+description: Deploy multiple containers to Amazon ECS
+
+inputs:
+  SERVICE_NAME:
+    description: "Service name"
+    required: true
+  IMAGES:
+    description: "JSON map of container names to image URIs"
+    required: true
+  ENVIRONMENT:
+    description: "Environment to deploy to (dev / prod)"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Download task definition
+      shell: bash
+      run: |
+        aws ecs describe-task-definition --task-definition deriv-ai-${{ inputs.ENVIRONMENT }}-${{ inputs.SERVICE_NAME }}-task-definition --query taskDefinition > task-definition.json
+
+    - name: Fill in the new image ID in the Amazon ECS task definition
+      id: task-def
+      shell: bash
+      env:
+        IMAGES: ${{ inputs.IMAGES }}
+      run: |
+        # Parse the JSON input
+        images_json=$IMAGES
+        
+        # Function to update task definition (embedded from update-task-definition.sh)
+        update_task_definition() {
+          local TASK_DEFINITION_FILE=$1
+          local CONTAINER_NAME=$2
+          local NEW_IMAGE=$3
+          
+          # Check if the container name exists in the task definition
+          local CONTAINER_COUNT=$(jq --arg name "$CONTAINER_NAME" '.containerDefinitions | map(select(.name == $name)) | length' "$TASK_DEFINITION_FILE")
+          
+          if [ "$CONTAINER_COUNT" -eq 0 ]; then
+            echo "Error: Container name '$CONTAINER_NAME' not found in the task definition."
+            exit 1
+          elif [ "$CONTAINER_COUNT" -gt 1 ]; then
+            echo "Warning: Multiple containers with the name '$CONTAINER_NAME' found. All instances will be updated."
+          fi
+          
+          # Update the image in the task definition
+          jq --arg name "$CONTAINER_NAME" \
+             --arg image "$NEW_IMAGE" \
+             '.containerDefinitions = [.containerDefinitions[] | if .name == $name then .image = $image else . end]' \
+             "$TASK_DEFINITION_FILE" > temp.json && mv temp.json "$TASK_DEFINITION_FILE"
+          
+          echo "Successfully updated image for container '$CONTAINER_NAME' to '$NEW_IMAGE' in $TASK_DEFINITION_FILE"
+          echo "Updated container configuration:"
+          jq --arg name "$CONTAINER_NAME" '.containerDefinitions[] | select(.name == $name)' "$TASK_DEFINITION_FILE"
+        }
+
+        # Extract keys and iterate
+        for container_name in $(echo "$images_json" | jq -r 'keys[]'); do
+          image_tag=$(echo "$images_json" | jq -r --arg name "$container_name" '.[$name]')
+          update_task_definition task-definition.json "$container_name" "$image_tag"
+        done
+
+        # Set the task definition as an output
+        echo "task-definition=task-definition.json" >> $GITHUB_OUTPUT
+
+        cat task-definition.json
+
+    - name: Deploy Amazon ECS task definition
+      uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+      with:
+        task-definition: ${{ steps.task-def.outputs.task-definition }}
+        service: ${{ inputs.SERVICE_NAME }}-service
+        cluster: deriv-ai-${{ inputs.ENVIRONMENT }}
+        wait-for-service-stability: true
