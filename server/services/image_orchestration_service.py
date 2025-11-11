@@ -23,6 +23,8 @@ class ImageOrchestrationService:
     
     def __init__(self):
         self.websocket_service = None
+        # Store generation metadata per session for progress updates
+        self._session_metadata: Dict[str, Dict[str, Any]] = {}
         
     def set_websocket_service(self, websocket_service):
         """Set the websocket service for real-time updates"""
@@ -114,6 +116,8 @@ class ImageOrchestrationService:
             logger.error(f"❌ Image orchestration failed: {e}")
             error_msg = str(e)
             await self._stream_generation_error(session_id, error_msg)
+            # Clear metadata after error
+            self._session_metadata.pop(session_id, None)
             # Don't re-raise - let the caller handle it, but ensure error is sent to frontend
             # This prevents the UI from getting stuck in "thinking" state
             raise e
@@ -159,7 +163,10 @@ class ImageOrchestrationService:
         """Stream generation progress updates with metadata preservation"""
         if not self.websocket_service:
             return
-            
+        
+        # Get stored metadata for this session
+        metadata = self._session_metadata.get(session_id, {})
+        
         try:
             data = {
                 'status': status,
@@ -181,15 +188,21 @@ class ImageOrchestrationService:
             logger.warning(f"⚠️ Failed to stream generation progress: {e}")
     
     async def _stream_generation_error(self, session_id: str, error: str):
-        """Stream generation error - send both progress and error events"""
+        """Stream generation error - send both progress and error events with metadata"""
         if not self.websocket_service:
             return
+        
+        # Get stored metadata for this session
+        metadata = self._session_metadata.get(session_id, {})
             
         try:
             # Send error via image_generation_progress (for UI updates)
             await self.websocket_service(session_id, {
                 'type': 'image_generation_progress',
                 'data': {
+                    'prompt': metadata.get('prompt'),
+                    'aspect_ratio': metadata.get('aspect_ratio'),
+                    'model': metadata.get('model'),
                     'status': 'error',
                     'error': error,
                     'progress': 0

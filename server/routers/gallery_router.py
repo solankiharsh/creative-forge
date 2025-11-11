@@ -4,6 +4,9 @@ Handles image gallery and library functionality
 """
 
 import os
+import json
+import time
+from datetime import datetime
 from fastapi import APIRouter, HTTPException
 from typing import List, Dict, Any
 import sys
@@ -41,8 +44,20 @@ async def get_gallery_images(limit: int = 20, offset: int = 0):
         if has_more:
             files = files[:limit]  # Remove the extra item
         
+        def _normalize_timestamp(value: Any) -> float:
+            if isinstance(value, (int, float)):
+                return float(value)
+            if isinstance(value, str):
+                try:
+                    # Support ISO 8601 strings that may end with Z
+                    sanitized = value.replace("Z", "+00:00") if value.endswith("Z") else value
+                    return datetime.fromisoformat(sanitized).timestamp()
+                except ValueError:
+                    pass
+            return time.time()
+
         # Filter for image files and format response
-        images = []
+        images: List[Dict[str, Any]] = []
         for file in files:
             if file.get('name', '').lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp')):
                 # Get public URL for the image
@@ -76,13 +91,64 @@ async def get_gallery_images(limit: int = 20, offset: int = 0):
                     "url": public_url,  # Public URL
                     "type": "image",
                     "size": file_size,
-                    "mtime": file.get('created_at', 0),
+                    "mtime": _normalize_timestamp(file.get('created_at', 0)),
                     "is_directory": False,
                     "is_media": True,
                     "has_thumbnail": True,
                     "model_info": model_info  # Add model information
                 }
                 images.append(image_data)
+        
+        existing_names = {image["name"] for image in images}
+
+        # Append CDN-only assets from local metadata JSON files
+        try:
+            from services.config_service import FILES_DIR
+            metadata_dir = Path(FILES_DIR)
+            if metadata_dir.exists():
+                for metadata_file in metadata_dir.glob("*.metadata.json"):
+                    try:
+                        with metadata_file.open("r", encoding="utf-8") as f:
+                            metadata_payload = json.load(f)
+                    except Exception as metadata_error:
+                        logger.debug(f"⚠️ Failed to parse CDN metadata file {metadata_file.name}: {metadata_error}")
+                        continue
+
+                    filename = metadata_payload.get("filename")
+                    cdn_url = metadata_payload.get("cdn_url")
+                    if not filename or not cdn_url:
+                        continue
+                    if filename in existing_names:
+                        continue
+
+                    model_info = None
+                    if metadata_payload.get("model") or metadata_payload.get("provider") or metadata_payload.get("prompt"):
+                        model_info = {
+                            "model": metadata_payload.get("model"),
+                            "provider": metadata_payload.get("provider"),
+                            "original_prompt": metadata_payload.get("prompt") or metadata_payload.get("original_prompt"),
+                        }
+
+                    image_data = {
+                        "name": filename,
+                        "path": f"cdn/{filename}",
+                        "url": cdn_url,
+                        "type": "image",
+                        "size": metadata_payload.get("size", 0),
+                        "mtime": _normalize_timestamp(metadata_payload.get("saved_at", time.time())),
+                        "is_directory": False,
+                        "is_media": True,
+                        "has_thumbnail": True,
+                        "model_info": model_info,
+                        "metadata": metadata_payload,
+                    }
+                    images.append(image_data)
+                    existing_names.add(filename)
+        except Exception as cdn_error:
+            logger.debug(f"⚠️ Failed to load CDN metadata entries: {cdn_error}")
+        
+        # Sort images by modification time descending to mix Supabase and CDN assets
+        images.sort(key=lambda item: item.get("mtime", 0), reverse=True)
         
         # Get total count for pagination info (simplified - use has_more for now)
         # Total count can be expensive, so we'll calculate it only when needed

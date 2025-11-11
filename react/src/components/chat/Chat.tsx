@@ -649,16 +649,29 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   )
 
   const handleImageGenerationProgress = useCallback(
-    (data: TEvents['Socket::Session::ImageGenerationProgress']) => {
-      console.log('🖼️ Image generation progress:', data.data)
+    (event: TEvents['Socket::Session::ImageGenerationProgress']) => {
+      if (event.session_id && event.session_id !== sessionId) {
+        return
+      }
+
+      const progressData = event.data ?? {}
+      console.log('🖼️ Image generation progress:', progressData)
 
       // Update last activity timestamp when progress is received
       lastToolActivityRef.current = Date.now()
 
       // Handle errors in image generation
-      if (data.data.status === 'error' && data.data.error) {
+      if (progressData.status === 'error' && progressData.error) {
         setPending(false)
-        toast.error(`Image generation failed: ${data.data.error}`, {
+        setMessagesWithLogging(
+          produce((prev) => {
+            const lastMsg = prev.at(-1)
+            if (lastMsg && (lastMsg as any).isThinking) {
+              prev.pop()
+            }
+          })
+        )
+        toast.error(`Image generation failed: ${progressData.error}`, {
           closeButton: true,
           duration: 10000,
           style: { color: 'red' },
@@ -735,7 +748,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         // Metadata is already stored above, so it will persist in the UI
       }
     },
-    []
+    [sessionId, setMessagesWithLogging]
   )
 
   const handleAllMessages = useCallback(
@@ -758,6 +771,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }
 
       setPending(false)
+        setMessagesWithLogging(
+          produce((prev) => {
+            const lastMsg = prev.at(-1)
+            if (lastMsg && (lastMsg as any).isThinking) {
+              prev.pop()
+            }
+          })
+        )
       scrollToBottom()
 
       // after chat is done, update balance

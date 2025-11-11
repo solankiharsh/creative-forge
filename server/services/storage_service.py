@@ -135,14 +135,17 @@ class SupabaseStorageService:
         try:
             from services.config_service import FILES_DIR
             import os
+            import json
             
             # Extract filename without directory prefix
             filename = os.path.basename(file_path)
             # Remove extension to get base name
-            base_name = os.path.splitext(filename)[0]
+            base_name, _ = os.path.splitext(filename)
             
             # Check for CDN metadata file (may contain CDN URL or Supabase URL after migration)
             cdn_metadata_path = os.path.join(FILES_DIR, f'{base_name}.cdn.txt')
+            metadata_json_path = os.path.join(FILES_DIR, f'{base_name}.metadata.json')
+            cdn_url: str | None = None
             if os.path.exists(cdn_metadata_path):
                 with open(cdn_metadata_path, 'r') as f:
                     stored_url = f.read().strip()
@@ -173,11 +176,9 @@ class SupabaseStorageService:
         except Exception as e:
             logger.debug(f"Could not check for CDN URL: {e}")
         
-        # Default: return Supabase Storage URL
-        # Always return Supabase URL - don't use localhost fallback
-        # If file isn't in Supabase, the frontend will handle the error gracefully
+        # Fallback: return Supabase Storage URL
         supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
-        logger.debug(f"🌐 Returning Supabase Storage URL: {supabase_url[:100]}...")
+        logger.debug(f"🌐 Returning Supabase Storage URL (fallback): {supabase_url[:100]}...")
         return supabase_url
     
     async def _migrate_cdn_image_async(
