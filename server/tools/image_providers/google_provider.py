@@ -134,6 +134,9 @@ class GoogleImageProvider(ImageProviderBase):
                 if 'predictions' in json_data and len(json_data['predictions']) > 0:
                     prediction = json_data['predictions'][0]
 
+                    # Get metadata from kwargs to pass to get_image_info_and_save
+                    metadata = kwargs.get('metadata', {})
+                    
                     # Google Imagen 4 returns base64 encoded images
                     if 'bytesBase64Encoded' in prediction:
                         image_b64 = prediction['bytesBase64Encoded']
@@ -143,6 +146,7 @@ class GoogleImageProvider(ImageProviderBase):
                                 image_b64,
                                 os.path.join(FILES_DIR, f'{image_id}'),
                                 is_b64=True,
+                                metadata=metadata,
                             )
                         )
                     else:

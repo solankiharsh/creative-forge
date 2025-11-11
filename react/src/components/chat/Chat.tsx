@@ -12,6 +12,7 @@ import {
   Session,
   UserMessage,
   ToolResultMessage,
+  ToolCall,
 } from '@/types/types'
 import { useSearch } from '@tanstack/react-router'
 import { produce } from 'immer'
@@ -92,6 +93,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [pending, setPending] = useState<PendingType>(
     initCanvas ? 'text' : false
   )
+  // Store image generation progress metadata by tool_call_id
+  const [imageGenerationProgress, setImageGenerationProgress] = useState<
+    Record<string, {
+      prompt?: string
+      aspect_ratio?: string
+      model?: string
+      provider?: string
+      status?: string
+      progress?: number
+    }>
+  >({})
   const lastToolActivityRef = useRef<number>(Date.now())
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
 
@@ -507,6 +519,66 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           }
         })
       )
+
+      // Extract prompt and aspect_ratio from arguments immediately if it's an image generation tool
+      // Do this OUTSIDE of produce() since we're calling another state setter
+      try {
+        // Find the tool call in the current messages state to get the updated arguments
+        setMessages((currentMessages) => {
+          const lastMessage = currentMessages.find(
+            (m) =>
+              m.role === 'assistant' &&
+              m.tool_calls &&
+              m.tool_calls.find((t) => t.id == data.id)
+          ) as AssistantMessage
+
+          if (lastMessage) {
+            const toolCall = lastMessage.tool_calls!.find(
+              (t) => t.id == data.id
+            )
+            if (toolCall) {
+              const fullArgs = toolCall.function.arguments
+              // Try to parse the full arguments (might be incomplete JSON)
+              let args: any = {}
+              try {
+                args = JSON.parse(fullArgs)
+              } catch (e) {
+                // If incomplete JSON, try to extract fields manually
+                const promptMatch = fullArgs.match(/"prompt"\s*:\s*"([^"]*)"/)
+                const aspectMatch = fullArgs.match(/"aspect_ratio"\s*:\s*"([^"]*)"/)
+                if (promptMatch) args.prompt = promptMatch[1]
+                if (aspectMatch) args.aspect_ratio = aspectMatch[1]
+              }
+
+              const name = toolCall.function.name
+              if ((name.includes('image') || name.includes('generate')) && (args.prompt || args.aspect_ratio)) {
+                const toolCallId = toolCall.id
+                setImageGenerationProgress((prev) => ({
+                  ...prev,
+                  [toolCallId]: {
+                    prompt: args.prompt ?? prev[toolCallId]?.prompt,
+                    aspect_ratio: args.aspect_ratio ?? prev[toolCallId]?.aspect_ratio,
+                    model: prev[toolCallId]?.model,
+                    provider: prev[toolCallId]?.provider,
+                    status: prev[toolCallId]?.status || 'starting',
+                    progress: prev[toolCallId]?.progress || 0,
+                  },
+                }))
+                console.log('📝 Extracted prompt/aspect_ratio from tool call arguments:', {
+                  toolCallId: toolCallId,
+                  prompt: args.prompt,
+                  aspect_ratio: args.aspect_ratio,
+                })
+              }
+            }
+          }
+          return currentMessages
+        })
+      } catch (e) {
+        // Arguments might be incomplete, that's okay
+        console.warn('⚠️ Failed to extract image generation metadata from tool call arguments:', e)
+      }
+
       scrollToBottom()
     },
     [sessionId, scrollToBottom, pendingToolConfirmations]
@@ -629,38 +701,73 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         return
       }
 
-      // Clear pending when generation is completed
+      // Find the most recent active tool call for image generation
+      // Do this BEFORE checking completion so we preserve the metadata
+      setMessages((currentMessages) => {
+        // Find the last assistant message with tool calls
+        const lastAssistantMessage = [...currentMessages]
+          .reverse()
+          .find((m): m is AssistantMessage =>
+            m.role === 'assistant' &&
+            'tool_calls' in m &&
+            m.tool_calls !== undefined &&
+            m.tool_calls.length > 0
+          )
+
+        if (lastAssistantMessage && lastAssistantMessage.tool_calls) {
+          // Find the most recent incomplete tool call that's generating an image
+          // Also include completed ones if they don't have metadata yet (to preserve it)
+          const imageToolCall = lastAssistantMessage.tool_calls
+            .filter((tc: ToolCall) => {
+              const name = tc.function.name
+              return (
+                (name.includes('image') || name.includes('generate'))
+              )
+            })
+            .at(-1)
+
+          if (imageToolCall) {
+            console.log('📝 Found image tool call:', imageToolCall.id, imageToolCall.function.name)
+            console.log('📝 Progress data:', {
+              prompt: progressData.prompt,
+              aspect_ratio: progressData.aspect_ratio,
+              model: progressData.model,
+              provider: progressData.provider,
+            })
+
+            // Store progress metadata for this tool call
+            // Always update to preserve metadata even after completion
+            setImageGenerationProgress((prev) => {
+              const updated = {
+                ...prev,
+                [imageToolCall.id]: {
+                  prompt: progressData.prompt ?? prev[imageToolCall.id]?.prompt,
+                  aspect_ratio: progressData.aspect_ratio ?? prev[imageToolCall.id]?.aspect_ratio,
+                  model: progressData.model ?? prev[imageToolCall.id]?.model,
+                  provider: progressData.provider ?? prev[imageToolCall.id]?.provider,
+                  status: progressData.status ?? prev[imageToolCall.id]?.status,
+                  progress: progressData.progress ?? prev[imageToolCall.id]?.progress,
+                },
+              }
+              console.log('💾 Updated imageGenerationProgress:', updated)
+              return updated
+            })
+          } else {
+            console.warn('⚠️ No image tool call found for progress update')
+          }
+        } else {
+          console.warn('⚠️ No assistant message with tool calls found')
+        }
+
+        return currentMessages
+      })
+
+      // Clear pending when generation is completed (after storing metadata)
+      // But preserve the metadata so it stays visible in the purple component
       if (progressData.status === 'completed' || progressData.progress === 100) {
         console.log('✅ Image generation completed, clearing pending state')
         setPending(false)
-        setMessagesWithLogging(
-          produce((prev) => {
-            const lastMsg = prev.at(-1)
-            if (lastMsg && (lastMsg as any).isThinking) {
-              prev.pop()
-            }
-          })
-        )
-        return
-      }
-
-      // Ensure pending state reflects image generation while in progress
-      setPending('image')
-
-      // Update the UI with real-time metadata
-      if (progressData.prompt) {
-        // You can update a state variable here to show the prompt in real-time
-        console.log('📝 Prompt:', progressData.prompt)
-      }
-
-      if (progressData.aspect_ratio) {
-        // You can update a state variable here to show the aspect ratio in real-time
-        console.log('📐 Aspect Ratio:', progressData.aspect_ratio)
-      }
-
-      if (progressData.model || progressData.provider) {
-        // You can update a state variable here to show the model/provider in real-time
-        console.log('🤖 Model/Provider:', progressData.model, progressData.provider)
+        // Metadata is already stored above, so it will persist in the UI
       }
     },
     [sessionId, setMessagesWithLogging]
@@ -686,17 +793,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }
 
       setPending(false)
-        setMessagesWithLogging(
-          produce((prev) => {
-            const lastMsg = prev.at(-1)
-            if (lastMsg && (lastMsg as any).isThinking) {
-              prev.pop()
-            }
-          })
-        )
+      setMessagesWithLogging(
+        produce((prev) => {
+          const lastMsg = prev.at(-1)
+          if (lastMsg && (lastMsg as any).isThinking) {
+            prev.pop()
+          }
+        })
+      )
       scrollToBottom()
 
-      // 聊天输出完毕后更新余额
+      // after chat is done, update balance
       if (true) { // authStatus.is_logged_in
         queryClient.invalidateQueries({ queryKey: ['balance'] })
       }
@@ -1018,6 +1125,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           key={toolCall.id}
                           toolCall={toolCall}
                           isExpanded={expandingToolCalls.includes(toolCall.id)}
+                          imageGenerationProgress={imageGenerationProgress[toolCall.id]}
                           onToggleExpand={() => {
                             if (expandingToolCalls.includes(toolCall.id)) {
                               setExpandingToolCalls((prev) =>
