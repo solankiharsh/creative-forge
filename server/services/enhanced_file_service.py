@@ -21,7 +21,7 @@ class EnhancedFileService:
         self.files_dir = FILES_DIR
         self.storage_service = storage_service
         
-    def get_file_url(self, filename: str, prefer_storage: bool = True) -> str:
+    async def get_file_url(self, filename: str, prefer_storage: bool = True) -> str:
         """
         Get the best available URL for a file
         
@@ -48,7 +48,7 @@ class EnhancedFileService:
         if prefer_storage:
             try:
                 # Try to get Supabase Storage URL first
-                storage_url = self.storage_service.get_public_url(f"canvases/{filename}")
+                storage_url = await self.storage_service.get_public_url(f"canvases/{filename}")
                 logger.info(f"✅ Using Supabase Storage URL: {storage_url}")
                 return storage_url
             except Exception as e:
@@ -71,14 +71,14 @@ class EnhancedFileService:
             else:
                 # Fallback to Supabase Storage
                 try:
-                    storage_url = self.storage_service.get_public_url(f"canvases/{filename}")
+                    storage_url = await self.storage_service.get_public_url(f"canvases/{filename}")
                     logger.info(f"✅ Using Supabase Storage fallback: {storage_url}")
                     return storage_url
                 except Exception as e:
                     logger.error(f"❌ File not found anywhere: {filename} - {e}")
                     raise HTTPException(status_code=404, detail="File not found")
     
-    def serve_file(self, filename: str) -> FileResponse:
+    async def serve_file(self, filename: str) -> FileResponse:
         """
         Serve a file with proper fallback logic
         
@@ -105,7 +105,7 @@ class EnhancedFileService:
             # In production, prefer Supabase Storage first (persistent, shared, CDN-backed)
             # Local storage is ephemeral in containers and not shared across instances
             try:
-                storage_url = self.storage_service.get_public_url(f"canvases/{filename}")
+                storage_url = await self.storage_service.get_public_url(f"canvases/{filename}")
                 logger.info(f"✅ Redirecting to Supabase Storage: {storage_url}")
                 return RedirectResponse(url=storage_url, status_code=307)
             except Exception as e:
@@ -126,7 +126,7 @@ class EnhancedFileService:
             logger.error(f"❌ Error serving file {filename}: {e}")
             raise HTTPException(status_code=500, detail="Internal server error")
     
-    def get_asset_url_from_database(self, asset_data: Dict[str, Any]) -> str:
+    async def get_asset_url_from_database(self, asset_data: Dict[str, Any]) -> str:
         """
         Get the best URL for an asset from database record
         
@@ -143,15 +143,15 @@ class EnhancedFileService:
         
         if asset_data.get('file_path'):
             filename = os.path.basename(asset_data['file_path'])
-            return self.get_file_url(filename)
+            return await self.get_file_url(filename)
         
         # Fallback: try to construct from filename
         if 'filename' in asset_data:
-            return self.get_file_url(asset_data['filename'])
+            return await self.get_file_url(asset_data['filename'])
         
         raise HTTPException(status_code=404, detail="No valid file URL found")
     
-    def verify_file_exists(self, filename: str) -> bool:
+    async def verify_file_exists(self, filename: str) -> bool:
         """
         Verify if a file exists in either local storage or Supabase Storage
         
@@ -168,14 +168,14 @@ class EnhancedFileService:
         
         # Check Supabase Storage
         try:
-            storage_url = self.storage_service.get_public_url(f"canvases/{filename}")
+            storage_url = await self.storage_service.get_public_url(f"canvases/{filename}")
             # Make a HEAD request to verify the file exists
             response = httpx.head(storage_url, timeout=5.0)
             return response.status_code == 200
         except Exception:
             return False
     
-    def get_file_info(self, filename: str) -> Dict[str, Any]:
+    async def get_file_info(self, filename: str) -> Dict[str, Any]:
         """
         Get comprehensive file information
         
@@ -202,7 +202,7 @@ class EnhancedFileService:
         
         # Check Supabase Storage
         try:
-            storage_url = self.storage_service.get_public_url(f"canvases/{filename}")
+            storage_url = await self.storage_service.get_public_url(f"canvases/{filename}")
             info['storage_url'] = storage_url
             
             # Verify storage file exists

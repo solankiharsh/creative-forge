@@ -153,6 +153,9 @@ class OpenAIImageProvider(ImageProviderBase):
                 image_data = result.data[0]
                 image_id = generate_image_id()
 
+                # Get metadata from kwargs to pass to get_image_info_and_save
+                metadata = kwargs.get('metadata', {})
+                
                 # Check if we have a URL or base64 data
                 if image_data.url:
                     # Download and save the image using URL
@@ -160,6 +163,7 @@ class OpenAIImageProvider(ImageProviderBase):
                         image_data.url,
                         os.path.join(FILES_DIR, f'{image_id}'),
                         is_b64=False,
+                        metadata=metadata,
                     )
                 elif image_data.b64_json:
                     # Save base64 data directly
@@ -168,6 +172,7 @@ class OpenAIImageProvider(ImageProviderBase):
                         image_bytes,
                         os.path.join(FILES_DIR, f'{image_id}'),
                         is_b64=False,  # Already decoded to binary data
+                        metadata=metadata,
                     )
                 else:
                     raise Exception("No image data (URL or base64) returned from OpenAI")

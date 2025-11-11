@@ -108,12 +108,11 @@ class FreepikImageProvider(ImageProviderBase):
         image_url = result_urls[0]
         print(f"✅ Freepik Seedream v4 image generated: {image_url}")
 
-        # For Freepik CDN URLs, use them directly instead of downloading/uploading to Supabase
-        # This improves latency and reduces storage costs
+        # For Freepik CDN URLs, download and save to Supabase for gallery visibility
+        # We still use CDN initially for fast display, but upload to Supabase immediately
         if 'cdn-magnific.freepik.com' in image_url or 'freepik.com' in image_url:
-            logger.info(f"🌐 Using Freepik CDN URL directly (no download/upload): {image_url[:100]}...")
+            logger.info(f"🌐 Downloading Freepik CDN image for Supabase upload: {image_url[:100]}...")
             
-            # Get image dimensions from the CDN URL (download just for metadata)
             try:
                 import aiohttp
                 # Create SSL context that doesn't verify certificates (for CDN SSL issues)
@@ -125,10 +124,11 @@ class FreepikImageProvider(ImageProviderBase):
                 connector = aiohttp.TCPConnector(ssl=ssl_context)
                 
                 async with aiohttp.ClientSession(connector=connector) as session:
-                    async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=10.0)) as response:
+                    async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=30.0)) as response:
                         if response.status == 200:
-                            # Read just enough to get image dimensions
+                            # Download the full image
                             image_data = await response.read()
+                            
                             from PIL import Image
                             from io import BytesIO
                             with Image.open(BytesIO(image_data)) as img:
@@ -149,58 +149,140 @@ class FreepikImageProvider(ImageProviderBase):
                                 mime_type = 'image/jpeg'
                                 extension = 'jpg'
                             
-                            # Generate a filename that references the CDN URL
-                            # Store the CDN URL in the filename metadata for later retrieval
+                            # Generate a filename
                             image_id = generate_image_id()
                             filename = f'{image_id}.{extension}'
                             
-                            # Save CDN URL to a metadata file for reference
-                            # The actual image will be served from Freepik CDN
+                            # Save image to local file
+                            file_path = os.path.join(FILES_DIR, filename)
+                            with open(file_path, 'wb') as f:
+                                f.write(image_data)
+                            
+                            logger.info(f"💾 Saved Freepik image locally: {file_path}")
+                            
+                            # Upload to Supabase immediately so it appears in gallery
+                            try:
+                                from services.storage_service import storage_service
+                                supabase_url = await storage_service.upload_file(
+                                    filename,
+                                    image_data,
+                                    content_type=mime_type,
+                                    directory='canvases'
+                                )
+                                logger.info(f"✅ Uploaded Freepik image to Supabase: {supabase_url[:100]}...")
+                            except Exception as upload_error:
+                                logger.warning(f"⚠️ Failed to upload to Supabase immediately: {upload_error}")
+                                # Continue anyway - background task will retry
+                            
+                            # Also save CDN URL to metadata file for reference
                             cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
                             with open(cdn_metadata_path, 'w') as f:
                                 f.write(image_url)
                             
                             logger.info(f"📝 Saved CDN URL reference: {cdn_metadata_path}")
-                            logger.info(f"🌐 Image will be served from Freepik CDN: {image_url[:100]}...")
                             
                             return mime_type, width, height, filename
             except Exception as e:
-                logger.warning(f"⚠️ Failed to get image dimensions from CDN: {e}")
-                # For CDN URLs, use default dimensions and save CDN URL reference
-                # This allows the image to be served from CDN even if dimension fetch fails
-                image_id = generate_image_id()
+                logger.warning(f"⚠️ Failed to download image from CDN (will retry): {e}")
+                # Try to download again with a simpler approach
+                try:
+                    import aiohttp
+                    ssl_context = ssl.create_default_context()
+                    ssl_context.check_hostname = False
+                    ssl_context.verify_mode = ssl.CERT_NONE
+                    connector = aiohttp.TCPConnector(ssl=ssl_context)
+                    
+                    async with aiohttp.ClientSession(connector=connector) as session:
+                        async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=30.0)) as response:
+                            if response.status == 200:
+                                image_data = await response.read()
+                                
+                                # Try to get dimensions
+                                try:
+                                    from PIL import Image
+                                    from io import BytesIO
+                                    with Image.open(BytesIO(image_data)) as img:
+                                        width, height = img.size
+                                except:
+                                    width, height = 1024, 1024  # Default if can't read
+                                
+                                # Determine mime type
+                                if image_url.endswith('.jpeg') or image_url.endswith('.jpg'):
+                                    mime_type = 'image/jpeg'
+                                    extension = 'jpg'
+                                elif image_url.endswith('.png'):
+                                    mime_type = 'image/png'
+                                    extension = 'png'
+                                elif image_url.endswith('.webp'):
+                                    mime_type = 'image/webp'
+                                    extension = 'webp'
+                                else:
+                                    mime_type = 'image/jpeg'
+                                    extension = 'jpg'
+                                
+                                image_id = generate_image_id()
+                                filename = f'{image_id}.{extension}'
+                                
+                                # Save locally
+                                file_path = os.path.join(FILES_DIR, filename)
+                                with open(file_path, 'wb') as f:
+                                    f.write(image_data)
+                                
+                                logger.info(f"💾 Saved Freepik image locally (retry): {file_path}")
+                                
+                                # Upload to Supabase
+                                try:
+                                    from services.storage_service import storage_service
+                                    supabase_url = await storage_service.upload_file(
+                                        filename,
+                                        image_data,
+                                        content_type=mime_type,
+                                        directory='canvases'
+                                    )
+                                    logger.info(f"✅ Uploaded Freepik image to Supabase (retry): {supabase_url[:100]}...")
+                                except Exception as upload_error:
+                                    logger.warning(f"⚠️ Failed to upload to Supabase (retry): {upload_error}")
+                                
+                                # Save CDN URL reference
+                                cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
+                                with open(cdn_metadata_path, 'w') as f:
+                                    f.write(image_url)
+                                
+                                return mime_type, width, height, filename
+                except Exception as retry_error:
+                    logger.error(f"❌ Failed to download Freepik image after retry: {retry_error}")
+                    # Fall through to use default dimensions and save CDN URL only
+                    # Background task will handle the upload later
                 
-                # Determine extension and mime type from URL
+                # Last resort: save CDN URL only, background task will upload
+                image_id = generate_image_id()
                 if image_url.endswith('.jpeg') or image_url.endswith('.jpg'):
                     mime_type = 'image/jpeg'
                     extension = 'jpg'
-                    width, height = 1024, 1024  # Default dimensions
+                    width, height = 1024, 1024
                 elif image_url.endswith('.png'):
                     mime_type = 'image/png'
                     extension = 'png'
-                    width, height = 1024, 1024  # Default dimensions
+                    width, height = 1024, 1024
                 elif image_url.endswith('.webp'):
                     mime_type = 'image/webp'
                     extension = 'webp'
-                    width, height = 1024, 1024  # Default dimensions
+                    width, height = 1024, 1024
                 else:
-                    # Default to JPEG with square dimensions
                     mime_type = 'image/jpeg'
                     extension = 'jpg'
                     width, height = 1024, 1024
                 
                 filename = f'{image_id}.{extension}'
-                
-                # Save CDN URL to metadata file
                 cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
                 try:
                     with open(cdn_metadata_path, 'w') as f:
                         f.write(image_url)
-                    logger.info(f"📝 Saved CDN URL reference (dimensions unavailable): {cdn_metadata_path}")
+                    logger.info(f"📝 Saved CDN URL reference (will upload in background): {cdn_metadata_path}")
                 except Exception as write_error:
                     logger.warning(f"⚠️ Failed to save CDN metadata: {write_error}")
                 
-                logger.info(f"🌐 Using CDN URL with default dimensions: {width}x{height}")
+                logger.warning(f"⚠️ Using CDN URL with default dimensions (background upload will handle Supabase): {width}x{height}")
                 return mime_type, width, height, filename
         
         # Fallback: Download and save the image (for non-CDN URLs)

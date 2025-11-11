@@ -103,8 +103,8 @@ class SupabaseStorageService:
                 )
                 
                 if response.status_code in [200, 201]:
-                    # Get public URL
-                    public_url = self.get_public_url(file_path)
+                    # Get public URL (must await since it's async)
+                    public_url = await self.get_public_url(file_path)
                     logger.info(f"✅ Uploaded to Supabase Storage: {file_path}")
                     return public_url
                 else:
@@ -116,7 +116,7 @@ class SupabaseStorageService:
             logger.error(f"❌ Error uploading to Supabase Storage: {e}")
             raise
     
-    def get_public_url(self, file_path: str) -> str:
+    async def get_public_url(self, file_path: str) -> str:
         """
         Get public URL for a file in Supabase Storage
         
@@ -141,14 +141,35 @@ class SupabaseStorageService:
             # Remove extension to get base name
             base_name = os.path.splitext(filename)[0]
             
-            # Check for CDN metadata file
+            # Check for CDN metadata file (may contain CDN URL or Supabase URL after migration)
             cdn_metadata_path = os.path.join(FILES_DIR, f'{base_name}.cdn.txt')
             if os.path.exists(cdn_metadata_path):
                 with open(cdn_metadata_path, 'r') as f:
-                    cdn_url = f.read().strip()
-                if cdn_url and ('cdn-magnific.freepik.com' in cdn_url or 'freepik.com' in cdn_url):
-                    logger.debug(f"🌐 Returning Freepik CDN URL for {file_path}: {cdn_url[:100]}...")
-                    return cdn_url
+                    stored_url = f.read().strip()
+                if stored_url:
+                    # Check if it's already a Supabase URL (after background migration)
+                    if 'supabase' in stored_url.lower() or 'storage' in stored_url.lower():
+                        logger.debug(f"🌐 Returning Supabase URL from metadata for {file_path}: {stored_url[:100]}...")
+                        return stored_url
+                    # Check if it's a CDN URL - trigger migration if file not in Supabase
+                    elif 'cdn-magnific.freepik.com' in stored_url or 'freepik.com' in stored_url:
+                        # Check if file exists in Supabase
+                        file_exists = await self.file_exists(file_path)
+                        if not file_exists:
+                            # Trigger background migration
+                            logger.info(f"🔄 CDN image not in Supabase, triggering migration: {filename}")
+                            try:
+                                import asyncio
+                                from services.image_orchestration_service import image_orchestration_service
+                                # Start background migration
+                                asyncio.create_task(self._migrate_cdn_image_async(
+                                    filename, stored_url, cdn_metadata_path
+                                ))
+                            except Exception as e:
+                                logger.warning(f"⚠️ Failed to trigger migration: {e}")
+                        # Return CDN URL for now (will be updated after migration)
+                        logger.debug(f"🌐 Returning Freepik CDN URL for {file_path}: {stored_url[:100]}...")
+                        return stored_url
         except Exception as e:
             logger.debug(f"Could not check for CDN URL: {e}")
         
@@ -158,6 +179,81 @@ class SupabaseStorageService:
         supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
         logger.debug(f"🌐 Returning Supabase Storage URL: {supabase_url[:100]}...")
         return supabase_url
+    
+    async def _migrate_cdn_image_async(
+        self,
+        filename: str,
+        cdn_url: str,
+        cdn_metadata_path: str
+    ):
+        """
+        Background task to migrate a single CDN image to Supabase
+        """
+        try:
+            import aiohttp
+            import ssl
+            import os
+            from services.config_service import FILES_DIR
+            
+            logger.info(f"🔄 Migrating CDN image to Supabase: {filename}")
+            
+            # Check if already in Supabase
+            file_exists = await self.file_exists(f"canvases/{filename}")
+            if file_exists:
+                # Update metadata to point to Supabase
+                supabase_url = await self.get_public_url(f"canvases/{filename}")
+                with open(cdn_metadata_path, 'w') as f:
+                    f.write(supabase_url)
+                logger.info(f"✅ Already in Supabase, updated metadata: {filename}")
+                return
+            
+            # Download from CDN
+            ssl_context = ssl.create_default_context()
+            ssl_context.check_hostname = False
+            ssl_context.verify_mode = ssl.CERT_NONE
+            connector = aiohttp.TCPConnector(ssl=ssl_context)
+            
+            async with aiohttp.ClientSession(connector=connector) as session:
+                async with session.get(cdn_url, timeout=aiohttp.ClientTimeout(total=60.0)) as response:
+                    if response.status != 200:
+                        logger.warning(f"⚠️ Failed to download from CDN (status {response.status}): {cdn_url[:100]}...")
+                        return
+                    
+                    image_data = await response.read()
+            
+            # Save locally if not exists
+            file_path = os.path.join(FILES_DIR, filename)
+            if not os.path.exists(file_path):
+                with open(file_path, 'wb') as f:
+                    f.write(image_data)
+                logger.info(f"💾 Saved locally: {file_path}")
+            
+            # Determine mime type
+            if filename.endswith('.jpg') or filename.endswith('.jpeg'):
+                mime_type = 'image/jpeg'
+            elif filename.endswith('.png'):
+                mime_type = 'image/png'
+            elif filename.endswith('.webp'):
+                mime_type = 'image/webp'
+            else:
+                mime_type = 'image/jpeg'
+            
+            # Upload to Supabase
+            supabase_url = await self.upload_file(
+                filename,
+                image_data,
+                content_type=mime_type,
+                directory='canvases'
+            )
+            logger.info(f"✅ Migrated to Supabase: {supabase_url[:100]}...")
+            
+            # Update metadata file
+            with open(cdn_metadata_path, 'w') as f:
+                f.write(supabase_url)
+            logger.info(f"📝 Updated metadata to point to Supabase: {filename}")
+            
+        except Exception as e:
+            logger.warning(f"⚠️ Background migration failed for {filename}: {e}")
     
     async def get_signed_url(self, file_path: str, expires_in: int = 3600) -> str:
         """

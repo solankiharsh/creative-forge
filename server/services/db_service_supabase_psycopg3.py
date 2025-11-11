@@ -32,20 +32,20 @@ class SupabaseDatabaseService:
         """Get or create connection pool with fallback to direct connections"""
         if self._pool is None:
             try:
-                # Try to create a minimal pool first
+                # Try to create a pool with better concurrency support
                 self._pool = psycopg_pool.AsyncConnectionPool(
                     self.database_url,
-                    min_size=0,  # No initial connections
-                    max_size=1,  # Single connection pool
-                    max_idle=10,  # 10 seconds idle timeout
-                    max_lifetime=60,  # 1 minute max lifetime
-                    timeout=3,  # 3 second connection timeout
-                    max_waiting=2,  # Limit waiting clients
+                    min_size=1,  # Keep at least 1 connection ready
+                    max_size=10,  # Allow up to 10 concurrent connections
+                    max_idle=30,  # 30 seconds idle timeout
+                    max_lifetime=300,  # 5 minutes max lifetime
+                    timeout=10,  # 10 second connection timeout
+                    max_waiting=20,  # Allow more waiting clients
                     reconnect_timeout=10,  # 10 seconds reconnect timeout
                     kwargs={
                         "autocommit": True,
                         "prepare_threshold": None,
-                        "connect_timeout": 3,  # 3 second connect timeout
+                        "connect_timeout": 5,  # 5 second connect timeout
                     }
                 )
                 print(f"✅ Database pool created successfully")
@@ -69,24 +69,24 @@ class SupabaseDatabaseService:
             print(f"❌ Failed to create direct connection: {e}")
             raise e
     
-    async def _execute_with_retry(self, operation, max_retries=2, delay=1):
+    async def _execute_with_retry(self, operation, max_retries=3, delay=0.5):
         """Execute database operation with retry logic and direct connection fallback"""
         for attempt in range(max_retries):
             try:
                 return await operation()
-            except (psycopg_pool.PoolTimeout, psycopg.OperationalError, psycopg.InterfaceError) as e:
+            except (psycopg_pool.PoolTimeout, psycopg_pool.TooManyRequests, psycopg.OperationalError, psycopg.InterfaceError) as e:
                 if attempt == max_retries - 1:
-                    print(f"⚠️ Pool failed, trying direct connection: {e}")
+                    logger.warning(f"⚠️ Pool failed after {max_retries} attempts, trying direct connection: {e}")
                     # Try with direct connection as last resort
                     try:
                         return await self._execute_with_direct_connection(operation)
                     except Exception as direct_e:
-                        print(f"❌ Direct connection also failed: {direct_e}")
+                        logger.error(f"❌ Direct connection also failed: {direct_e}")
                         raise e
-                print(f"⚠️ Database operation failed (attempt {attempt + 1}/{max_retries}): {e}")
+                logger.warning(f"⚠️ Database operation failed (attempt {attempt + 1}/{max_retries}): {e}")
                 await asyncio.sleep(delay * (attempt + 1))  # Exponential backoff
             except Exception as e:
-                print(f"❌ Unexpected database error: {e}")
+                logger.error(f"❌ Unexpected database error: {e}")
                 raise e
     
     async def _execute_with_direct_connection(self, operation):
@@ -371,18 +371,39 @@ class SupabaseDatabaseService:
             return []
     
     async def add_chat_message(self, session_id: str, role: str, content: Dict[str, Any]):
-        """Add a message to chat history"""
-        pool = await self._get_pool()
-        async with pool.connection() as conn:
-            async with conn.cursor() as cur:
-                await cur.execute(
-                    """
-                    INSERT INTO chat_messages (session_id, role, message, created_at, updated_at)
-                    VALUES (%s, %s, %s, NOW(), NOW())
-                    """,
-                    (session_id, role, json.dumps(content))
-                )
-                await conn.commit()
+        """Add a message to chat history with retry and fallback"""
+        async def operation():
+            pool = await self._get_pool()
+            async with pool.connection() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        """
+                        INSERT INTO chat_messages (session_id, role, message, created_at, updated_at)
+                        VALUES (%s, %s, %s, NOW(), NOW())
+                        """,
+                        (session_id, role, json.dumps(content))
+                    )
+                    await conn.commit()
+        
+        # Use retry with fallback to direct connection
+        try:
+            await self._execute_with_retry(operation)
+        except (psycopg_pool.TooManyRequests, psycopg_pool.PoolTimeout) as e:
+            # Fallback to direct connection if pool is exhausted
+            logger.warning(f"⚠️ Pool exhausted, using direct connection: {e}")
+            conn = await self._get_direct_connection()
+            try:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        """
+                        INSERT INTO chat_messages (session_id, role, message, created_at, updated_at)
+                        VALUES (%s, %s, %s, NOW(), NOW())
+                        """,
+                        (session_id, role, json.dumps(content))
+                    )
+                    await conn.commit()
+            finally:
+                await conn.close()
     
     async def create_message(self, session_id: str, role: str, message: str):
         """Create a message (alias for add_chat_message for compatibility)"""

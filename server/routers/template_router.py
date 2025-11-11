@@ -715,10 +715,10 @@ async def list_templates():
                     if filename:
                         # Only use Supabase Storage URLs (no local fallback)
                         try:
-                            # get_public_url is NOT async and expects full path
-                            thumbnail_url = storage_service.get_public_url(f"canvases/{filename}")
+                            # get_public_url is async and expects full path
+                            thumbnail_url = await storage_service.get_public_url(f"canvases/{filename}")
                             template['thumbnail'] = thumbnail_url
-                            print(f"📸 Auto-set thumbnail for '{template['name']}': {thumbnail_url[:60]}...")
+                            print(f"📸 Auto-set thumbnail for '{template['name']}': {thumbnail_url[:60] if thumbnail_url else 'None'}...")
                         except Exception as e:
                             print(f"⚠️  Could not get Supabase URL for '{template['name']}': {e}")
                             # Leave thumbnail as None if not in Supabase Storage
@@ -973,10 +973,10 @@ async def generate_template_asset(template_id: str, request: Request):
         image_url = f"/api/file/{filename}"  # Default fallback
         
         try:
-            # get_public_url is NOT async and expects full path
-            image_url = storage_service.get_public_url(f"canvases/{filename}")
+            # get_public_url is async and expects full path
+            image_url = await storage_service.get_public_url(f"canvases/{filename}")
             storage_url = image_url
-            print(f"✅ Supabase Storage URL: {storage_url}")
+            print(f"✅ Supabase Storage URL: {storage_url[:100] if storage_url else 'None'}...")
         except Exception as e:
             # Fallback to local URL
             print(f"⚠️ Supabase URL failed, using local fallback: {e}")
@@ -1162,8 +1162,8 @@ async def get_template_gallery(template_id: str, limit: int = 50, offset: int = 
         if filename:
             # Only use Supabase Storage URLs (no local fallback)
             try:
-                # get_public_url is NOT async and expects full path
-                supabase_url = storage_service.get_public_url(f"canvases/{filename}")
+                # get_public_url is async and expects full path
+                supabase_url = await storage_service.get_public_url(f"canvases/{filename}")
                 asset['url'] = supabase_url
                 asset['storage_url'] = supabase_url
             except Exception as e:

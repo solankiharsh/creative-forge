@@ -224,7 +224,7 @@ async def generate_image_with_provider(
                             from services.storage_service import storage_service
                             try:
                                 # Try to get Supabase URL first
-                                image_url = storage_service.get_public_url(f"canvases/{matched_file_id}")
+                                image_url = await storage_service.get_public_url(f"canvases/{matched_file_id}")
                                 logger.debug(f"  → Converted relative URL to Supabase URL")
                             except:
                                 # Fallback to local backend URL
@@ -292,14 +292,14 @@ async def generate_image_with_provider(
                                 else:
                                     # Try to construct Supabase URL
                                     try:
-                                        image_url = storage_service.get_public_url(f"canvases/{file_id_with_ext}")
+                                        image_url = await storage_service.get_public_url(f"canvases/{file_id_with_ext}")
                                         logger.debug(f"  ✅ Constructed Supabase URL: {image_url[:100]}...")
                                         matched_file_id = file_id_with_ext
                                         # Will download from URL below
                                     except:
                                         # Last resort: try with no extension
                                         try:
-                                            image_url = storage_service.get_public_url(f"canvases/{file_id_no_ext}")
+                                            image_url = await storage_service.get_public_url(f"canvases/{file_id_no_ext}")
                                             logger.debug(f"  ✅ Constructed Supabase URL (no ext): {image_url[:100]}...")
                                             matched_file_id = file_id_no_ext
                                         except Exception as e:
@@ -445,7 +445,7 @@ async def generate_image_with_provider(
                     if image_url.startswith('/api/file/'):
                         from services.storage_service import storage_service
                         try:
-                            image_url = storage_service.get_public_url(f"canvases/{matched_file_id}")
+                            image_url = await storage_service.get_public_url(f"canvases/{matched_file_id}")
                             logger.debug(f"  ✅ Converted to Supabase URL")
                         except:
                             import os
@@ -459,7 +459,7 @@ async def generate_image_with_provider(
                     # Try to construct Supabase URL
                     try:
                         from services.storage_service import storage_service
-                        image_url = storage_service.get_public_url(f"canvases/{file_id_with_ext}")
+                        image_url = await storage_service.get_public_url(f"canvases/{file_id_with_ext}")
                         processed_input_images.append(image_url)
                         logger.debug(f"  ✅ Constructed Supabase URL")
                     except:
@@ -508,7 +508,7 @@ async def generate_image_with_provider(
     image_orchestration_service.set_websocket_service(send_to_websocket)
     
     try:
-        mime_type, width, height, filename = await image_orchestration_service.generate_image_with_orchestration(
+        result = await image_orchestration_service.generate_image_with_orchestration(
             provider_func=provider_instance.generate,
             session_id=session_id,
             canvas_id=canvas_id,
@@ -518,6 +518,12 @@ async def generate_image_with_provider(
             input_images=processed_input_images,
             metadata=metadata,
         )
+        # Handle both old format (4 values) and new format (5 values with URL)
+        if len(result) == 5:
+            mime_type, width, height, filename, image_url_from_orchestration = result
+        else:
+            mime_type, width, height, filename = result
+            image_url_from_orchestration = None
     except Exception as e:
         # Ensure error is sent to frontend to prevent stuck "thinking" state
         error_msg = str(e)
@@ -531,13 +537,32 @@ async def generate_image_with_provider(
 
     # Save image to canvas with frame metadata
     logger.info(f"💾 Saving image to canvas: {filename}")
-    image_url = None
+    # Use URL from orchestration service if available
+    image_url = image_url_from_orchestration
+    
+    # Safety check: if image_url is a coroutine, await it
+    if image_url and hasattr(image_url, '__await__'):
+        logger.warning(f"⚠️ image_url is a coroutine, awaiting it...")
+        image_url = await image_url
+    
+    # Ensure image_url is a string
+    if image_url and not isinstance(image_url, str):
+        logger.warning(f"⚠️ image_url is not a string: {type(image_url)}, setting to None")
+        image_url = None
+    
     try:
         # Ensure file is uploaded to Supabase BEFORE saving to canvas
         # The image orchestration service should have already uploaded it, but verify
         from services.storage_service import storage_service
         import os
         from services.config_service import FILES_DIR
+        
+        # If we don't have a URL from orchestration, get it from storage service
+        if not image_url:
+            image_url = await storage_service.get_public_url(f"canvases/{filename}")
+            # Ensure it's a string
+            if not isinstance(image_url, str):
+                image_url = None
         
         # Check if file exists in Supabase Storage
         file_exists_in_supabase = await storage_service.file_exists(f"canvases/{filename}")
@@ -555,15 +580,38 @@ async def generate_image_with_provider(
                     content_type=mime_type,
                     directory='canvases'
                 )
-                logger.info(f"✅ Uploaded to Supabase Storage: {image_url[:100]}...")
+                # Safety check: ensure it's a string
+                if image_url and not isinstance(image_url, str):
+                    if hasattr(image_url, '__await__'):
+                        logger.warning(f"⚠️ upload_file returned coroutine, awaiting...")
+                        image_url = await image_url
+                    else:
+                        logger.warning(f"⚠️ upload_file returned non-string: {type(image_url)}, using fallback")
+                        image_url = await storage_service.get_public_url(f"canvases/{filename}")
+                logger.info(f"✅ Uploaded to Supabase Storage: {image_url[:100] if image_url and isinstance(image_url, str) else 'None'}...")
             else:
                 logger.warning(f"⚠️ Local file not found: {file_path}")
         
         # If we don't have a URL yet, get it from storage service
         if not image_url:
-            image_url = storage_service.get_public_url(f"canvases/{filename}")
-            # Verify it's actually a Supabase URL, not a localhost fallback
-            if image_url and (image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1')):
+            image_url = await storage_service.get_public_url(f"canvases/{filename}")
+            # Ensure it's a string
+            if image_url and not isinstance(image_url, str):
+                logger.warning(f"⚠️ get_public_url returned non-string: {type(image_url)}")
+                image_url = None
+        
+        # Final safety check before using .startswith() - ensure image_url is a string
+        if image_url and not isinstance(image_url, str):
+            logger.error(f"❌ image_url is not a string before startswith check: {type(image_url)}")
+            if hasattr(image_url, '__await__'):
+                logger.warning(f"⚠️ Awaiting coroutine...")
+                image_url = await image_url
+            else:
+                logger.error(f"❌ Cannot convert {type(image_url)} to string, using fallback")
+                image_url = f"/api/file/{filename}"
+        
+        # Verify it's actually a Supabase URL, not a localhost fallback
+        if image_url and isinstance(image_url, str) and (image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1')):
                 logger.warning(f"⚠️ Got localhost fallback URL, file might not be in Supabase. Uploading now...")
                 # Try to upload again
                 file_path = os.path.join(FILES_DIR, filename)
@@ -580,7 +628,7 @@ async def generate_image_with_provider(
         
         # Ensure we have a valid Supabase URL before saving to canvas
         # If we don't have one yet, try one more time to upload
-        if not image_url or image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1'):
+        if not image_url or (isinstance(image_url, str) and (image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1'))):
             logger.warning(f"⚠️ No valid Supabase URL yet, attempting final upload: {filename}")
             file_path = os.path.join(FILES_DIR, filename)
             if os.path.exists(file_path):
@@ -675,7 +723,9 @@ async def generate_image_with_provider(
         # Try to get URL as fallback
         try:
             from services.storage_service import storage_service
-            image_url = storage_service.get_public_url(f"canvases/{filename}")
+            image_url = await storage_service.get_public_url(f"canvases/{filename}")
+            if not isinstance(image_url, str):
+                image_url = f"/api/file/{filename}"
         except:
             # Last resort: use relative URL (will work if file is accessible)
             image_url = f"/api/file/{filename}"
@@ -687,12 +737,12 @@ async def generate_image_with_provider(
     
     # ✅ FIX: Ensure we use Supabase URL, never localhost
     # Try to get Supabase URL if we don't have a valid one
-    if not image_url or image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1'):
+    if not image_url or (isinstance(image_url, str) and (image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1'))):
         try:
             from services.storage_service import storage_service
             # Try to get Supabase URL
-            supabase_url = storage_service.get_public_url(f"canvases/{filename}")
-            if supabase_url and not supabase_url.startswith('http://localhost') and not supabase_url.startswith('http://127.0.0.1'):
+            supabase_url = await storage_service.get_public_url(f"canvases/{filename}")
+            if supabase_url and isinstance(supabase_url, str) and not supabase_url.startswith('http://localhost') and not supabase_url.startswith('http://127.0.0.1'):
                 image_url = supabase_url
                 logger.info(f"✅ Using Supabase URL: {image_url[:100]}...")
             else:
@@ -703,11 +753,20 @@ async def generate_image_with_provider(
             logger.warning(f"⚠️ Could not get Supabase URL: {e}, using relative URL")
             image_url = f"/api/file/{filename}"
     
+    # Final safety check - ensure image_url is a string
+    if not isinstance(image_url, str):
+        logger.error(f"❌ image_url is not a string: {type(image_url)}, using fallback")
+        image_url = f"/api/file/{filename}"
+    
     # Final check - never use localhost in the result
     if image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1'):
         image_url = f"/api/file/{filename}"
         logger.warning(f"⚠️ Replaced localhost URL with relative URL: {image_url}")
     
-    result_message = f"image generated successfully ![image_id: {filename}]({image_url})"
+    # Return a clear, unambiguous success message
+    # This helps the LLM understand the task is complete and prevents regeneration
+    # Return result in markdown image format so it displays as an image in the UI
+    # The format ![image_id: filename](url) is recognized by the frontend and displays the image
+    result_message = f"![image_id: {filename}]({image_url})"
     logger.info(f"✅ Image generation complete, returning result: {result_message[:100]}...")
     return result_message

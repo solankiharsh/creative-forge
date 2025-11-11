@@ -108,7 +108,7 @@ async def create_editing_placeholder(
         if not original_file_url:
             from services.storage_service import storage_service
             try:
-                original_file_url = storage_service.get_public_url(f"canvases/{original_file_id}")
+                original_file_url = await storage_service.get_public_url(f"canvases/{original_file_id}")
             except:
                 # Fallback to local file service
                 port = os.getenv('BACKEND_PORT', '57988')
@@ -356,8 +356,13 @@ async def update_placeholder_with_image(
         
         # Find and update placeholder element
         placeholder_found = False
+        old_placeholder_file_id = None  # Store the old file ID for cleanup
+        
         for element in elements:
             if element.get('id') == placeholder_element_id:
+                # Store the old placeholder file ID before updating
+                old_placeholder_file_id = element.get('fileId')
+                
                 # Update element to use new file
                 element['fileId'] = new_file_id
                 element['status'] = 'saved'
@@ -392,12 +397,7 @@ async def update_placeholder_with_image(
             logger.warning(f"Placeholder element {placeholder_element_id} not found")
             return
         
-        # Update file data
-        if placeholder_file_id := next((fid for fid, fdata in files.items() if fdata.get('isPlaceholder') and fdata.get('originalFileId')), None):
-            # Remove placeholder file entry
-            del files[placeholder_file_id]
-        
-        # Add new file entry (if not already exists)
+        # Add new file entry (if not already exists) - do this BEFORE cleanup
         if new_file_id not in files:
             files[new_file_id] = {
                 'mimeType': mime_type,
@@ -408,6 +408,29 @@ async def update_placeholder_with_image(
             if width and height:
                 files[new_file_id]['width'] = width
                 files[new_file_id]['height'] = height
+        
+        # Cleanup: Remove placeholder file entry AFTER updating element and adding new file
+        if old_placeholder_file_id and old_placeholder_file_id in files:
+            placeholder_file_data = files.get(old_placeholder_file_id)
+            # Only remove if it's actually a placeholder file
+            if placeholder_file_data and (placeholder_file_data.get('isPlaceholder') or old_placeholder_file_id.startswith('placeholder_')):
+                del files[old_placeholder_file_id]
+                logger.info(f"🧹 Cleaned up placeholder file: {old_placeholder_file_id}")
+            else:
+                logger.debug(f"⚠️ Old file ID {old_placeholder_file_id} is not a placeholder, skipping cleanup")
+        
+        # Also try to find and remove any other placeholder files that might be orphaned
+        # (for safety, in case the fileId wasn't stored correctly)
+        placeholder_files_to_remove = [
+            fid for fid, fdata in files.items() 
+            if fdata.get('isPlaceholder') and (fid.startswith('placeholder_') or fdata.get('isNewImage'))
+        ]
+        for fid in placeholder_files_to_remove:
+            # Only remove if it's not referenced by any element
+            is_referenced = any(e.get('fileId') == fid for e in elements)
+            if not is_referenced:
+                del files[fid]
+                logger.info(f"🧹 Cleaned up orphaned placeholder file: {fid}")
         
         # Save to database
         await db_service.save_canvas_data(canvas_id, json.dumps(canvas_data))
