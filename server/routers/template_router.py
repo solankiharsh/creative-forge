@@ -559,9 +559,32 @@ if os.path.exists(_ogilvy_template_path):
     except Exception as e:
         print(f"⚠️  Could not load Ogilvy template: {e}")
 
+_visual_architect_ogilvy_template = None
+_visual_architect_ogilvy_path = os.path.join(os.path.dirname(__file__), "..", "tools", "templates", "visual_architect_ogilvy_template.json")
+if os.path.exists(_visual_architect_ogilvy_path):
+    try:
+        with open(_visual_architect_ogilvy_path, 'r') as f:
+            _visual_architect_ogilvy_template = json.load(f)
+    except Exception as e:
+        print(f"⚠️  Could not load Visual Architect Ogilvy template: {e}")
+
+_visual_architect_bernbach_template = None
+_visual_architect_bernbach_path = os.path.join(os.path.dirname(__file__), "..", "tools", "templates", "visual_architect_bernbach_template.json")
+if os.path.exists(_visual_architect_bernbach_path):
+    try:
+        with open(_visual_architect_bernbach_path, 'r') as f:
+            _visual_architect_bernbach_template = json.load(f)
+    except Exception as e:
+        print(f"⚠️  Could not load Visual Architect Bernbach template: {e}")
+
+_preloaded_prompt_templates = []
+for tmpl in [_ogilvy_template, _visual_architect_ogilvy_template, _visual_architect_bernbach_template]:
+    if tmpl:
+        _preloaded_prompt_templates.append(tmpl)
+
 DEMO_TEMPLATES = [
     # Ogilvy Campaign Concepts Template
-] + ([_ogilvy_template] if _ogilvy_template else []) + [
+] + _preloaded_prompt_templates + [
     {
         "id": "3d_generator",
         "name": "3D Generator",

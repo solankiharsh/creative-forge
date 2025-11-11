@@ -699,4 +699,42 @@ class ReplicateImageProvider(ImageProviderBase):
             logger.error(f"❌ Error generating image with Replicate: {e}")
             logger.exception("Full exception details:")
             raise Exception(f"Replicate image generation failed: {str(e)}")
+    
+    async def _upload_to_supabase_background(
+        self,
+        filename: str,
+        file_path: str,
+        file_data: bytes,
+        mime_type: str
+    ) -> None:
+        """
+        Background task to upload image to Supabase Storage and clean up local file
+        
+        This runs asynchronously after the provider returns, allowing CDN URL to be used immediately
+        while permanent storage happens in the background.
+        """
+        try:
+            from services.storage_service import storage_service
+            
+            # Upload to Supabase Storage
+            storage_url = await storage_service.upload_file(
+                file_path=filename,
+                file_data=file_data,
+                content_type=mime_type,
+                directory='canvases'
+            )
+            logger.info(f"✅ Background upload complete: {storage_url[:100]}...")
+            
+            # Clean up local file after successful upload
+            try:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+                    logger.info(f"🧹 Cleaned up local file: {file_path}")
+            except Exception as cleanup_error:
+                logger.warning(f"⚠️ Failed to clean up local file {file_path}: {cleanup_error}")
+                # Non-critical, continue
+            
+        except Exception as upload_error:
+            logger.warning(f"⚠️ Background Supabase upload failed (local file kept): {upload_error}")
+            # Keep local file as fallback if upload fails
 
