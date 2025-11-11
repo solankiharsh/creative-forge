@@ -146,6 +146,7 @@ jobs:
         id: init
         env:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
+          GIT_SSH_COMMAND: "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
         run: |
           # Setup SSH
           mkdir -p ~/.ssh
@@ -159,6 +160,9 @@ jobs:
           # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
+          
+          # Configure git to use SSH with the key
+          export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no -F /dev/null -o IdentityFile=$(pwd)/github_deriv_tf_module.pem"
           
           # Test SSH connection
           ssh -T git@github.com || true
@@ -252,6 +256,7 @@ jobs:
         id: init
         env:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
+          GIT_SSH_COMMAND: "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
         run: |
           # Setup SSH
           mkdir -p ~/.ssh
@@ -265,6 +270,9 @@ jobs:
           # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
+          
+          # Configure git to use SSH with the key
+          export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no -F /dev/null -o IdentityFile=$(pwd)/github_deriv_tf_module.pem"
           
           # Test SSH connection
           ssh -T git@github.com || true
@@ -364,6 +372,9 @@ jobs:
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
           
+          # Configure git to use SSH with the key (Terraform uses git internally)
+          export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no -F /dev/null -o IdentityFile=$(pwd)/github_deriv_tf_module.pem"
+          
           # Test SSH connection
           ssh -T git@github.com || true
 
@@ -428,6 +439,9 @@ jobs:
           # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
+          
+          # Configure git to use SSH with the key (Terraform uses git internally)
+          export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no -F /dev/null -o IdentityFile=$(pwd)/github_deriv_tf_module.pem"
           
           # Test SSH connection
           ssh -T git@github.com || true
