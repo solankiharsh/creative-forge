@@ -1,0 +1,71 @@
+name: build_and_push_image
+description: Build and push image to ECR
+inputs:
+  ENVIRONMENT:
+    description: "Environment to build and push image to (dev / prod)"
+    required: true
+  TAG:
+    description: "Tag to build and push image to"
+    required: true
+  SERVICE_NAME:
+    description: "Service name"
+    required: true
+
+outputs:
+  image:
+    description: "Image that is pushed to ECR"
+    value: ${{ steps.set-output.outputs.image }}
+  images:
+    description: "Images that are pushed to ECR"
+    value: ${{ steps.tag-and-push-images.outputs.images }}
+
+runs:
+  using: composite
+  steps:
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v1
+      with:
+        mask-password: "true"
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v2
+
+    - name: Build Docker images
+      shell: bash
+      run: |
+        docker compose build
+
+    - name: Tag and push Docker images to ECR
+      id: tag-and-push-images
+      shell: bash
+      run: |
+        services=$(docker compose config --services)
+
+        service_to_image_mapping="{"
+        first=true
+
+        for service in $services; do
+          # Check if there is an image for the service
+          # if no such image, that means that service needn't be built, skip it
+          if ! docker image inspect $service > /dev/null 2>&1; then
+            echo "No image found for service $service, skipping..."
+            continue
+          fi
+          tag_name=${{ steps.login-ecr.outputs.registry }}/deriv-ai/${{ inputs.ENVIRONMENT }}/${{ inputs.SERVICE_NAME }}/$service:${{ inputs.TAG }}
+
+          docker tag $service $tag_name
+          docker push $tag_name
+
+          if [ $first = true ]; then
+            first=false
+          else
+            service_to_image_mapping+=","
+          fi
+
+          service_to_image_mapping+="\"$service\":\"$tag_name\""
+        done
+
+        service_to_image_mapping+="}"
+
+        echo "images=$service_to_image_mapping" >> $GITHUB_OUTPUT
