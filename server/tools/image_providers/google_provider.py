@@ -61,7 +61,6 @@ class GoogleImageProvider(ImageProviderBase):
         # Use template-specific API key if available and this is template generation
         if is_template and 'template_api_key' in config:
             self.api_key = str(config.get("template_api_key", ""))
-            logger.info("🎨 Using template-specific Google API key for template generation")
         else:
             self.api_key = str(config.get("api_key", ""))
         
@@ -74,7 +73,7 @@ class GoogleImageProvider(ImageProviderBase):
             raise ValueError("Google API URL is not configured")
 
         try:
-            # Map aspect ratio to size
+            # Map aspect ratio to size (pixel dimensions) - matching partners-toolkit format
             size_map = {
                 "1:1": "1024x1024",
                 "16:9": "1792x1024",
@@ -95,6 +94,7 @@ class GoogleImageProvider(ImageProviderBase):
             height = int(height_str)
 
             # Prepare the request payload for Google Imagen 4
+            # Format matches partners-toolkit: sampleImageSize and sampleCount inside instances
             payload = {
                 "instances": [
                     {
@@ -105,11 +105,19 @@ class GoogleImageProvider(ImageProviderBase):
                 ]
             }
 
-            # Add API key to URL
-            url = f"{self.base_url}?key={self.api_key}"
-
-            logger.debug(f"🦄 Google Imagen 4 API request: {url}")
-            logger.debug(f"🦄 Model: {model}, Prompt: {prompt[:100]}...")
+            # Construct the full API endpoint URL with model path
+            # Check if base_url already contains the model path (from env var GOOGLE_API_URL)
+            base_url_clean = self.base_url.rstrip('/')
+            
+            # Check if base_url already includes the model endpoint path
+            if '/models/' in base_url_clean and ':predict' in base_url_clean:
+                # base_url already contains the full endpoint (e.g., from GOOGLE_API_URL env var)
+                url = f"{base_url_clean}?key={self.api_key}"
+            else:
+                # base_url is just the base (e.g., https://generativelanguage.googleapis.com/v1beta)
+                # Need to append the model path
+                endpoint_url = f"{base_url_clean}/models/{model}:predict"
+                url = f"{endpoint_url}?key={self.api_key}"
 
             async with httpx.AsyncClient(timeout=300.0) as client:
                 response = await client.post(
@@ -120,15 +128,12 @@ class GoogleImageProvider(ImageProviderBase):
                     error_text = response.text
                     error_msg = f"HTTP {response.status_code}: {error_text}"
                     logger.error(f'🦄 Google API error: {error_msg}')
+                    logger.error(f'🦄 Request URL was: {url}')
+                    logger.error(f'🦄 Payload was: {payload}')
                     raise Exception(f'Image generation failed: {error_msg}')
 
                 # Parse the response
                 json_data = response.json()
-                logger.info('🦄 Google API response received')
-                
-                # Debug: Log response structure
-                logger.debug(f"🦄 Response keys: {json_data.keys() if json_data else 'None'}")
-                logger.debug(f"🦄 Predictions count: {len(json_data.get('predictions', [])) if json_data else 0}")
 
                 # Extract image data from Google's response format
                 if 'predictions' in json_data and len(json_data['predictions']) > 0:
@@ -193,7 +198,6 @@ class GoogleImageProvider(ImageProviderBase):
             if not image_url:
                 raise Exception("No image URL returned from Google Gemini 2.5 Flash")
             
-            logger.info(f"✅ Google Gemini 2.5 Flash image generated: {image_url[:100]}...")
             
             # Download and save the image
             image_id = generate_image_id()
