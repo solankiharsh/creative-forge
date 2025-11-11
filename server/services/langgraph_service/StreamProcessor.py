@@ -31,6 +31,7 @@ class StreamProcessor:
         self.last_saved_message_index = 0
         self.last_streaming_tool_call_id: Optional[str] = None
         self._session_ensured = False
+        self._sent_tool_call_ids: set = set()  # ✅ FIX: Track sent tool call IDs to prevent duplicates
 
     async def _ensure_session_exists(self, canvas_id: str = None) -> None:
         """Ensure the chat session exists before creating messages"""
@@ -275,6 +276,13 @@ class StreamProcessor:
 
         for tool_call in self.tool_calls:
             tool_name = tool_call.get('name')
+            tool_id = tool_call.get('id')
+
+            # ✅ FIX: Prevent duplicate tool call events
+            if tool_id in self._sent_tool_call_ids:
+                logger.warning(f"⚠️ Duplicate tool call detected (already sent), skipping: {tool_id} ({tool_name})")
+                print(f"⚠️ Duplicate tool call detected (already sent), skipping: {tool_id} ({tool_name})")
+                continue
 
             # check if confirmation is required
             if tool_name in TOOLS_REQUIRING_CONFIRMATION:
@@ -284,11 +292,14 @@ class StreamProcessor:
                 )
                 continue
             else:
+                # Mark as sent before actually sending (to prevent race conditions)
+                self._sent_tool_call_ids.add(tool_id)
+                
                 await self.websocket_service(
                     self.session_id,
                     {
                         'type': 'tool_call',
-                        'id': tool_call.get('id'),
+                        'id': tool_id,
                         'name': tool_name,
                         'arguments': '{}',
                     },
@@ -311,13 +322,13 @@ class StreamProcessor:
                     
                     display_name = tool_name_mapping.get(tool_name, tool_name.replace('generate_image_by_', '').replace('_', ' ').title())
                     
-                    # Send planning message with correct model name
+                    # Send planning message with correct model name (only once per tool call)
                     try:
                         await self.websocket_service(
                             self.session_id,
                             {
                                 'type': 'delta',
-                                'content': f'Generating your image now with {display_name}...',
+                                'text': f'Generating your image now with {display_name}...',  # ✅ FIX: Use 'text' not 'content'
                                 'session_id': self.session_id,
                                 'canvas_id': self.canvas_id,
                             },
@@ -326,29 +337,7 @@ class StreamProcessor:
                         logger.warning(f'⚠️ Failed to send planning message: {e}')
                 
                 # Create placeholder immediately for image generation tools (before arguments are parsed)
-                if 'generate_image' in tool_name.lower():
-                    try:
-                        from services.canvas_placeholder_service import create_new_image_placeholder
-                        from utils.logger_config import logger
-                        # Create placeholder with default aspect ratio (will be updated when args are parsed)
-                        logger.info(f"🎨 Creating placeholder for tool call: {tool_call.get('id')}, tool: {tool_name}")
-                        placeholder_id = await create_new_image_placeholder(
-                            session_id=self.session_id,
-                            canvas_id=self.canvas_id,
-                            aspect_ratio='1:1',  # Default, will be updated when aspect_ratio is parsed
-                        )
-                        if placeholder_id:
-                            # Store placeholder ID for this tool call
-                            if not hasattr(self, 'placeholder_mapping'):
-                                self.placeholder_mapping = {}
-                            self.placeholder_mapping[tool_call.get('id')] = placeholder_id
-                            logger.info(f'✅ Created placeholder {placeholder_id} immediately for tool call {tool_call.get("id")}')
-                        else:
-                            logger.warning(f'⚠️ Placeholder creation returned None for tool call {tool_call.get("id")}')
-                    except Exception as e:
-                        from utils.logger_config import logger
-                        logger.error(f'❌ Failed to create placeholder immediately: {e}')
-                        logger.exception("Full traceback:")
+                # No placeholder creation - images will be saved directly to canvas
 
     async def _handle_tool_call_chunks(self, tool_call_chunks: List[Any]) -> None:
         """Process tool call chunks"""
