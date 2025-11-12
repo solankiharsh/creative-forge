@@ -246,27 +246,59 @@ class SupabaseDatabaseService:
                                 canvas_data = {}
                         
                         # Generate thumbnail from the first video or image in the canvas
+                        # Skip base64 data URLs (placeholders) - they should not be used as thumbnails
+                        # Prefer Supabase URLs over relative URLs
+                        def is_valid_thumbnail_url(url: str) -> bool:
+                            """Check if URL is valid for thumbnail (not a base64 data URL)"""
+                            if not url or not isinstance(url, str):
+                                return False
+                            # Skip base64 data URLs (placeholders)
+                            if url.startswith('data:image/'):
+                                return False
+                            return True
+                        
+                        def get_url_priority(url: str) -> int:
+                            """Get priority for URL (higher = better). Supabase URLs > relative URLs > CDN URLs"""
+                            if not url or not isinstance(url, str):
+                                return 0
+                            if url.startswith('https://') and 'supabase.co' in url:
+                                return 3  # Highest priority
+                            if url.startswith('/api/file/'):
+                                return 2  # Medium priority
+                            if url.startswith('https://'):
+                                return 1  # CDN URLs
+                            return 0
+                        
                         thumbnail = None
+                        thumbnail_priority = 0
+                        
                         if canvas_data.get('files'):
                             files = canvas_data['files']
-                            # First try to find a video file
+                            # First try to find a video file (prefer Supabase URLs)
                             for filename, file_data in files.items():
                                 if not isinstance(file_data, dict):
                                     continue
                                 if (file_data.get('mimeType', '').startswith('video/') or 
                                     file_data.get('mimeType', '') == 'application/octet-stream' and 
                                     (filename.endswith('.mp4') or filename.endswith('.webm') or filename.endswith('.ogg'))):
-                                    thumbnail = file_data.get('dataURL')
-                                    break
+                                    candidate_url = file_data.get('dataURL')
+                                    if is_valid_thumbnail_url(candidate_url):
+                                        priority = get_url_priority(candidate_url)
+                                        if priority > thumbnail_priority:
+                                            thumbnail = candidate_url
+                                            thumbnail_priority = priority
                             
-                            # If no video found, look for image files
-                            if not thumbnail:
-                                for filename, file_data in files.items():
-                                    if not isinstance(file_data, dict):
-                                        continue
-                                    if file_data.get('mimeType', '').startswith('image/'):
-                                        thumbnail = file_data.get('dataURL')
-                                        break
+                            # If no video found, look for image files (prefer Supabase URLs)
+                            for filename, file_data in files.items():
+                                if not isinstance(file_data, dict):
+                                    continue
+                                if file_data.get('mimeType', '').startswith('image/'):
+                                    candidate_url = file_data.get('dataURL')
+                                    if is_valid_thumbnail_url(candidate_url):
+                                        priority = get_url_priority(candidate_url)
+                                        if priority > thumbnail_priority:
+                                            thumbnail = candidate_url
+                                            thumbnail_priority = priority
                         
                         canvases.append({
                             "id": row[0],
