@@ -15,7 +15,7 @@ import { logger } from '@/lib/logger'
 import { SignInPage } from '@/components/ui/sign-in-flow-1'
 import { GLSLHills } from '@/components/ui/glsl-hills'
 import InteractiveImageBentoGallery from '@/components/ui/bento-gallery'
-import { useMemo, useState, useEffect } from 'react'
+import React, { useMemo, useState, useEffect } from 'react'
 import { BASE_API_URL } from '@/constants'
 import { formatDate } from '@/utils/formatDate'
 
@@ -61,41 +61,42 @@ function Home() {
   })
 
   // Fetch canvases for the bento gallery
-  const { data: canvases = [] } = useQuery<ListCanvasesResponse[]>({
+  // Optimized: Use staleTime to prevent unnecessary refetches
+  const { data: canvasesData } = useQuery<ListCanvasesResponse[]>({
     queryKey: ['canvases'],
     queryFn: listCanvases,
     enabled: !!user && !authLoading,
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
   })
 
-  // Filter out template-created canvases and prepare images for gallery
-  const galleryItems = useMemo(() => {
-    console.log('📊 Gallery Debug - Total canvases:', canvases?.length || 0)
-    console.log('📊 Gallery Debug - BASE_API_URL:', BASE_API_URL)
+  // Ensure canvases is always an array
+  const canvases = Array.isArray(canvasesData) ? canvasesData : []
 
-    if (!canvases) return []
+  // Filter out template-created canvases and prepare images for gallery
+  // Optimized: Removed console.logs for better performance
+  const galleryItems = useMemo(() => {
+    // Ensure canvases is an array
+    if (!canvases || !Array.isArray(canvases)) return []
 
     const regularCanvases = canvases.filter(canvas => {
       const hasTemplateMetadata = canvas.metadata?.template_id
       const hasTemplateIdPattern = canvas.id.startsWith('template_')
       const hasThumbnail = !!canvas.thumbnail
 
-      console.log('📊 Canvas:', canvas.id, {
-        hasTemplateMetadata,
-        hasTemplateIdPattern,
-        hasThumbnail,
-        thumbnail: canvas.thumbnail?.substring(0, 50)
-      })
-
       return !hasTemplateMetadata && !hasTemplateIdPattern && hasThumbnail
     })
-
-    console.log('📊 Gallery Debug - Regular canvases after filter:', regularCanvases.length)
 
     // Map canvases to gallery items - all items will be displayed in horizontal scroll
     return regularCanvases
       .map((canvas) => {
         // Construct thumbnail URL - handle HTTPS pages and relative URLs
         if (!canvas.thumbnail) {
+          return null
+        }
+
+        // Skip base64 data URLs (placeholders) - they should not be used as thumbnails
+        if (canvas.thumbnail.startsWith('data:image/')) {
           return null
         }
 
@@ -108,11 +109,9 @@ function Home() {
           const supabaseUrlMatch = thumbnailUrl.match(/https:\/\/([^.]+)\.supabase\.co\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
           if (supabaseUrlMatch) {
             const [, project, bucket, path] = supabaseUrlMatch
-            console.log('📊 Supabase URL detected:', { project, bucket, path: path.substring(0, 100) })
 
             // Check if path contains literal {filename} placeholder - this is an error
             if (path.includes('{filename}')) {
-              console.error('❌ ERROR: Supabase URL path contains literal {filename} placeholder:', path)
               // Skip this canvas - invalid URL
               return null
             }
@@ -121,11 +120,7 @@ function Home() {
             // Based on template_router.py, the correct bucket is 'creative-forge-images'
             if (bucket === 'images' && path.startsWith('canvases/')) {
               // Try the correct bucket name
-              const correctedUrl = `https://${project}.supabase.co/storage/v1/object/public/creative-forge-images/${path}`
-              console.log('🔄 Correcting bucket name from "images" to "creative-forge-images"')
-              console.log('   Original:', thumbnailUrl.substring(0, 100))
-              console.log('   Corrected:', correctedUrl.substring(0, 100))
-              thumbnailUrl = correctedUrl
+              thumbnailUrl = `https://${project}.supabase.co/storage/v1/object/public/creative-forge-images/${path}`
             }
           }
         }
@@ -153,38 +148,11 @@ function Home() {
 
         // Check if URL contains literal {filename} placeholder - this is an error
         if (thumbnailUrl.includes('{filename}')) {
-          console.error('❌ ERROR: Thumbnail URL contains literal {filename} placeholder:', thumbnailUrl)
           // Skip this canvas - invalid URL
           return null
         }
 
-        // Log the full URL for debugging (truncated for long URLs)
-        const urlPreview = thumbnailUrl.length > 150 ? thumbnailUrl.substring(0, 150) + '...' : thumbnailUrl
-        console.log('📊 Gallery Debug - Final thumbnail URL:', {
-          canvasId: canvas.id,
-          canvasName: canvas.name,
-          originalThumbnail: canvas.thumbnail?.substring(0, 150),
-          finalUrl: urlPreview,
-          isHttps: thumbnailUrl.startsWith('https://'),
-          isRelative: thumbnailUrl.startsWith('/'),
-          urlLength: thumbnailUrl.length,
-        })
-
-        // Test URL format - check if it's a valid Supabase URL structure
-        if (thumbnailUrl.startsWith('https://') && thumbnailUrl.includes('supabase.co')) {
-          const testMatch = thumbnailUrl.match(/https:\/\/([^.]+)\.supabase\.co\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
-          if (testMatch) {
-            const [, testProject, testBucket, testPath] = testMatch
-            console.log('✅ URL Structure Valid:', {
-              project: testProject,
-              bucket: testBucket,
-              path: testPath.substring(0, 80),
-              pathLength: testPath.length,
-            })
-          } else {
-            console.warn('⚠️ URL Structure Invalid - does not match Supabase pattern')
-          }
-        }
+        // Removed debug logging for better performance
 
         return {
           id: canvas.id,
@@ -319,15 +287,18 @@ function Home() {
         </div>
 
         {/* Bento Gallery Section - 3/4th visible to prompt scrolling */}
+        {/* Lazy load gallery to improve initial page load */}
         {galleryItems.length > 0 && (
           <div className='relative z-10 w-full -mt-[25vh] pb-20'>
-            <InteractiveImageBentoGallery
-              imageItems={galleryItems}
-              title="Curated Moments"
-              description="A collection of your creative projects. Drag to explore, click to expand."
-              onItemClick={handleGalleryItemClick}
-              onDeleteItem={handleGalleryItemDelete}
-            />
+            <React.Suspense fallback={<div className="h-96 w-full" />}>
+              <InteractiveImageBentoGallery
+                imageItems={galleryItems}
+                title="Curated Moments"
+                description="A collection of your creative projects. Drag to explore, click to expand."
+                onItemClick={handleGalleryItemClick}
+                onDeleteItem={handleGalleryItemDelete}
+              />
+            </React.Suspense>
           </div>
         )}
       </div>

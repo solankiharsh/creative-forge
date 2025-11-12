@@ -5,6 +5,17 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/png" href="/creative-forge.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Preconnect to external domains for faster resource loading -->
+  <link rel="preconnect" href="https://analytics-dev.deriv.ai" crossorigin />
+
+  <!-- Preload critical fonts to prevent FOIT (Flash of Invisible Text) -->
+  <link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    as="style" />
+
+  <!-- DNS prefetch for Supabase -->
+  <link rel="dns-prefetch" href="https://skrdgouyngibtwxbpsmd.supabase.co" />
+
   <script defer src="https://analytics-dev.deriv.ai/script.js"
     data-website-id="51482e34-30b9-4124-82fb-0812e61ec91c"></script>
   <title>Creative Forge</title>
