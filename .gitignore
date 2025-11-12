@@ -64,3 +64,7 @@ tasks/
 *.log
 scripts/
 docs/scripts/
+# Temporary private key files (DO NOT COMMIT)
+temp_private_key.pem
+*.pem
+public_key.pub

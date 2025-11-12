@@ -270,19 +270,27 @@ const NonMemoizedMarkdown: React.FC<MarkdownProps> = ({ children }) => {
     img: ({ node, children, ...props }) => {
       console.log('🔍 Markdown: Rendering image with src:', props.src)
 
-      // Fix malformed URLs that are missing the domain
+      // Fix malformed URLs and convert localhost URLs
       let imageSrc = props.src
-      if (imageSrc && imageSrc.startsWith('/api/file/')) {
-        // This is a relative URL, we need to make it absolute
-        imageSrc = `${window.location.origin}${imageSrc}`
-        console.log('🔍 Markdown: Fixed relative URL to:', imageSrc)
+
+      // Convert localhost URLs to relative URLs (prevents Mixed Content errors)
+      if (imageSrc && (imageSrc.startsWith('http://localhost') || imageSrc.startsWith('http://127.0.0.1'))) {
+        // Extract filename and convert to relative URL
+        const filenameMatch = imageSrc.match(/\/api\/file\/([^/?]+)/)
+        if (filenameMatch) {
+          imageSrc = `/api/file/${filenameMatch[1]}`
+          console.log('🔍 Markdown: Converted localhost URL to relative URL:', imageSrc)
+        }
+      } else if (imageSrc && imageSrc.startsWith('/api/file/')) {
+        // Relative URL is fine - keep as-is
+        console.log('🔍 Markdown: Using relative URL:', imageSrc)
       } else if (imageSrc && imageSrc.startsWith('api.file/')) {
         // This is a malformed URL missing the protocol and domain
-        imageSrc = `${window.location.origin}/api/file/${imageSrc.replace('api.file/', '')}`
+        imageSrc = `/api/file/${imageSrc.replace('api.file/', '')}`
         console.log('🔍 Markdown: Fixed malformed URL to:', imageSrc)
       } else if (imageSrc && imageSrc.startsWith('https://api.file/')) {
         // This is a malformed URL with https but missing the domain
-        imageSrc = `${window.location.origin}/api/file/${imageSrc.replace('https://api.file/', '')}`
+        imageSrc = `/api/file/${imageSrc.replace('https://api.file/', '')}`
         console.log('🔍 Markdown: Fixed https://api.file/ URL to:', imageSrc)
       }
 

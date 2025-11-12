@@ -12,11 +12,6 @@ on:
       - dev
     paths:
       - deployment/terraform/**
-  push:
-    branches:
-      - master
-    paths:
-      - deployment/terraform/**
 
 permissions:
   id-token: write # Necessary to authenticate to AWS using OIDC
@@ -25,54 +20,13 @@ permissions:
 
 jobs:
   check_environment:
-    # Skip only if PR action is 'closed' (when PR is closed/merged)
-    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     outputs:
-      has_dev: ${{ steps.set-outputs.outputs.has_dev }}
-      has_prod: ${{ steps.set-outputs.outputs.has_prod }}
+      has_dev: ${{ steps.changed-terraform-dev-files.outputs.any_changed }}
+      has_prod: ${{ steps.changed-terraform-prod-files.outputs.any_changed }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-        with:
-          fetch-depth: 0 # Fetch all history to properly detect changed files
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}
-          persist-credentials: false
-
-      - name: Check if repository variables are configured
-        id: check-variables
-        run: |
-          if [ -z "$SERVICE_NAME" ]; then
-            echo "⚠️  SERVICE_NAME variable is not set yet."
-            echo "This is expected on initial repository creation."
-            echo "Repository variables will be configured by Terraform shortly."
-            echo "Please manually trigger this workflow once repository setup is complete."
-            echo "variables_ready=false" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-          echo "✅ Repository variables are configured."
-          echo "variables_ready=true" >> $GITHUB_OUTPUT
-
-      - name: Check if initial commit
-        id: check-initial-commit
-        if: steps.check-variables.outputs.variables_ready == 'true'
-        run: |
-          # Count total commits in the repository
-          COMMIT_COUNT=$(git rev-list --count HEAD)
-          
-          if [ "$COMMIT_COUNT" -eq 1 ]; then
-            echo "is_initial=true" >> $GITHUB_OUTPUT
-            echo "This is the initial commit (commit count: $COMMIT_COUNT)"
-            echo "Will provision dev infrastructure automatically"
-          else
-            echo "is_initial=false" >> $GITHUB_OUTPUT
-            echo "Not initial commit (commit count: $COMMIT_COUNT)"
-            echo "Will check for changed terraform files"
-          fi
-
       - name: Get changed Terraform development files
         id: changed-terraform-dev-files
-        if: steps.check-variables.outputs.variables_ready == 'true' && steps.check-initial-commit.outputs.is_initial == 'false'
         uses: tj-actions/changed-files@ed68ef82c095e0d48ec87eccea555d944a631a4c
         with:
           files: |
@@ -80,37 +34,10 @@ jobs:
 
       - name: Get changed Terraform production files
         id: changed-terraform-prod-files
-        if: steps.check-variables.outputs.variables_ready == 'true' && steps.check-initial-commit.outputs.is_initial == 'false'
         uses: tj-actions/changed-files@ed68ef82c095e0d48ec87eccea555d944a631a4c
         with:
           files: |
             deployment/terraform/prod/**
-
-      - name: Set outputs
-        id: set-outputs
-        run: |
-          if [ "${{ steps.check-variables.outputs.variables_ready }}" = "false" ]; then
-            # Variables not configured yet - skip infrastructure provisioning
-            echo "has_dev=false" >> $GITHUB_OUTPUT
-            echo "has_prod=false" >> $GITHUB_OUTPUT
-            echo "Skipping infrastructure provisioning - variables not configured yet"
-          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            # Manual trigger: provision dev infrastructure by default
-            echo "has_dev=true" >> $GITHUB_OUTPUT
-            echo "has_prod=false" >> $GITHUB_OUTPUT
-            echo "Manual trigger detected: Provisioning dev infrastructure"
-          elif [ "${{ steps.check-initial-commit.outputs.is_initial }}" = "true" ]; then
-            # Initial commit: provision dev infrastructure by default
-            echo "has_dev=true" >> $GITHUB_OUTPUT
-            echo "has_prod=false" >> $GITHUB_OUTPUT
-            echo "Initial commit detected: Provisioning dev infrastructure"
-          else
-            # Regular commit: use changed-files detection
-            echo "has_dev=${{ steps.changed-terraform-dev-files.outputs.any_changed }}" >> $GITHUB_OUTPUT
-            echo "has_prod=${{ steps.changed-terraform-prod-files.outputs.any_changed }}" >> $GITHUB_OUTPUT
-            echo "Dev terraform changed: ${{ steps.changed-terraform-dev-files.outputs.any_changed }}"
-            echo "Prod terraform changed: ${{ steps.changed-terraform-prod-files.outputs.any_changed }}"
-          fi
 
   plan_infastructure_dev:
     runs-on: ubuntu-latest
@@ -123,9 +50,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
-          persist-credentials: false
 
       - name: Check if SERVICE_NAME is set
         run: |
@@ -147,36 +73,10 @@ jobs:
         env:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
         run: |
-          # Setup SSH
-          mkdir -p ~/.ssh
           echo "$DERIV_AI_TF_MODULES_READ" > github_deriv_tf_module.pem
           chmod 400 github_deriv_tf_module.pem
-          
-          # Add GitHub to known hosts
-          ssh-keyscan github.com >> ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          
-          # Configure SSH config to use the key for github.com
-          cat >> ~/.ssh/config << EOF
-          Host github.com
-            HostName github.com
-            User git
-            IdentityFile $(pwd)/github_deriv_tf_module.pem
-            StrictHostKeyChecking no
-            IdentitiesOnly yes
-          EOF
-          chmod 600 ~/.ssh/config
-          
-          # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
-          
-          # Configure git to use SSH with the key (Terraform uses git internally)
-          export GIT_SSH_COMMAND="ssh -F ~/.ssh/config"
-          
-          # Test SSH connection and repository access
-          ssh -T git@github.com || true
-          git ls-remote git@github.com:deriv-ai/shared-pipelines.git || echo "⚠️ Cannot access shared-pipelines repository"
 
           terraform init -backend-config="key=state/dev/$SERVICE_NAME"
 
@@ -244,9 +144,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
-          persist-credentials: false
 
       - name: Check if SERVICE_NAME is set
         run: |
@@ -268,36 +167,10 @@ jobs:
         env:
           DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
         run: |
-          # Setup SSH
-          mkdir -p ~/.ssh
           echo "$DERIV_AI_TF_MODULES_READ" > github_deriv_tf_module.pem
           chmod 400 github_deriv_tf_module.pem
-          
-          # Add GitHub to known hosts
-          ssh-keyscan github.com >> ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          
-          # Configure SSH config to use the key for github.com
-          cat >> ~/.ssh/config << EOF
-          Host github.com
-            HostName github.com
-            User git
-            IdentityFile $(pwd)/github_deriv_tf_module.pem
-            StrictHostKeyChecking no
-            IdentitiesOnly yes
-          EOF
-          chmod 600 ~/.ssh/config
-          
-          # Configure SSH to use the key
           eval $(ssh-agent)
           ssh-add github_deriv_tf_module.pem
-          
-          # Configure git to use SSH with the key (Terraform uses git internally)
-          export GIT_SSH_COMMAND="ssh -F ~/.ssh/config"
-          
-          # Test SSH connection and repository access
-          ssh -T git@github.com || true
-          git ls-remote git@github.com:deriv-ai/shared-pipelines.git || echo "⚠️ Cannot access shared-pipelines repository"
 
           terraform init -backend-config="key=state/prod/$SERVICE_NAME"
 
@@ -353,163 +226,3 @@ jobs:
       - name: Terraform Plan Status
         if: steps.plan.outcome == 'failure'
         run: exit 1
-
-  apply_infrastructure_dev:
-    runs-on: ubuntu-latest
-    needs: plan_infastructure_dev
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.plan_infastructure_dev.result == 'success'
-    defaults:
-      run:
-        working-directory: ./deployment/terraform/dev
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-        with:
-          fetch-depth: 0 # Fetches all history for all tags
-
-      - name: Configure AWS Credentials
-        uses: "deriv-ai/shared-pipelines/.github/actions/configure_aws_credentials@prod_V20250609_0"
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v2
-        with:
-          terraform_version: 1.3.0
-
-      - name: Terraform init
-        id: init
-        env:
-          DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
-          SERVICE_NAME: ${{ env.SERVICE_NAME }}
-        run: |
-          # Setup SSH
-          mkdir -p ~/.ssh
-          echo "$DERIV_AI_TF_MODULES_READ" > github_deriv_tf_module.pem
-          chmod 400 github_deriv_tf_module.pem
-          
-          # Add GitHub to known hosts
-          ssh-keyscan github.com >> ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          
-          # Configure SSH config to use the key for github.com
-          cat >> ~/.ssh/config << EOF
-          Host github.com
-            HostName github.com
-            User git
-            IdentityFile $(pwd)/github_deriv_tf_module.pem
-            StrictHostKeyChecking no
-            IdentitiesOnly yes
-          EOF
-          chmod 600 ~/.ssh/config
-          
-          # Configure SSH to use the key
-          eval $(ssh-agent)
-          ssh-add github_deriv_tf_module.pem
-          
-          # Configure git to use SSH with the key (Terraform uses git internally)
-          export GIT_SSH_COMMAND="ssh -F ~/.ssh/config"
-          
-          # Test SSH connection and repository access
-          ssh -T git@github.com || true
-          git ls-remote git@github.com:deriv-ai/shared-pipelines.git || echo "⚠️ Cannot access shared-pipelines repository"
-
-          terraform init -backend-config="key=state/dev/$SERVICE_NAME"
-
-      - name: Terraform validate
-        id: validate
-        run: |
-          terraform validate
-
-      - name: Get the latest image tag
-        id: get-image
-        uses: "deriv-ai/shared-pipelines/.github/actions/get_image_multi_uri@prod_v20250624_0"
-        with:
-          SERVICE_NAME: ${{ env.SERVICE_NAME }}
-          ENVIRONMENT: dev
-
-      - name: Terraform apply
-        env:
-          SERVICE_NAME: ${{ env.SERVICE_NAME }}
-          IMAGES: ${{ steps.get-image.outputs.IMAGES }}
-          SHOULD_EXPOSE: ${{ env.SHOULD_EXPOSE }}
-        run: |
-          terraform apply -auto-approve -var="service_name=$SERVICE_NAME" -var="images=$IMAGES" -var="should_expose=$SHOULD_EXPOSE"
-
-  apply_infrastructure_prod:
-    runs-on: ubuntu-latest
-    needs: plan_infastructure_prod
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.plan_infastructure_prod.result == 'success'
-    defaults:
-      run:
-        working-directory: ./deployment/terraform/prod
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-        with:
-          fetch-depth: 0 # Fetches all history for all tags
-
-      - name: Configure AWS Credentials
-        uses: "deriv-ai/shared-pipelines/.github/actions/configure_aws_credentials@prod_V20250609_0"
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v2
-        with:
-          terraform_version: 1.3.0
-
-      - name: Terraform init
-        id: init
-        env:
-          DERIV_AI_TF_MODULES_READ: ${{ secrets.DERIV_AI_TF_MODULES_READ }}
-          SERVICE_NAME: ${{ env.SERVICE_NAME }}
-        run: |
-          # Setup SSH
-          mkdir -p ~/.ssh
-          echo "$DERIV_AI_TF_MODULES_READ" > github_deriv_tf_module.pem
-          chmod 400 github_deriv_tf_module.pem
-          
-          # Add GitHub to known hosts
-          ssh-keyscan github.com >> ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          
-          # Configure SSH config to use the key for github.com
-          cat >> ~/.ssh/config << EOF
-          Host github.com
-            HostName github.com
-            User git
-            IdentityFile $(pwd)/github_deriv_tf_module.pem
-            StrictHostKeyChecking no
-            IdentitiesOnly yes
-          EOF
-          chmod 600 ~/.ssh/config
-          
-          # Configure SSH to use the key
-          eval $(ssh-agent)
-          ssh-add github_deriv_tf_module.pem
-          
-          # Configure git to use SSH with the key (Terraform uses git internally)
-          export GIT_SSH_COMMAND="ssh -F ~/.ssh/config"
-          
-          # Test SSH connection and repository access
-          ssh -T git@github.com || true
-          git ls-remote git@github.com:deriv-ai/shared-pipelines.git || echo "⚠️ Cannot access shared-pipelines repository"
-
-          terraform init -backend-config="key=state/prod/$SERVICE_NAME"
-
-      - name: Terraform validate
-        id: validate
-        run: |
-          terraform validate
-
-      - name: Get the latest image tag
-        id: get-image
-        uses: "deriv-ai/shared-pipelines/.github/actions/get_image_multi_uri@prod_v20250624_0"
-        with:
-          SERVICE_NAME: ${{ env.SERVICE_NAME }}
-          ENVIRONMENT: prod
-
-      - name: Terraform apply
-        env:
-          SERVICE_NAME: ${{ env.SERVICE_NAME }}
-          IMAGES: ${{ steps.get-image.outputs.IMAGES }}
-          SHOULD_EXPOSE: ${{ env.SHOULD_EXPOSE }}
-        run: |
-          terraform apply -auto-approve -var="service_name=$SERVICE_NAME" -var="images=$IMAGES" -var="should_expose=$SHOULD_EXPOSE"

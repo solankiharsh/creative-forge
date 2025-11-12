@@ -32,7 +32,9 @@ class SupabaseStorageService:
         # Service role key bypasses RLS policies and has full permissions
         # Falls back to anon key for backward compatibility (but less secure)
         self.supabase_key = os.getenv('SUPABASE_SERVICE_ROLE_KEY') or os.getenv('VITE_SUPABASE_ANON_KEY', '')
-        self.bucket_name = os.getenv('SUPABASE_STORAGE_BUCKET', 'images')
+        # Default bucket name should match what's used in template_router.py
+        # Based on template_router.py, the correct bucket is 'creative-forge-images'
+        self.bucket_name = os.getenv('SUPABASE_STORAGE_BUCKET', 'creative-forge-images')
         
         if not self.supabase_url or not self.supabase_key:
             logger.warning("⚠️ Supabase Storage Service: Missing environment variables - VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or VITE_SUPABASE_ANON_KEY) must be set")
@@ -120,22 +122,29 @@ class SupabaseStorageService:
         """
         Get public URL for a file in Supabase Storage
         
-        For Freepik CDN URLs (stored in .cdn.txt files), returns the CDN URL directly.
-        Otherwise, constructs Supabase Storage URL.
-        Falls back to local file service if file exists locally but Supabase upload may have failed.
+        PRIORITY: Always returns Supabase URL if file exists in Supabase.
+        Only falls back to CDN URL if file doesn't exist in Supabase yet.
         
         Args:
             file_path: Path within bucket (e.g., "canvases/abc123.jpg") or filename (e.g., "abc123.jpg")
             
         Returns:
-            Public URL (CDN URL, Supabase Storage URL, or local file service URL as fallback)
+            Public URL (Supabase Storage URL preferred, CDN URL as fallback, or local file service URL)
         """
-        # Check if this is a Freepik CDN-backed file
-        # CDN URLs are stored in a .cdn.txt file with the same base name
+        # ✅ CRITICAL FIX: Check if file exists in Supabase FIRST
+        # This ensures we always return Supabase URL if file is available
+        file_exists_in_supabase = await self.file_exists(file_path)
+        
+        if file_exists_in_supabase:
+            # File exists in Supabase - return Supabase URL (this is what we want!)
+            supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
+            logger.debug(f"✅ File exists in Supabase, returning Supabase URL: {supabase_url[:100]}...")
+            return supabase_url
+        
+        # File doesn't exist in Supabase - check for CDN URL as fallback
         try:
             from services.config_service import FILES_DIR
             import os
-            import json
             
             # Extract filename without directory prefix
             filename = os.path.basename(file_path)
@@ -144,8 +153,6 @@ class SupabaseStorageService:
             
             # Check for CDN metadata file (may contain CDN URL or Supabase URL after migration)
             cdn_metadata_path = os.path.join(FILES_DIR, f'{base_name}.cdn.txt')
-            metadata_json_path = os.path.join(FILES_DIR, f'{base_name}.metadata.json')
-            cdn_url: str | None = None
             if os.path.exists(cdn_metadata_path):
                 with open(cdn_metadata_path, 'r') as f:
                     stored_url = f.read().strip()
@@ -154,31 +161,28 @@ class SupabaseStorageService:
                     if 'supabase' in stored_url.lower() or 'storage' in stored_url.lower():
                         logger.debug(f"🌐 Returning Supabase URL from metadata for {file_path}: {stored_url[:100]}...")
                         return stored_url
-                    # Check if it's a CDN URL - trigger migration if file not in Supabase
+                    # Check if it's a CDN URL - trigger migration
                     elif 'cdn-magnific.freepik.com' in stored_url or 'freepik.com' in stored_url:
-                        # Check if file exists in Supabase
-                        file_exists = await self.file_exists(file_path)
-                        if not file_exists:
-                            # Trigger background migration
-                            logger.info(f"🔄 CDN image not in Supabase, triggering migration: {filename}")
-                            try:
-                                import asyncio
-                                from services.image_orchestration_service import image_orchestration_service
-                                # Start background migration
-                                asyncio.create_task(self._migrate_cdn_image_async(
-                                    filename, stored_url, cdn_metadata_path
-                                ))
-                            except Exception as e:
-                                logger.warning(f"⚠️ Failed to trigger migration: {e}")
-                        # Return CDN URL for now (will be updated after migration)
-                        logger.debug(f"🌐 Returning Freepik CDN URL for {file_path}: {stored_url[:100]}...")
+                        # Trigger background migration to Supabase
+                        logger.info(f"🔄 CDN image not in Supabase, triggering migration: {filename}")
+                        try:
+                            import asyncio
+                            # Start background migration
+                            asyncio.create_task(self._migrate_cdn_image_async(
+                                filename, stored_url, cdn_metadata_path
+                            ))
+                        except Exception as e:
+                            logger.warning(f"⚠️ Failed to trigger migration: {e}")
+                        # Return CDN URL temporarily (will be updated after migration)
+                        logger.debug(f"🌐 Returning Freepik CDN URL (temporary) for {file_path}: {stored_url[:100]}...")
                         return stored_url
         except Exception as e:
             logger.debug(f"Could not check for CDN URL: {e}")
         
-        # Fallback: return Supabase Storage URL
+        # Final fallback: return Supabase Storage URL (even if file doesn't exist yet)
+        # This ensures consistent URL format
         supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
-        logger.debug(f"🌐 Returning Supabase Storage URL (fallback): {supabase_url[:100]}...")
+        logger.debug(f"🌐 Returning Supabase Storage URL (final fallback): {supabase_url[:100]}...")
         return supabase_url
     
     async def _migrate_cdn_image_async(

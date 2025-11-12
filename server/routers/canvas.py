@@ -13,7 +13,13 @@ router = APIRouter(prefix="/api/canvas")
 
 @router.get("/list")
 async def list_canvases():
-    return await db_service.list_canvases()
+    """List all canvases with error handling"""
+    try:
+        return await db_service.list_canvases()
+    except Exception as e:
+        logger.error(f"❌ Error listing canvases: {e}")
+        logger.exception("Full traceback:")
+        raise HTTPException(status_code=500, detail=f"Failed to list canvases: {str(e)}")
 
 
 @router.post("/create")

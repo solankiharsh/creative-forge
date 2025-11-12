@@ -161,6 +161,7 @@ class FreepikImageProvider(ImageProviderBase):
                             logger.info(f"💾 Saved Freepik image locally: {file_path}")
                             
                             # Upload to Supabase immediately so it appears in gallery
+                            supabase_url = None
                             try:
                                 from services.storage_service import storage_service
                                 supabase_url = await storage_service.upload_file(
@@ -174,12 +175,19 @@ class FreepikImageProvider(ImageProviderBase):
                                 logger.warning(f"⚠️ Failed to upload to Supabase immediately: {upload_error}")
                                 # Continue anyway - background task will retry
                             
-                            # Also save CDN URL to metadata file for reference
+                            # ✅ FIX: Update metadata file with Supabase URL if available
+                            # This ensures get_public_url() returns Supabase URL instead of CDN URL
                             cdn_metadata_path = os.path.join(FILES_DIR, f'{image_id}.cdn.txt')
-                            with open(cdn_metadata_path, 'w') as f:
-                                f.write(image_url)
-                            
-                            logger.info(f"📝 Saved CDN URL reference: {cdn_metadata_path}")
+                            if supabase_url:
+                                # Save Supabase URL to metadata file (preferred)
+                                with open(cdn_metadata_path, 'w') as f:
+                                    f.write(supabase_url)
+                                logger.info(f"📝 Saved Supabase URL to metadata: {cdn_metadata_path}")
+                            else:
+                                # Fallback: save CDN URL for reference (will be migrated later)
+                                with open(cdn_metadata_path, 'w') as f:
+                                    f.write(image_url)
+                                logger.info(f"📝 Saved CDN URL reference (will migrate later): {cdn_metadata_path}")
                             
                             return mime_type, width, height, filename
             except Exception as e:

@@ -218,7 +218,11 @@ class SupabaseDatabaseService:
                 raise e
     
     async def list_canvases(self) -> List[Dict[str, Any]]:
-        """List all canvases"""
+        """List all canvases with error handling for invalid data
+        
+        Returns:
+            List of canvas dictionaries with metadata about skipped canvases if any
+        """
         pool = await self._get_pool()
         async with pool.connection() as conn:
             async with conn.cursor() as cur:
@@ -227,36 +231,64 @@ class SupabaseDatabaseService:
                 )
                 rows = await cur.fetchall()
                 canvases = []
+                skipped_count = 0
+                skipped_ids = []
+                
                 for row in rows:
-                    canvas_data = json.loads(row[2]) if row[2] else {}
-                    
-                    # Generate thumbnail from the first video or image in the canvas
-                    thumbnail = None
-                    if canvas_data.get('files'):
-                        files = canvas_data['files']
-                        # First try to find a video file
-                        for filename, file_data in files.items():
-                            if (file_data.get('mimeType', '').startswith('video/') or 
-                                file_data.get('mimeType', '') == 'application/octet-stream' and 
-                                (filename.endswith('.mp4') or filename.endswith('.webm') or filename.endswith('.ogg'))):
-                                thumbnail = file_data.get('dataURL')
-                                break
+                    try:
+                        # ✅ FIX: Handle invalid JSON gracefully
+                        canvas_data = {}
+                        if row[2]:
+                            try:
+                                canvas_data = json.loads(row[2]) if isinstance(row[2], str) else row[2]
+                            except (json.JSONDecodeError, TypeError) as e:
+                                logger.warning(f"⚠️ Invalid JSON in canvas {row[0]}: {e}")
+                                canvas_data = {}
                         
-                        # If no video found, look for image files
-                        if not thumbnail:
+                        # Generate thumbnail from the first video or image in the canvas
+                        thumbnail = None
+                        if canvas_data.get('files'):
+                            files = canvas_data['files']
+                            # First try to find a video file
                             for filename, file_data in files.items():
-                                if file_data.get('mimeType', '').startswith('image/'):
+                                if not isinstance(file_data, dict):
+                                    continue
+                                if (file_data.get('mimeType', '').startswith('video/') or 
+                                    file_data.get('mimeType', '') == 'application/octet-stream' and 
+                                    (filename.endswith('.mp4') or filename.endswith('.webm') or filename.endswith('.ogg'))):
                                     thumbnail = file_data.get('dataURL')
                                     break
-                    
-                    canvases.append({
-                        "id": row[0],
-                        "name": row[1],
-                        "data": canvas_data,
-                        "created_at": row[3],
-                        "updated_at": row[4],
-                        "thumbnail": thumbnail
-                    })
+                            
+                            # If no video found, look for image files
+                            if not thumbnail:
+                                for filename, file_data in files.items():
+                                    if not isinstance(file_data, dict):
+                                        continue
+                                    if file_data.get('mimeType', '').startswith('image/'):
+                                        thumbnail = file_data.get('dataURL')
+                                        break
+                        
+                        canvases.append({
+                            "id": row[0],
+                            "name": row[1],
+                            "data": canvas_data,
+                            "created_at": row[3],
+                            "updated_at": row[4],
+                            "thumbnail": thumbnail
+                        })
+                    except Exception as e:
+                        # ✅ FIX: Skip problematic canvases instead of failing entire request
+                        skipped_count += 1
+                        skipped_ids.append(row[0] if row else 'unknown')
+                        logger.error(f"❌ Error processing canvas {row[0] if row else 'unknown'}: {e}")
+                        logger.exception("Canvas processing error:")
+                        # Continue with other canvases
+                        continue
+                
+                # Log summary if any canvases were skipped
+                if skipped_count > 0:
+                    logger.warning(f"⚠️ Skipped {skipped_count} problematic canvas(es): {', '.join(skipped_ids[:5])}{'...' if len(skipped_ids) > 5 else ''}")
+                
                 return canvases
     
     async def delete_canvas(self, id: str):
