@@ -79,6 +79,9 @@ const ImageModal = ({
             >
                 <img
                     src={item.url}
+                    onError={(e) => {
+                        console.error('❌ Failed to load modal image:', item.url)
+                    }}
                     alt={item.title}
                     className="h-auto max-h-[90vh] w-full rounded-lg object-contain"
                 />
@@ -270,6 +273,15 @@ const InteractiveImageBentoGallery: React.FC<
                                 )}
                                 <img
                                     src={item.url}
+                                    onError={(e) => {
+                                        console.error('❌ Failed to load gallery image:', item.url)
+                                        // Optionally set a placeholder or hide the image
+                                        const target = e.target as HTMLImageElement
+                                        target.style.display = 'none'
+                                    }}
+                                    onLoad={() => {
+                                        console.log('✅ Gallery image loaded:', item.url)
+                                    }}
                                     alt={item.title}
                                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                                 />

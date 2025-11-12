@@ -258,18 +258,22 @@ def strip_base64_for_storage(message: Dict[str, Any]) -> Dict[str, Any]:
     """
     Remove base64 data from message before storing in database.
     Keep only file references for efficient storage.
+    ✅ FIX: Also converts CDN URLs to Supabase URLs in markdown content.
     
     Args:
         message: Message with potential base64 images
         
     Returns:
-        Message with file references instead of base64
+        Message with file references instead of base64, and CDN URLs converted to Supabase URLs
     """
     stored_message = message.copy()
     content = message.get('content', [])
     
-    # Handle string content
+    # Handle string content (markdown with image URLs)
     if isinstance(content, str):
+        # ✅ FIX: Convert CDN URLs to Supabase URLs in markdown
+        content = convert_cdn_urls_in_markdown(content)
+        stored_message['content'] = content
         return stored_message
     
     # Handle list content
@@ -278,6 +282,21 @@ def strip_base64_for_storage(message: Dict[str, Any]) -> Dict[str, Any]:
         for item in content:
             if item.get('type') == 'image_url':
                 image_url = item.get('image_url', {}).get('url', '')
+                
+                # ✅ FIX: Convert CDN URLs to Supabase URLs using utility function
+                from utils.url_utils import is_cdn_url
+                
+                if is_cdn_url(image_url):
+                    logger.info(f"🔄 Converting CDN URL to Supabase URL in message: {image_url[:100]}...")
+                    # Extract filename from CDN URL or use file_id
+                    metadata = item.get('_metadata', {})
+                    file_id = metadata.get('file_id', '')
+                    if file_id:
+                        # Construct Supabase URL from file_id
+                        # Note: This is async, but we're in a sync function
+                        # The actual conversion will happen when message is saved
+                        image_url = f'/api/file/{file_id}'  # Will be converted to Supabase URL later
+                        logger.info(f"✅ Converted to file reference: {image_url}")
                 
                 # If it's base64, try to extract file reference
                 if image_url.startswith('data:image'):
@@ -302,12 +321,71 @@ def strip_base64_for_storage(message: Dict[str, Any]) -> Dict[str, Any]:
                 else:
                     # Already a file reference or external URL, keep as-is
                     stored_content.append(item)
+            elif item.get('type') == 'text':
+                # ✅ FIX: Convert CDN URLs in text/markdown content
+                text_content = item.get('text', '')
+                if isinstance(text_content, str):
+                    text_content = convert_cdn_urls_in_markdown(text_content)
+                    stored_content.append({
+                        'type': 'text',
+                        'text': text_content
+                    })
+                else:
+                    stored_content.append(item)
             else:
                 stored_content.append(item)
         
         stored_message['content'] = stored_content
     
     return stored_message
+
+
+def convert_cdn_urls_in_markdown(content: str) -> str:
+    """
+    Convert CDN URLs to Supabase URLs in markdown image syntax.
+    
+    Pattern: ![alt](cdn_url) -> ![alt](supabase_url)
+    
+    Uses utility function for flexible CDN URL detection and filename extraction.
+    
+    Args:
+        content: Markdown content with potential CDN URLs
+        
+    Returns:
+        Content with CDN URLs converted to file references (will be resolved to Supabase URLs later)
+    """
+    import re
+    from utils.url_utils import is_cdn_url, extract_filename_from_cdn_url
+    
+    # Pattern to match markdown image syntax: ![alt](url)
+    markdown_image_pattern = r'!\[([^\]]*)\]\(([^)]+)\)'
+    
+    def replace_url(match):
+        alt_text = match.group(1)
+        url = match.group(2)
+        
+        # Check if URL is a CDN URL using utility function
+        if is_cdn_url(url):
+            logger.info(f"🔄 Found CDN URL in markdown: {url[:100]}...")
+            # Try to extract filename from CDN URL using utility function
+            filename = extract_filename_from_cdn_url(url)
+            if filename:
+                # Convert to file reference (will be converted to Supabase URL when message is loaded)
+                new_url = f'/api/file/{filename}'
+                logger.info(f"✅ Converted CDN URL to file reference: {new_url}")
+                return f'![{alt_text}]({new_url})'
+            else:
+                # Can't extract filename, keep original URL (will be handled by storage_service)
+                logger.warning(f"⚠️ Could not extract filename from CDN URL: {url[:100]}...")
+                return match.group(0)  # Return original
+        
+        # Not a CDN URL, keep as-is
+        return match.group(0)
+    
+    # Replace all CDN URLs in markdown image syntax
+    converted_content = re.sub(markdown_image_pattern, replace_url, content)
+    
+    return converted_content
 
 
 def extract_file_references(message: Dict[str, Any]) -> List[str]:

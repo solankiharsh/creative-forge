@@ -41,9 +41,20 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
 
         // Create socket manager instance if not exists
         if (!socketManagerRef.current) {
-          // For local development, use backend port; for production, use BASE_API_URL or origin
-          const serverUrl = BASE_API_URL ||
-            (window.location.hostname === 'localhost' ? 'http://localhost:57988' : window.location.origin)
+          // Determine server URL based on environment
+          // For HTTPS pages, always use the same origin (prevents Mixed Content errors)
+          // For localhost HTTP, use the backend port
+          let serverUrl: string
+          if (window.location.protocol === 'https:') {
+            // HTTPS page - use same origin (will use wss://)
+            serverUrl = window.location.origin
+          } else if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+            // Local development - use backend port
+            serverUrl = BASE_API_URL || 'http://localhost:57988'
+          } else {
+            // Production HTTP or other - use BASE_API_URL or origin
+            serverUrl = BASE_API_URL || window.location.origin
+          }
 
           socketManagerRef.current = new SocketIOManager({
             serverUrl,

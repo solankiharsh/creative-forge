@@ -87,17 +87,28 @@ class ImageOrchestrationService:
             # Upload to Supabase Storage (if file exists locally)
             supabase_url = await self._upload_to_supabase(filename, mime_type, session_id)
             
-            # If upload succeeded, use the URL (upload_file already returns the full public URL)
-            if supabase_url and isinstance(supabase_url, str):
+            # ✅ FIX: Always use Supabase URL if upload succeeded
+            from utils.url_utils import is_supabase_url, validate_and_force_supabase_url
+            
+            if supabase_url and isinstance(supabase_url, str) and is_supabase_url(supabase_url):
                 image_url = supabase_url
+                logger.info(f"✅ Using Supabase URL from upload: {image_url[:100]}...")
             else:
-                # Fallback: get public URL from storage service
+                # Fallback: get public URL from storage service (will check Supabase first)
                 from services.storage_service import storage_service
                 image_url = await storage_service.get_public_url(f"canvases/{filename}")
                 # Ensure it's a string, not a coroutine
                 if not isinstance(image_url, str):
                     logger.warning(f"⚠️ get_public_url returned non-string: {type(image_url)}")
                     image_url = f"{storage_service.storage_url}/object/public/{storage_service.bucket_name}/canvases/{filename}"
+                
+                # ✅ CRITICAL: Validate and force Supabase URL using utility function
+                image_url = validate_and_force_supabase_url(
+                    image_url,
+                    filename,
+                    storage_service,
+                    fallback_to_relative=False
+                )
             
             # Start background task to handle CDN -> Supabase migration if needed
             asyncio.create_task(self._background_upload_cdn_to_supabase(

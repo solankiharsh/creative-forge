@@ -15,6 +15,8 @@ from services.db_service import db_service
 from services.websocket_service import broadcast_session_update
 from services.websocket_service import send_to_websocket
 from utils.canvas import find_next_best_element_position
+from utils.logger_config import logger
+from utils.url_utils import is_cdn_url, is_localhost_url, is_supabase_url, validate_and_force_supabase_url
 
 
 def generate_file_id() -> str:
@@ -268,11 +270,21 @@ async def save_image_to_canvas(
         import os
         url = None
         
-        # If image_url is provided and it's a valid Supabase URL, use it directly
-        if image_url and not (image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1')):
-            url = image_url
-            print(f"✅ Using provided Supabase URL: {url[:100]}...")
-        else:
+        # ✅ FIX: Validate image_url - reject CDN URLs, only accept Supabase URLs
+        if image_url:
+            # Reject CDN URLs and localhost URLs
+            if is_cdn_url(image_url) or is_localhost_url(image_url):
+                logger.warning(f"⚠️ Rejecting invalid URL, will upload to Supabase: {image_url[:100]}...")
+                image_url = None  # Force upload to Supabase
+            # Accept Supabase URLs
+            elif is_supabase_url(image_url):
+                url = image_url
+                logger.info(f"✅ Using provided Supabase URL: {url[:100]}...")
+            else:
+                # Unknown URL format, will check/upload
+                image_url = None
+        
+        if not url:
             # No valid URL provided, need to upload/get URL
             # First, check if file exists in Supabase Storage (most reliable)
             try:
@@ -282,12 +294,12 @@ async def save_image_to_canvas(
                     # Verify it's actually a Supabase URL, not a localhost fallback
                     if url and isinstance(url, str) and (url.startswith('http://localhost') or url.startswith('http://127.0.0.1')):
                         # get_public_url returned a localhost fallback, so file doesn't actually exist in Supabase
-                        print(f"⚠️ File not actually in Supabase Storage (got localhost fallback), will upload")
+                        logger.warning(f"⚠️ File not actually in Supabase Storage (got localhost fallback), will upload")
                         url = None
                     else:
-                        print(f"✅ File exists in Supabase Storage: {url[:100]}...")
+                        logger.info(f"✅ File exists in Supabase Storage: {url[:100]}...")
             except Exception as e:
-                print(f"⚠️ Error checking Supabase Storage: {e}")
+                logger.warning(f"⚠️ Error checking Supabase Storage: {e}")
             
             # If file not in Supabase, try to upload it now
             if not url:
@@ -305,17 +317,26 @@ async def save_image_to_canvas(
                             content_type=mime_type,
                             directory='canvases'
                         )
-                        print(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
+                        logger.info(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
                     else:
-                        print(f"⚠️ Local file not found: {file_path}")
+                        logger.warning(f"⚠️ Local file not found: {file_path}")
                 except Exception as upload_error:
-                    print(f"⚠️ Upload to Supabase failed: {upload_error}")
+                    logger.warning(f"⚠️ Upload to Supabase failed: {upload_error}")
+            
+            # ✅ FIX: Validate and force Supabase URL using utility function
+            if url:
+                url = validate_and_force_supabase_url(
+                    url,
+                    filename,
+                    storage_service,
+                    fallback_to_relative=False
+                )
             
             # Last resort: use relative URL (never localhost absolute URL)
-            if not url or url.startswith('http://localhost') or url.startswith('http://127.0.0.1'):
+            if not url:
                 # Use relative URL instead of localhost absolute URL
                 url = f"/api/file/{filename}"
-                print(f"⚠️ Using relative URL as last resort: {url}")
+                logger.warning(f"⚠️ Using relative URL as last resort: {url}")
         
         if not url:
             raise Exception(f"Failed to get URL for {filename}")

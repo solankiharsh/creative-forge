@@ -69,29 +69,133 @@ function Home() {
 
   // Filter out template-created canvases and prepare images for gallery
   const galleryItems = useMemo(() => {
+    console.log('📊 Gallery Debug - Total canvases:', canvases?.length || 0)
+    console.log('📊 Gallery Debug - BASE_API_URL:', BASE_API_URL)
+
     if (!canvases) return []
 
     const regularCanvases = canvases.filter(canvas => {
       const hasTemplateMetadata = canvas.metadata?.template_id
       const hasTemplateIdPattern = canvas.id.startsWith('template_')
-      return !hasTemplateMetadata && !hasTemplateIdPattern && canvas.thumbnail
+      const hasThumbnail = !!canvas.thumbnail
+
+      console.log('📊 Canvas:', canvas.id, {
+        hasTemplateMetadata,
+        hasTemplateIdPattern,
+        hasThumbnail,
+        thumbnail: canvas.thumbnail?.substring(0, 50)
+      })
+
+      return !hasTemplateMetadata && !hasTemplateIdPattern && hasThumbnail
     })
+
+    console.log('📊 Gallery Debug - Regular canvases after filter:', regularCanvases.length)
 
     // Map canvases to gallery items - all items will be displayed in horizontal scroll
-    return regularCanvases.map((canvas) => {
-      const thumbnailUrl = canvas.thumbnail?.startsWith('http')
-        ? canvas.thumbnail
-        : `${BASE_API_URL}${canvas.thumbnail}`
+    return regularCanvases
+      .map((canvas) => {
+        // Construct thumbnail URL - handle HTTPS pages and relative URLs
+        if (!canvas.thumbnail) {
+          return null
+        }
 
-      return {
-        id: canvas.id,
-        title: canvas.name || 'Untitled',
-        desc: formatDate(canvas.created_at),
-        url: thumbnailUrl,
-        span: "", // Not used in horizontal layout
-        canvasId: canvas.id,
-      }
-    })
+        let thumbnailUrl = canvas.thumbnail
+
+        // If already a full HTTPS URL, verify it's a valid Supabase URL
+        if (thumbnailUrl.startsWith('https://')) {
+          // Check if it's a Supabase URL that might have wrong bucket name
+          // Supabase URLs format: https://{project}.supabase.co/storage/v1/object/public/{bucket}/{path}
+          const supabaseUrlMatch = thumbnailUrl.match(/https:\/\/([^.]+)\.supabase\.co\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
+          if (supabaseUrlMatch) {
+            const [, project, bucket, path] = supabaseUrlMatch
+            console.log('📊 Supabase URL detected:', { project, bucket, path: path.substring(0, 100) })
+
+            // Check if path contains literal {filename} placeholder - this is an error
+            if (path.includes('{filename}')) {
+              console.error('❌ ERROR: Supabase URL path contains literal {filename} placeholder:', path)
+              // Skip this canvas - invalid URL
+              return null
+            }
+
+            // Check if bucket might be wrong - try 'creative-forge-images' if it's 'images'
+            // Based on template_router.py, the correct bucket is 'creative-forge-images'
+            if (bucket === 'images' && path.startsWith('canvases/')) {
+              // Try the correct bucket name
+              const correctedUrl = `https://${project}.supabase.co/storage/v1/object/public/creative-forge-images/${path}`
+              console.log('🔄 Correcting bucket name from "images" to "creative-forge-images"')
+              console.log('   Original:', thumbnailUrl.substring(0, 100))
+              console.log('   Corrected:', correctedUrl.substring(0, 100))
+              thumbnailUrl = correctedUrl
+            }
+          }
+        }
+        // If it's a localhost HTTP URL and we're on HTTPS, convert to relative URL
+        else if (thumbnailUrl.startsWith('http://localhost') || thumbnailUrl.startsWith('http://127.0.0.1')) {
+          // Extract the path part (e.g., /api/file/...)
+          const urlMatch = thumbnailUrl.match(/\/api\/file\/[^?]+/)
+          if (urlMatch) {
+            thumbnailUrl = urlMatch[0]
+          } else {
+            // Fallback: use relative URL from BASE_API_URL if available
+            thumbnailUrl = BASE_API_URL ? `${BASE_API_URL}${canvas.thumbnail}` : canvas.thumbnail
+          }
+        }
+        // If it's a relative URL (starts with /), use as-is (works with HTTPS)
+        else if (thumbnailUrl.startsWith('/')) {
+          // Relative URL is fine - use as-is
+        }
+        // Otherwise, prepend BASE_API_URL if available, or use as relative
+        else {
+          thumbnailUrl = BASE_API_URL && !BASE_API_URL.includes('localhost')
+            ? `${BASE_API_URL}${canvas.thumbnail}`
+            : `/${canvas.thumbnail.replace(/^\//, '')}` // Ensure it starts with /
+        }
+
+        // Check if URL contains literal {filename} placeholder - this is an error
+        if (thumbnailUrl.includes('{filename}')) {
+          console.error('❌ ERROR: Thumbnail URL contains literal {filename} placeholder:', thumbnailUrl)
+          // Skip this canvas - invalid URL
+          return null
+        }
+
+        // Log the full URL for debugging (truncated for long URLs)
+        const urlPreview = thumbnailUrl.length > 150 ? thumbnailUrl.substring(0, 150) + '...' : thumbnailUrl
+        console.log('📊 Gallery Debug - Final thumbnail URL:', {
+          canvasId: canvas.id,
+          canvasName: canvas.name,
+          originalThumbnail: canvas.thumbnail?.substring(0, 150),
+          finalUrl: urlPreview,
+          isHttps: thumbnailUrl.startsWith('https://'),
+          isRelative: thumbnailUrl.startsWith('/'),
+          urlLength: thumbnailUrl.length,
+        })
+
+        // Test URL format - check if it's a valid Supabase URL structure
+        if (thumbnailUrl.startsWith('https://') && thumbnailUrl.includes('supabase.co')) {
+          const testMatch = thumbnailUrl.match(/https:\/\/([^.]+)\.supabase\.co\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
+          if (testMatch) {
+            const [, testProject, testBucket, testPath] = testMatch
+            console.log('✅ URL Structure Valid:', {
+              project: testProject,
+              bucket: testBucket,
+              path: testPath.substring(0, 80),
+              pathLength: testPath.length,
+            })
+          } else {
+            console.warn('⚠️ URL Structure Invalid - does not match Supabase pattern')
+          }
+        }
+
+        return {
+          id: canvas.id,
+          title: canvas.name || 'Untitled',
+          desc: formatDate(canvas.created_at),
+          url: thumbnailUrl,
+          span: "", // Not used in horizontal layout
+          canvasId: canvas.id,
+        }
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null) // Remove null entries with proper type guard
   }, [canvases])
 
   // Handle gallery item click - navigate to canvas

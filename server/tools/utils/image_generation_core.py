@@ -132,11 +132,13 @@ async def generate_image_with_provider(
     # Save image to canvas (simple like jaaz)
     logger.info(f"💾 Saving image to canvas: {filename}")
     
-    # Get Supabase URL if available, otherwise use relative URL
+    # ✅ FIX: Always use Supabase URL, reject CDN URLs
+    from services.storage_service import storage_service
+    from utils.url_utils import validate_and_force_supabase_url
+    
     image_url = image_url_from_orchestration
     if not image_url:
         try:
-            from services.storage_service import storage_service
             image_url = await storage_service.get_public_url(f"canvases/{filename}")
         except Exception as e:
             logger.warning(f"⚠️ Could not get Supabase URL: {e}")
@@ -145,6 +147,14 @@ async def generate_image_with_provider(
     # Ensure image_url is a string
     if not isinstance(image_url, str):
         image_url = f"/api/file/{filename}"
+    
+    # ✅ CRITICAL: Validate and force Supabase URL using utility function
+    image_url = validate_and_force_supabase_url(
+        image_url,
+        filename,
+        storage_service,
+        fallback_to_relative=True
+    )
     
     # Save to canvas
     saved_url = await save_image_to_canvas(
