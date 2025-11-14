@@ -5,6 +5,11 @@ import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import '@/assets/style/index.css'
+import { initUmami } from '@/lib/umami'
+
+console.log('[Umami] Initializing analytics tracking...')
+initUmami()
+console.log('[Umami] Analytics tracking initialization complete')
 
 const rootElement = document.getElementById('root')!
 if (!rootElement.innerHTML) {
