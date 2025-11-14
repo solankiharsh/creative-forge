@@ -250,12 +250,24 @@ def build_tool(wf: Dict[str, Any]) -> BaseTool:
                     logger.warning(f"⚠️ Supabase Storage unavailable for ComfyUI file: {e}")
                     # Fallback to local storage (only works in development)
                 
-                # Build URL - prioritize Supabase URL
+                # ✅ FIX: Build URL - prioritize Supabase URL, reject CDN URLs
+                from utils.url_utils import is_supabase_url, validate_and_force_supabase_url
+                
                 if supabase_available and storage_url:
-                    primary_url = storage_url
-                    logger.debug(f"📦 Using Supabase Storage URL for ComfyUI file (globally accessible)")
+                    # Validate and force Supabase URL using utility function
+                    primary_url = validate_and_force_supabase_url(
+                        storage_url,
+                        filename,
+                        storage_service,
+                        fallback_to_relative=False
+                    )
+                    if is_supabase_url(primary_url):
+                        logger.debug(f"📦 Using Supabase Storage URL for ComfyUI file (globally accessible)")
+                    else:
+                        logger.info(f"✅ Constructed Supabase URL: {primary_url[:100]}...")
                 else:
-                    primary_url = f'http://localhost:{DEFAULT_PORT}/api/file/{filename}'
+                    # Use relative URL instead of localhost (prevents Mixed Content errors)
+                    primary_url = f'/api/file/{filename}'
                     logger.debug(f"📁 Using local storage for ComfyUI file (development mode)")
 
                 file_data = {

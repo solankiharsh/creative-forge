@@ -149,8 +149,9 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
         primary_url = storage_url
         logger.debug(f"📦 Using Supabase Storage URL (globally accessible)")
     else:
-        # ⚠️ Local Storage (FALLBACK) - only works in development
-        primary_url = f'http://localhost:{DEFAULT_PORT}/api/file/{file_id}.{extension}'
+        # ⚠️ Local Storage (FALLBACK) - use relative URL (works with HTTPS)
+        # Never use absolute localhost URLs as they cause Mixed Content errors
+        primary_url = f'/api/file/{file_id}.{extension}'
         if not is_local_dev:
             logger.error(f"❌ Local storage in PRODUCTION - files will be lost on restart!")
         else:
@@ -158,9 +159,9 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
     
     return {
         'file_id': f'{file_id}.{extension}',
-        'url': primary_url,  # PRIMARY: Supabase if available, local as fallback
+        'url': primary_url,  # PRIMARY: Supabase if available, relative URL as fallback
         'storage_url': storage_url,  # Supabase URL (if available)
-        'local_url': f'http://localhost:{DEFAULT_PORT}/api/file/{file_id}.{extension}',
+        'local_url': f'/api/file/{file_id}.{extension}',  # Relative URL (no localhost)
         'storage_type': 'supabase' if supabase_available else 'local',  # For debugging
         'width': width,
         'height': height,

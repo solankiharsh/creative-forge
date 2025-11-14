@@ -6,6 +6,7 @@ import { useTheme } from '@/hooks/use-theme'
 import { eventBus } from '@/lib/event'
 import * as ISocket from '@/types/socket'
 import { CanvasData } from '@/types/types'
+import { convertCanvasFileUrls } from '@/utils/fileUrlConverter'
 import { Excalidraw, convertToExcalidrawElements } from '@excalidraw/excalidraw'
 import {
   ExcalidrawImageElement,
@@ -673,6 +674,12 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
         }
 
         console.log('👇initialData', data)
+
+        // Convert localhost URLs to relative URLs to prevent Mixed Content errors
+        if (data.files) {
+          data.files = convertCanvasFileUrls(data.files)
+          console.log('✅ Converted canvas file URLs to relative URLs')
+        }
 
         // Basic cleanup: Fix elements with error status or placeholder structure
         if (data.elements) {

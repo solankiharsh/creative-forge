@@ -1,0 +1,72 @@
+name: Revert to previous tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The tag to revert (e.g. dev_20250429_0)"
+        required: true
+      ENVIRONMENT:
+        type: choice
+        description: "The environment to apply the changes to"
+        default: dev
+        options:
+          - dev
+          - prod
+permissions:
+  id-token: write # Necessary to authenticate to AWS using OIDC
+  contents: write # Necessary to push tags
+
+jobs:
+  build_and_tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0 # Fetches all history for all tags
+
+      - name: Check if tag exists
+        env:
+          TAG_NAME: ${{ github.event.inputs.tag }}
+        run: |
+          echo "Checking for tag: $TAG_NAME"
+          if git rev-parse "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
+            echo "Tag '$TAG_NAME' exists."
+          else
+            echo "Tag '$TAG_NAME' does NOT exist."
+            exit 1
+          fi
+
+      - name: Configure AWS Credentials
+        uses: "deriv-ai/shared-pipelines/.github/actions/configure_aws_credentials@prod_V20250609_0"
+
+      - name: Get the latest image uri
+        id: get-uri
+        shell: bash
+        env:
+          ENVIRONMENT: ${{ inputs.ENVIRONMENT }}
+          SERVICE_NAME: ${{ vars.SERVICE_NAME }}
+        run: |
+          REPO_NAME="deriv-ai/$ENVIRONMENT/$SERVICE_NAME"
+          if aws ecr describe-repositories --repository-names "$REPO_NAME" > /dev/null 2>&1; then
+            echo "Repository $REPO_NAME exists."
+
+            URI=$(aws ecr describe-repositories --repository-names "$REPO_NAME" \
+              --query 'repositories[0].repositoryUri' --output text)
+
+            echo "uri=${URI}" >> $GITHUB_OUTPUT
+
+          else
+            echo "Repository $REPO_NAME does not exist"
+            exit 1
+          fi
+
+      - name: Deploy to ECS
+        id: deploy-ecs
+        uses: "deriv-ai/shared-pipelines/.github/actions/deploy_ecs@prod_V20250609_0"
+        timeout-minutes: 15 # when the ECS deployment takes too long, this will fail the job
+        with:
+          ENVIRONMENT: ${{ inputs.ENVIRONMENT }}
+          IMAGE: ${{ steps.get-uri.outputs.uri }}:${{ github.event.inputs.tag }}
+          SERVICE_NAME: ${{ vars.SERVICE_NAME }}

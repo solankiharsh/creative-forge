@@ -24,6 +24,7 @@ import random
 from utils.canvas import find_next_best_element_position
 from utils.logger_config import logger
 from tools.utils.image_canvas_utils import extract_frame_metadata, calculate_fitted_dimensions
+from utils.url_utils import is_cdn_url, is_localhost_url, validate_and_force_supabase_url
 
 
 class CanvasLockManager:
@@ -184,7 +185,8 @@ async def save_video_to_canvas(
             logger.debug(f"📦 Using Supabase Storage URL for video (globally accessible)")
         else:
             # ⚠️ Local Storage (FALLBACK) - only works in development
-            primary_url = f'http://localhost:{DEFAULT_PORT}/api/file/{filename}'
+            # Use relative URL instead of localhost (prevents Mixed Content errors)
+            primary_url = f'/api/file/{filename}'
             logger.debug(f"📁 Using local storage for video (development mode)")
 
         # Create file data
@@ -278,17 +280,30 @@ def format_video_success_message(filename: str, video_url: Optional[str] = None)
         filename: Video filename
         video_url: Actual video URL (Supabase or local). If provided, use it directly.
     """
-    # Use provided URL if available
+    # ✅ FIX: Validate video_url - reject CDN URLs using utility function
     if video_url:
+        # Validate and force Supabase URL (can't await in sync function, so construct directly)
+        if is_cdn_url(video_url) or is_localhost_url(video_url):
+            video_url = validate_and_force_supabase_url(
+                video_url,
+                filename,
+                storage_service,
+                fallback_to_relative=False
+            )
+        
         return f"video generated successfully ![video_id: {filename}]({video_url})"
     
-    # Otherwise try to construct Supabase URL
+    # ✅ FIX: Construct Supabase URL directly (can't await in sync function)
+    # Note: This is a sync function, so we construct the URL directly
+    # The actual file existence check happens when the URL is accessed
     try:
-        storage_url = storage_service.get_public_url(f"canvases/{filename}")
+        storage_url = f"{storage_service.storage_url}/object/public/{storage_service.bucket_name}/canvases/{filename}"
+        logger.debug(f"✅ Constructed Supabase URL for video: {storage_url[:100]}...")
         return f"video generated successfully ![video_id: {filename}]({storage_url})"
-    except Exception:
-        # Fallback to localhost URL
-        return f"video generated successfully ![video_id: {filename}](http://localhost:{DEFAULT_PORT}/api/file/{filename})"
+    except Exception as e:
+        logger.warning(f"⚠️ Error constructing Supabase URL: {e}")
+        # Last resort: relative URL
+        return f"video generated successfully ![video_id: {filename}](/api/file/{filename})"
 
 
 async def process_video_result(

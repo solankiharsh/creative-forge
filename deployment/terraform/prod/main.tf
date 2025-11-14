@@ -63,8 +63,8 @@ module "prod_service" {
   service_name             = var.service_name  # DO NOT CHANGE THIS
   environment              = "prod"  # DO NOT CHANGE THIS
   service_count            = 1 # TODO: If you need to scale your service, change this to the number of instances you want to spawn
-  cpu                      = "2048" # TODO: Adjust this based on your service's CPU requirements
-  memory                   = "4096" # TODO: Adjust this based on your service's memory requirements
+  cpu                      = "1024" # TODO: Adjust this based on your service's CPU requirements
+  memory                   = "2048" # TODO: Adjust this based on your service's memory requirements
   task_role_arn            = "arn:aws:iam::058264144981:role/deriv-ai-ecs-task-role" # TODO: Change this only if your service requires a different IAM role, otherwise keep it as is
   should_expose            = var.should_expose
   # TODO: If your application needs persistence
@@ -104,13 +104,45 @@ module "prod_service" {
       # Add dependency if necessary
       dependsOn = [ ] 
 
-      # TODO: Add static environment variables if needed, for secrets use Secrets Manager
-      # environment = [
-      #   {
-      #     name = "PATH"
-      #     value = "/app"
-      #   }
-      # ]
+      # Static environment variables
+      environment = [
+        {
+          name = "NODE_ENV"
+          value = "production"
+        },
+        {
+          name = "PORT"
+          value = "8080"
+        },
+        {
+          name = "HOST"
+          value = "0.0.0.0"
+        },
+        {
+          name = "USER_DATA_DIR"
+          value = "./server/user_data"
+        },
+        {
+          name = "CONFIG_PATH"
+          value = "./server/user_data/config.toml"
+        },
+        {
+          name = "VITE_BASE_API_URL"
+          value = "https://creative-forge.deriv.ai"
+        },
+        {
+          name = "CORS_ORIGINS"
+          value = "https://creative-forge.deriv.ai,http://localhost:5174,http://localhost:3000"
+        },
+        {
+          name = "DATABASE_TYPE"
+          value = "supabase"
+        },
+        {
+          name = "DATABASE_ORM"
+          value = "raw"
+        }
+      ]
 
       # TODO: If your application has healtchecks
       # healthCheck = {
@@ -132,16 +164,41 @@ module "prod_service" {
       # TODO: Add secrets from Secrets Manager using ARN if the application does not have aws_secrets.py file
       # NOTE: When you add secrets, it needs to be in the format ARN_FOR_YOUR_SECRET_IN_SECRETS_MANAGER:SECRET_NAME::
       # NOTE: Don't forget the :: at the end of the ARN
-      # secrets = [
-      #   {
-      #     name      = "OPENAI_API_KEY"
-      #     valueFrom = "arn:aws:secretsmanager:us-east-1:058264144981:OPENAI_API_KEY::"
-      #   },
-       #   {
-      #     name      = "SUPABASE_KEY"
-      #     valueFrom = "arn:aws:secretsmanager:us-east-1:058264144981:SUPABASE_KEY::"
-      #   }
-      # ]
+      # NOTE: Uncomment and configure the secrets below once you have the proper secret ARN
+      secrets = [
+        for secret_name in [
+          "OPENAI_API_KEY", 
+          "OPENAI_BASE_URL", 
+          "GOOGLE_API_KEY", 
+          "LITELLM_API_KEY", 
+          "LITELLM_BASE_URL", 
+          "ANTHROPIC_API_KEY", 
+          "RECRAFT_API_KEY",
+          "FREEPIK_API_KEY",
+          "REPLICATE_API_KEY",  # Replicate API key for Qwen Image and Recraft v3 models
+          "DISCORD_MIDJOURNEY_BOT_TOKEN",
+          "DISCORD_MIDJOURNEY_APPLICATION_ID", 
+          "DISCORD_MIDJOURNEY_CHANNEL_ID",
+          "DISCORD_MIDJOURNEY_GUILD_ID",
+          "COMFYUI_URL",
+          "COMFYUI_API_KEY",
+          "OLLAMA_URL", 
+          "OLLAMA_API_KEY",
+          "LANGFUSE_PUBLIC_KEY",
+          "LANGFUSE_SECRET_KEY", 
+          "LANGFUSE_HOST",
+          "PROMPT_MODE",
+          "DATABASE_URL",
+          "VITE_SUPABASE_URL",
+          "VITE_SUPABASE_ANON_KEY",
+          "SUPABASE_SERVICE_ROLE_KEY",  # 🔒 Secure backend uploads (never exposed to frontend)
+          "SUPABASE_STORAGE_BUCKET",  # Bucket name for Supabase Storage
+          "TAVILY_API_KEY"  # Tavily API key for web search functionality
+        ] : {
+          name      = secret_name
+          valueFrom = "${local.secret_arn}:${secret_name}::"
+        }
+      ]
     }
 
     # # add more containers here if needed

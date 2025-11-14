@@ -112,7 +112,8 @@ async def create_editing_placeholder(
             except:
                 # Fallback to local file service
                 port = os.getenv('BACKEND_PORT', '57988')
-                original_file_url = f"http://localhost:{port}/api/file/{original_file_id}"
+                # Use relative URL instead of localhost (prevents Mixed Content errors)
+                original_file_url = f"/api/file/{original_file_id}"
         
         # Create placeholder file data (uses original image URL - will be blurred via CSS)
         placeholder_file_data = {
