@@ -675,7 +675,7 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
 
           {/* Aspect Ratio Selector */}
           <DropdownMenu>
-            <DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 className="flex items-center gap-1"

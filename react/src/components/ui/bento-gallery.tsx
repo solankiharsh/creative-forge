@@ -79,6 +79,13 @@ const ImageModal = ({
             >
                 <img
                     src={item.url}
+                    loading="eager"
+                    decoding="async"
+                    onError={(e) => {
+                        // Silently handle errors
+                        const target = e.target as HTMLImageElement
+                        target.style.display = 'none'
+                    }}
                     alt={item.title}
                     className="h-auto max-h-[90vh] w-full rounded-lg object-contain"
                 />
@@ -270,8 +277,17 @@ const InteractiveImageBentoGallery: React.FC<
                                 )}
                                 <img
                                     src={item.url}
+                                    loading="lazy"
+                                    decoding="async"
+                                    fetchPriority="low"
+                                    onError={(e) => {
+                                        // Silently handle errors - no console logging for performance
+                                        const target = e.target as HTMLImageElement
+                                        target.style.display = 'none'
+                                    }}
                                     alt={item.title}
                                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                    style={{ aspectRatio: '16/9' }}
                                 />
                                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
                                 <div className="relative z-10 translate-y-4 opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">

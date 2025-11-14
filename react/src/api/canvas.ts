@@ -21,7 +21,13 @@ export type ListCanvasesResponse = {
 
 export async function listCanvases(): Promise<ListCanvasesResponse[]> {
   const response = await fetch(`${BASE_API_URL}/api/canvas/list`)
-  return await response.json()
+  if (!response.ok) {
+    console.error('Failed to fetch canvases:', response.status, response.statusText)
+    return []
+  }
+  const data = await response.json()
+  // Ensure we always return an array
+  return Array.isArray(data) ? data : []
 }
 
 export async function createCanvas(data: {

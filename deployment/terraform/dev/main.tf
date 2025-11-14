@@ -28,7 +28,7 @@ terraform {
 locals {
   images = jsondecode(var.images)
   # TODO put secret arn here
-  secret_arn = ""
+  secret_arn = "arn:aws:secretsmanager:us-east-1:058264144981:secret:deriv-ai/dev/creative-forge-fH3c5u"
 }
 
 # replace with real name
@@ -43,123 +43,175 @@ module "ecr_app" {
   container_name = "app"
 }
 
-# You can add more ECR modules for additional services if needed
-# module "ecr_backend" {
-#   source = "git@github.com:deriv-ai/shared-pipelines.git//terraform/modules/aws_ecr?ref=prod_v20250624_0"
-#   environment = "dev"
-#   service_name = var.service_name
-#   container_name = "backend"
-# }
-
-# TODO: If you need EFS
-# module "dev_efs" {
-#   source = "git@github.com:deriv-ai/shared-pipelines.git//terraform/modules/aws_efs?ref=prod_v20250624_0"
-#   service_name = var.service_name # DO NOT CHANGE THIS
-#   environment  = "dev" # DO NOT CHANGE THIS
-# }
-
 module "dev_service" {
-  source                   = "git@github.com:deriv-ai/shared-pipelines.git//terraform/modules/aws_ecs?ref=prod_v20250624_0" # DO NOT CHANGE THIS
-  service_name             = var.service_name  # DO NOT CHANGE THIS
-  environment              = "dev"  # DO NOT CHANGE THIS
-  service_count            = 1 # TODO: If you need to scale your service, change this to the number of instances you want to spawn
-  cpu                      = "2048" # TODO: Adjust this based on your service's CPU requirements
-  memory                   = "4096" # TODO: Adjust this based on your service's memory requirements
-  task_role_arn            = "arn:aws:iam::058264144981:role/deriv-ai-ecs-task-role" # TODO: Change this only if your service requires a different IAM role, otherwise keep it as is
+  source                   = "git@github.com:deriv-ai/shared-pipelines.git//terraform/modules/aws_ecs?ref=prod_v20250624_0"
+  service_name             = var.service_name
+  environment              = "dev"
+  service_count            = 1
+  cpu                      = "2048"
+  memory                   = "4096"
+  task_role_arn            = "arn:aws:iam::058264144981:role/deriv-ai-ecs-task-role"
   should_expose            = var.should_expose
-  # TODO: If your application needs persistence
-  # volumes                = [
-  #   {
-  #     name = "app-data"
-  #     # NOTE: If you need to use EFS, uncomment the below block and configure it
-  #     # efs_volume_configuration = {
-  #     #   file_system_id = module.dev_efs.efs_file_system_id
-  #     #   transit_encryption = "ENABLED" # enable if you want to use encryption in transit
-  #     # }
-  #   }
-  # ]
+  
+  # Add volumes for persistent storage of generated files
+  volumes = [
+    {
+      name = "creative-forge-user-data"
+    }
+  ]
+  
   container_definitions    = [
     {
-      # replace with service name  in docker-compose.yml
       name      = "app"
-      image     = local.images["app"] # replace it with service name in docker-compose.yml
-      essential = true # DO NOT CHANGE THIS
-      # NOTE: Main container may need to write to volumes, non-main containers will by default be read-only
-      # TODO: Change this only if necessary, if your application does not write to volumes
+      image     = local.images["app"]
+      essential = true
       readonlyRootFilesystem = false
 
-      # TODO: Configure this based on your application if there is a command attribute in your docker-compose file
-      # command = ["/bin/sh", "-c", "echo '<h1>Hello World</h1>'"]
+      # Add health check - make sure the syntax is correct
+      healthCheck = {
+        command     = ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]
+        interval    = 30
+        timeout     = 5
+        retries     = 3
+        startPeriod = 60
+      }
 
-      # TODO: Configure entrypoint if there is an entrypoint attribute in your docker-compose file
-      # entrypoint = ["/bin/sh", "-c", "echo '<h1>Hello World</h1>'"]
-
-      # TODO: Configure this based on what ports your applications are listening/exposing
+      # Configure ports for app service
       portMappings = [
         {
           containerPort = 8080
           hostPort      = 8080
         }
+      ],
+      dependsOn = []
+
+      # Add mount points for persistent storage
+      mountPoints = [
+        {
+          sourceVolume  = "creative-forge-user-data"
+          containerPath = "/app/user_data"
+        }
       ]
-      # Add dependency if necessary
-      dependsOn = [ ] 
 
-      # TODO: Add static environment variables if needed, for secrets use Secrets Manager
-      # environment = [
-      #   {
-      #     name = "PATH"
-      #     value = "/app"
-      #   }
-      # ]
+      # Static environment variables for app
+      environment = [
+        {
+          name = "NODE_ENV"
+          value = "production"
+        },
+        {
+          name = "PORT"
+          value = "8080"
+        },
+        {
+          name = "HOST"
+          value = "0.0.0.0"
+        },
+        {
+          name = "USER_DATA_DIR"
+          value = "/app/user_data"
+        },
+        {
+          name = "CONFIG_PATH"
+          value = "/app/user_data/config.toml"
+        },
+        {
+          name = "VITE_BASE_API_URL"
+          value = "https://creative-forge-dev.deriv.ai"
+        },
+        {
+          name = "CORS_ORIGINS"
+          value = "https://creative-forge-dev.deriv.ai,http://localhost:5174,http://localhost:3000"
+        },
+        {
+          name = "DATABASE_TYPE"
+          value = "supabase"
+        },
+        {
+          name = "DATABASE_ORM"
+          value = "raw"
+        }
+      ],
 
-    
-      # TODO: If your application has healtchecks
-      # healthCheck = {
-      #   command    = ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8080 || exit 1"]
-      #   interval    = 30
-      #   timeout     = 10
-      #   retries     = 5
-      #   startPeriod = 60
-      # }
-
-      # TODO: If your application needs to write to volumes, uncomment the volumes section and add the volume name
-      # mountPoints = [
-      #   # {
-      #   #   sourceVolume  = "app-data" # replace with the volume name you defined in volumes
-      #   #   containerPath = "/app/data" # replace with the path in the container where you want to mount the volume
-      #   # }
-      # ]
-
-      # TODO: Add secrets here in the line of for loop, like this:
-      # for secret_name in ["MY_SECRET", "ANOTHER_SECRET"] : {
-      # We suppose secret name in secrets manager is same with the environment variable name
-      # if not, then remove that loop and add secrets manually
-      # NOTE: When you add secrets, it needs to be in the format ARN_FOR_YOUR_SECRET_IN_SECRETS_MANAGER:SECRET_NAME::
-      # NOTE: Don't forget the :: at the end of the ARN
+      # Secrets for app - Updated to include all API keys expected by env_config_service
       secrets = [
-        for secret_name in [] : {
+        for secret_name in [
+          "OPENAI_API_KEY", 
+          "OPENAI_BASE_URL", 
+          "GOOGLE_API_KEY", 
+          "LITELLM_API_KEY", 
+          "LITELLM_BASE_URL", 
+          "ANTHROPIC_API_KEY", 
+          "RECRAFT_API_KEY",
+          "FREEPIK_API_KEY",
+          "REPLICATE_API_KEY",  # Replicate API key for Qwen Image and Recraft v3 models
+          "DISCORD_MIDJOURNEY_BOT_TOKEN",
+          "DISCORD_MIDJOURNEY_APPLICATION_ID", 
+          "DISCORD_MIDJOURNEY_CHANNEL_ID",
+          "DISCORD_MIDJOURNEY_GUILD_ID",
+          "COMFYUI_URL",
+          "COMFYUI_API_KEY",
+          "OLLAMA_URL", 
+          "OLLAMA_API_KEY",
+          "LANGFUSE_PUBLIC_KEY",
+          "LANGFUSE_SECRET_KEY", 
+          "LANGFUSE_HOST",
+          "PROMPT_MODE",
+          "DATABASE_URL",
+          "VITE_SUPABASE_URL",
+          "VITE_SUPABASE_ANON_KEY",
+          "SUPABASE_SERVICE_ROLE_KEY",  # 🔒 Secure backend uploads (never exposed to frontend)
+          "SUPABASE_STORAGE_BUCKET",  # Bucket name for Supabase Storage
+          "TAVILY_API_KEY"  # Tavily API key for web search functionality
+        ] : {
           name      = secret_name
           valueFrom = "${local.secret_arn}:${secret_name}::"
         }
-      ]
+      ],
     }
-
-    # add more containers here if needed
-    # the schema of each container definition must be the same as above
-    # {
-    #   # replace with service name  in docker-compose.yml
-    #   name      = "backend"
-    #   image     = local.images["backend"] # replace it with service name in docker-compose.yml
-    #   essential = true # DO NOT CHANGE THIS
-    #   readonlyRootFilesystem = false
-    #   portMappings = [
-    #     {
-    #       containerPort = 8081
-    #       hostPort      = 8081
-    #     }
-    #   ]
-    #   # Add dependency on Redis container
-    #   dependsOn = [] 
-    # }
   ]
 }
+
+# Make sure your AWS Secrets Manager contains these keys:
+# Core AI Provider Keys:
+# OPENAI_API_KEY
+# OPENAI_BASE_URL
+# GOOGLE_API_KEY
+# ANTHROPIC_API_KEY
+# RECRAFT_API_KEY
+# FREEPIK_API_KEY
+# LITELLM_API_KEY
+# LITELLM_BASE_URL
+# 
+# Discord Midjourney Keys:
+# DISCORD_MIDJOURNEY_BOT_TOKEN
+# DISCORD_MIDJOURNEY_APPLICATION_ID
+# DISCORD_MIDJOURNEY_CHANNEL_ID
+# DISCORD_MIDJOURNEY_GUILD_ID
+#
+# ComfyUI Keys:
+# COMFYUI_URL
+# COMFYUI_API_KEY
+#
+# Ollama Keys:
+# OLLAMA_URL
+# OLLAMA_API_KEY
+#
+# Langfuse Keys:
+# LANGFUSE_PUBLIC_KEY
+# LANGFUSE_SECRET_KEY
+# LANGFUSE_HOST
+# PROMPT_MODE
+#
+# Database/Supabase Keys:
+# DATABASE_URL
+# VITE_SUPABASE_URL
+# VITE_SUPABASE_ANON_KEY
+# SUPABASE_SERVICE_ROLE_KEY
+# SUPABASE_STORAGE_BUCKET
+#
+# Web Search Keys:
+# TAVILY_API_KEY
+#
+# Replicate Keys:
+# REPLICATE_API_KEY

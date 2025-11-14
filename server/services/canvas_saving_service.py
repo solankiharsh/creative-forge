@@ -428,9 +428,10 @@ class CanvasSavingService:
             
         except Exception as e:
             logger.error(f"❌ Supabase upload failed: {e}")
-            # Fallback to local URL
-            port = os.getenv('BACKEND_PORT', '57988')
-            return f"http://localhost:{port}/api/file/{filename}"
+            logger.exception("Full traceback:")
+            # Fallback to relative URL (works with HTTPS)
+            # Never use absolute localhost URLs as they cause Mixed Content errors
+            return f"/api/file/{filename}"
     
     async def _save_to_canvas_atomic(
         self,
@@ -607,14 +608,13 @@ async def save_image_to_canvas(
             except Exception as upload_error:
                 logger.error(f"❌ Supabase Storage check/upload failed: {upload_error}")
                 logger.exception("Full traceback:")
-                # Fallback to local URL (only for local development)
-                # In production, this will cause issues, so we log it as an error
+                # Fallback to relative URL (works with HTTPS)
+                # Never use absolute localhost URLs as they cause Mixed Content errors
                 environment = os.getenv('ENVIRONMENT', 'dev')
                 if environment not in ['local', 'development']:
                     logger.error(f"❌ CRITICAL: Failed to upload to Supabase Storage in {environment} environment. File {filename} may not be accessible.")
-                port = os.getenv('BACKEND_PORT', '57988')
-                url = f"http://localhost:{port}/api/file/{filename}"
-                logger.warning(f"⚠️ Using local URL fallback: {url}")
+                url = f"/api/file/{filename}"
+                logger.warning(f"⚠️ Using relative URL fallback: {url}")
         
         media_file.url = url
         

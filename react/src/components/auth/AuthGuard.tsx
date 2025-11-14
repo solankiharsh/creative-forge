@@ -18,13 +18,12 @@ function AuthGuard({ children, requireAuth = true, redirectTo = '/' }: AuthGuard
     const [showSignup, setShowSignup] = useState(false)
     const [loadingTimeout, setLoadingTimeout] = useState(false)
 
-    // Add timeout for loading state
+    // Add timeout for loading state - reduced from 15s to 3s for faster LCP
     useEffect(() => {
         if (loading) {
             const timeout = setTimeout(() => {
-                console.warn('⚠️ AuthGuard: Loading timeout - forcing to show login')
                 setLoadingTimeout(true)
-            }, 15000) // 15 second timeout
+            }, 3000) // 3 second timeout for better LCP
 
             return () => clearTimeout(timeout)
         } else {
@@ -32,21 +31,11 @@ function AuthGuard({ children, requireAuth = true, redirectTo = '/' }: AuthGuard
         }
     }, [loading])
 
-    // Log authentication state changes
-    useEffect(() => {
-        if (!loading) {
-            console.log('🔐 AuthGuard: Authentication state:', {
-                user: user ? { id: user.id, email: user.email } : null,
-                session: session ? { access_token: session.access_token ? 'present' : 'missing' } : null,
-                requireAuth,
-                timestamp: new Date().toISOString()
-            })
-        }
-    }, [user, session, loading, requireAuth])
+    // Removed console.logs for better performance
 
     // Show loading spinner while checking authentication (with timeout fallback)
+    // Reduced timeout from 15s to 3s for faster LCP
     if (loading && !loadingTimeout) {
-        console.log('🔐 AuthGuard: Loading authentication state...')
         return (
             <div className="flex h-screen w-full items-center justify-center">
                 <Spinner />
@@ -56,7 +45,6 @@ function AuthGuard({ children, requireAuth = true, redirectTo = '/' }: AuthGuard
 
     // If authentication is required but user is not logged in (or loading timeout)
     if (requireAuth && !user) {
-        console.log('🔐 AuthGuard: User not authenticated, showing login dialog')
         return (
             <div className="min-h-screen bg-white flex items-center justify-center">
                 <div className="max-w-md w-full space-y-8">
@@ -93,7 +81,6 @@ function AuthGuard({ children, requireAuth = true, redirectTo = '/' }: AuthGuard
     }
 
     // If user is authenticated, render the protected content
-    console.log('🔐 AuthGuard: User authenticated, rendering protected content')
     return <>{children}</>
 }
 
