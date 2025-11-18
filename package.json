@@ -21,8 +21,15 @@
     "7zip-min": "^2.1.0",
     "got": "11.8.6",
     "os-proxy-config": "^1.1.2",
-    "playwright": "^1.52.0",
+    "playwright": "^1.56.0",
     "playwright-extra": "^4.3.6",
     "playwright-extra-plugin-stealth": "^0.0.1"
+  },
+  "overrides": {
+    "tar-fs": ">=2.1.4",
+    "js-yaml": ">=4.1.1",
+    "mermaid": ">=10.9.4",
+    "dompurify": ">=3.2.4",
+    "nanoid": ">=5.0.9"
   }
 }
