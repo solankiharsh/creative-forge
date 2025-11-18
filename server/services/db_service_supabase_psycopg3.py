@@ -223,105 +223,145 @@ class SupabaseDatabaseService:
         Returns:
             List of canvas dictionaries with metadata about skipped canvases if any
         """
-        pool = await self._get_pool()
-        async with pool.connection() as conn:
-            async with conn.cursor() as cur:
-                await cur.execute(
-                    "SELECT id, name, data, created_at, updated_at FROM canvases ORDER BY updated_at DESC"
-                )
-                rows = await cur.fetchall()
-                canvases = []
-                skipped_count = 0
-                skipped_ids = []
+        async def _list_operation():
+            try:
+                pool = await self._get_pool()
+                async with pool.connection() as conn:
+                    async with conn.cursor() as cur:
+                        await cur.execute(
+                            "SELECT id, name, data, created_at, updated_at FROM canvases ORDER BY updated_at DESC"
+                        )
+                        rows = await cur.fetchall()
+                        return rows
+            except (psycopg_pool.PoolTimeout, psycopg_pool.TooManyRequests, psycopg.OperationalError, psycopg.InterfaceError) as e:
+                # Fallback to direct connection
+                logger.warning(f"⚠️ Pool connection failed, trying direct connection: {e}")
+                conn = await self._get_direct_connection()
+                try:
+                    async with conn.cursor() as cur:
+                        await cur.execute(
+                            "SELECT id, name, data, created_at, updated_at FROM canvases ORDER BY updated_at DESC"
+                        )
+                        rows = await cur.fetchall()
+                        return rows
+                finally:
+                    await conn.close()
+        
+        try:
+            rows = await self._execute_with_retry(_list_operation)
+        except Exception as e:
+            logger.error(f"❌ Failed to fetch canvases from database: {e}")
+            logger.exception("Database error:")
+            # Return empty list instead of crashing
+            return []
+        
+        # Safety check: ensure rows is a valid iterable
+        if rows is None:
+            logger.warning("⚠️ Database returned None for canvases, returning empty list")
+            return []
+        
+        if not isinstance(rows, (list, tuple)):
+            logger.warning(f"⚠️ Unexpected rows type: {type(rows)}, returning empty list")
+            return []
+        
+        canvases = []
+        skipped_count = 0
+        skipped_ids = []
+        
+        for row in rows:
+            try:
+                # Safety check: ensure row has required fields
+                if not row or len(row) < 5:
+                    logger.warning(f"⚠️ Invalid row structure: {row}, skipping")
+                    skipped_count += 1
+                    continue
                 
-                for row in rows:
+                # ✅ FIX: Handle invalid JSON gracefully
+                canvas_data = {}
+                if row[2]:
                     try:
-                        # ✅ FIX: Handle invalid JSON gracefully
+                        canvas_data = json.loads(row[2]) if isinstance(row[2], str) else row[2]
+                    except (json.JSONDecodeError, TypeError) as e:
+                        logger.warning(f"⚠️ Invalid JSON in canvas {row[0]}: {e}")
                         canvas_data = {}
-                        if row[2]:
-                            try:
-                                canvas_data = json.loads(row[2]) if isinstance(row[2], str) else row[2]
-                            except (json.JSONDecodeError, TypeError) as e:
-                                logger.warning(f"⚠️ Invalid JSON in canvas {row[0]}: {e}")
-                                canvas_data = {}
-                        
-                        # Generate thumbnail from the first video or image in the canvas
-                        # Skip base64 data URLs (placeholders) - they should not be used as thumbnails
-                        # Prefer Supabase URLs over relative URLs
-                        def is_valid_thumbnail_url(url: str) -> bool:
-                            """Check if URL is valid for thumbnail (not a base64 data URL)"""
-                            if not url or not isinstance(url, str):
-                                return False
-                            # Skip base64 data URLs (placeholders)
-                            if url.startswith('data:image/'):
-                                return False
-                            return True
-                        
-                        def get_url_priority(url: str) -> int:
-                            """Get priority for URL (higher = better). Supabase URLs > relative URLs > CDN URLs"""
-                            if not url or not isinstance(url, str):
-                                return 0
-                            if url.startswith('https://') and 'supabase.co' in url:
-                                return 3  # Highest priority
-                            if url.startswith('/api/file/'):
-                                return 2  # Medium priority
-                            if url.startswith('https://'):
-                                return 1  # CDN URLs
-                            return 0
-                        
-                        thumbnail = None
-                        thumbnail_priority = 0
-                        
-                        if canvas_data.get('files'):
-                            files = canvas_data['files']
-                            # First try to find a video file (prefer Supabase URLs)
-                            for filename, file_data in files.items():
-                                if not isinstance(file_data, dict):
-                                    continue
-                                if (file_data.get('mimeType', '').startswith('video/') or 
-                                    file_data.get('mimeType', '') == 'application/octet-stream' and 
-                                    (filename.endswith('.mp4') or filename.endswith('.webm') or filename.endswith('.ogg'))):
-                                    candidate_url = file_data.get('dataURL')
-                                    if is_valid_thumbnail_url(candidate_url):
-                                        priority = get_url_priority(candidate_url)
-                                        if priority > thumbnail_priority:
-                                            thumbnail = candidate_url
-                                            thumbnail_priority = priority
-                            
-                            # If no video found, look for image files (prefer Supabase URLs)
-                            for filename, file_data in files.items():
-                                if not isinstance(file_data, dict):
-                                    continue
-                                if file_data.get('mimeType', '').startswith('image/'):
-                                    candidate_url = file_data.get('dataURL')
-                                    if is_valid_thumbnail_url(candidate_url):
-                                        priority = get_url_priority(candidate_url)
-                                        if priority > thumbnail_priority:
-                                            thumbnail = candidate_url
-                                            thumbnail_priority = priority
-                        
-                        canvases.append({
-                            "id": row[0],
-                            "name": row[1],
-                            "data": canvas_data,
-                            "created_at": row[3],
-                            "updated_at": row[4],
-                            "thumbnail": thumbnail
-                        })
-                    except Exception as e:
-                        # ✅ FIX: Skip problematic canvases instead of failing entire request
-                        skipped_count += 1
-                        skipped_ids.append(row[0] if row else 'unknown')
-                        logger.error(f"❌ Error processing canvas {row[0] if row else 'unknown'}: {e}")
-                        logger.exception("Canvas processing error:")
-                        # Continue with other canvases
-                        continue
                 
-                # Log summary if any canvases were skipped
-                if skipped_count > 0:
-                    logger.warning(f"⚠️ Skipped {skipped_count} problematic canvas(es): {', '.join(skipped_ids[:5])}{'...' if len(skipped_ids) > 5 else ''}")
+                # Generate thumbnail from the first video or image in the canvas
+                # Skip base64 data URLs (placeholders) - they should not be used as thumbnails
+                # Prefer Supabase URLs over relative URLs
+                def is_valid_thumbnail_url(url: str) -> bool:
+                    """Check if URL is valid for thumbnail (not a base64 data URL)"""
+                    if not url or not isinstance(url, str):
+                        return False
+                    # Skip base64 data URLs (placeholders)
+                    if url.startswith('data:image/'):
+                        return False
+                    return True
                 
-                return canvases
+                def get_url_priority(url: str) -> int:
+                    """Get priority for URL (higher = better). Supabase URLs > relative URLs > CDN URLs"""
+                    if not url or not isinstance(url, str):
+                        return 0
+                    if url.startswith('https://') and 'supabase.co' in url:
+                        return 3  # Highest priority
+                    if url.startswith('/api/file/'):
+                        return 2  # Medium priority
+                    if url.startswith('https://'):
+                        return 1  # CDN URLs
+                    return 0
+                
+                thumbnail = None
+                thumbnail_priority = 0
+                
+                if canvas_data.get('files'):
+                    files = canvas_data['files']
+                    # First try to find a video file (prefer Supabase URLs)
+                    for filename, file_data in files.items():
+                        if not isinstance(file_data, dict):
+                            continue
+                        if (file_data.get('mimeType', '').startswith('video/') or 
+                            file_data.get('mimeType', '') == 'application/octet-stream' and 
+                            (filename.endswith('.mp4') or filename.endswith('.webm') or filename.endswith('.ogg'))):
+                            candidate_url = file_data.get('dataURL')
+                            if is_valid_thumbnail_url(candidate_url):
+                                priority = get_url_priority(candidate_url)
+                                if priority > thumbnail_priority:
+                                    thumbnail = candidate_url
+                                    thumbnail_priority = priority
+                    
+                    # If no video found, look for image files (prefer Supabase URLs)
+                    for filename, file_data in files.items():
+                        if not isinstance(file_data, dict):
+                            continue
+                        if file_data.get('mimeType', '').startswith('image/'):
+                            candidate_url = file_data.get('dataURL')
+                            if is_valid_thumbnail_url(candidate_url):
+                                priority = get_url_priority(candidate_url)
+                                if priority > thumbnail_priority:
+                                    thumbnail = candidate_url
+                                    thumbnail_priority = priority
+                
+                canvases.append({
+                    "id": row[0],
+                    "name": row[1],
+                    "data": canvas_data,
+                    "created_at": row[3],
+                    "updated_at": row[4],
+                    "thumbnail": thumbnail
+                })
+            except Exception as e:
+                # ✅ FIX: Skip problematic canvases instead of failing entire request
+                skipped_count += 1
+                skipped_ids.append(row[0] if row else 'unknown')
+                logger.error(f"❌ Error processing canvas {row[0] if row else 'unknown'}: {e}")
+                logger.exception("Canvas processing error:")
+                # Continue with other canvases
+                continue
+        
+        # Log summary if any canvases were skipped
+        if skipped_count > 0:
+            logger.warning(f"⚠️ Skipped {skipped_count} problematic canvas(es): {', '.join(skipped_ids[:5])}{'...' if len(skipped_ids) > 5 else ''}")
+        
+        return canvases
     
     async def delete_canvas(self, id: str):
         """Delete a canvas"""
