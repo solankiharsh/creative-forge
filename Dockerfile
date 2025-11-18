@@ -1,5 +1,12 @@
 # Multi-stage build for React frontend and Python backend
-FROM node:18-alpine AS frontend-builder
+FROM node:20-slim AS frontend-builder
+
+# Install build dependencies for native modules
+RUN apt-get update && apt-get install -y \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
 
 # Set working directory for frontend build
 WORKDIR /app/frontend
@@ -8,7 +15,9 @@ WORKDIR /app/frontend
 COPY react/package*.json ./
 
 # Install frontend dependencies with legacy peer deps to resolve React 19 conflicts
-RUN npm ci --legacy-peer-deps
+# Also ensure optional dependencies (like rollup native modules) are installed
+RUN npm ci --legacy-peer-deps --include=optional || \
+    (npm ci --legacy-peer-deps && npm install --no-save @rollup/rollup-linux-x64-gnu --legacy-peer-deps)
 
 # Copy frontend source code
 COPY react/ ./
