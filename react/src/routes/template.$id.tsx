@@ -266,7 +266,7 @@ function TemplatePage() {
         return (
             <div className="flex items-center justify-center h-screen bg-background">
                 <div className="text-center">
-                    <h1 className="text-2xl font-bold text-gray-600 mb-4">
+                    <h1 className="text-2xl font-bold text-foreground/80 mb-4">
                         Template Not Found
                     </h1>
                     <Button onClick={() => navigate({ to: '/templates' })}>
@@ -328,7 +328,7 @@ function TemplatePage() {
                             <h1 className="text-5xl font-bold text-gray-900 mb-2 leading-tight">
                                 {template.name}
                             </h1>
-                            <p className="text-lg text-gray-600 leading-relaxed">
+                            <p className="text-lg text-foreground/80 leading-relaxed">
                                 {template.description}
                             </p>
 
@@ -350,7 +350,7 @@ function TemplatePage() {
                             <span className="px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 text-purple-700 text-sm font-semibold rounded-xl border border-purple-200">
                                 {template.category}
                             </span>
-                            <span className="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-xl border border-gray-200">
+                            <span className="px-4 py-2 bg-muted text-foreground/90 text-sm font-medium rounded-xl border border-border">
                                 {template.provider} · {template.model}
                             </span>
                             {template.workflow.supports_input_images && (
@@ -361,12 +361,12 @@ function TemplatePage() {
                         </div>
 
                         {/* Prompt Display */}
-                        <Card className="bg-gray-50/50 border-gray-200">
+                        <Card className="bg-muted/50 border-border">
                             <CardContent className="p-4">
-                                <p className="text-xs text-gray-500 mb-1 font-semibold uppercase tracking-wide">
+                                <p className="text-xs text-foreground/70 mb-1 font-semibold uppercase tracking-wide">
                                     Template Prompt
                                 </p>
-                                <p className="text-sm text-gray-700 leading-relaxed">
+                                <p className="text-sm text-foreground/90 leading-relaxed">
                                     {template.workflow.prompt_template}
                                 </p>
                             </CardContent>
@@ -525,7 +525,7 @@ function TemplatePage() {
                             {/* Reference Images Preview */}
                             {uploadedFiles.length > 0 && (
                                 <div className="px-4 py-3 border-b border-gray-100">
-                                    <p className="text-sm text-gray-600 mb-2 font-medium">
+                                    <p className="text-sm text-foreground/80 mb-2 font-medium">
                                         Reference Images ({uploadedFiles.length}/{template.workflow.max_input_images || 3})
                                     </p>
                                     <div className="flex gap-2">
@@ -597,7 +597,7 @@ function TemplatePage() {
                     <h2 className="text-2xl font-bold text-gray-900 mb-1">
                         Gallery
                     </h2>
-                    <p className="text-gray-600 text-sm mb-6">
+                    <p className="text-foreground/80 text-sm mb-6">
                         {gallery && gallery.total_count > 0
                             ? `${gallery.total_count} ${gallery.total_count === 1 ? 'image' : 'images'} generated`
                             : 'No images yet - start generating!'}
@@ -682,7 +682,7 @@ function TemplatePage() {
                                 <h3 className="text-xl font-semibold text-gray-900 mb-2">
                                     No images yet
                                 </h3>
-                                <p className="text-gray-600 mb-4">
+                                <p className="text-foreground/80 mb-4">
                                     Start by entering a prompt above and generate your first {template.name} image!
                                 </p>
                             </CardContent>

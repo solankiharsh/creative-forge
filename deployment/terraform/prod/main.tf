@@ -27,8 +27,14 @@ terraform {
 
 locals {
   images = jsondecode(var.images)
-  # TODO put secret arn here
-  secret_arn = ""
+  # IMPORTANT: Set this to your AWS Secrets Manager ARN for prod environment
+  # Format: arn:aws:secretsmanager:us-east-1:058264144981:secret:deriv-ai/prod/creative-forge-XXXXXX
+  # To get the ARN:
+  # 1. Go to AWS Secrets Manager Console
+  # 2. Find or create secret named: deriv-ai/prod/creative-forge
+  # 3. Copy the full ARN from the secret details page
+  # 4. Replace the empty string below with the ARN
+  secret_arn = ""  # ⚠️ REQUIRED: Set this before deploying!
 }
 
 # replace with real name
