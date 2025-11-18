@@ -17,11 +17,15 @@ COPY react/package*.json ./
 # Install frontend dependencies with legacy peer deps to resolve React 19 conflicts
 RUN npm ci --legacy-peer-deps
 
-# Explicitly install Rollup native module (npm bug with optional dependencies)
-# Check if it exists, if not install it
+# Explicitly install native modules (npm bug with optional dependencies)
+# Check if they exist, if not install them
 RUN if [ ! -d "node_modules/@rollup/rollup-linux-x64-gnu" ]; then \
     npm install --no-save @rollup/rollup-linux-x64-gnu --legacy-peer-deps; \
     fi
+
+# Reinstall lightningcss to ensure native module is installed
+RUN npm rebuild lightningcss --legacy-peer-deps || \
+    (npm uninstall lightningcss && npm install lightningcss --legacy-peer-deps --include=optional)
 
 # Copy frontend source code
 COPY react/ ./
