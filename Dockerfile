@@ -18,17 +18,16 @@ COPY react/package*.json ./
 # Use npm install instead of npm ci to better handle optional dependencies
 RUN npm install --legacy-peer-deps --include=optional
 
-# Explicitly install native modules if they're still missing (npm bug with optional dependencies)
-RUN if [ ! -d "node_modules/@rollup/rollup-linux-x64-gnu" ]; then \
-    npm install --no-save @rollup/rollup-linux-x64-gnu --legacy-peer-deps; \
-    fi
+# Explicitly install all native modules (npm bug with optional dependencies)
+# These are required for Rollup, lightningcss, and @tailwindcss/oxide
+RUN npm install --no-save \
+    @rollup/rollup-linux-x64-gnu \
+    @tailwindcss/oxide-linux-x64-gnu \
+    lightningcss-linux-x64-gnu \
+    --legacy-peer-deps || true
 
-# Ensure lightningcss native module is present
-RUN if [ ! -f "node_modules/lightningcss/lightningcss.linux-x64-gnu.node" ]; then \
-    cd node_modules/lightningcss && \
-    npm install --legacy-peer-deps --include=optional . || \
-    npm rebuild --legacy-peer-deps || true; \
-    fi
+# Verify and rebuild native modules if needed
+RUN npm rebuild --legacy-peer-deps || true
 
 # Copy frontend source code
 COPY react/ ./
