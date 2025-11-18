@@ -1,5 +1,12 @@
 # Multi-stage build for React frontend and Python backend
-FROM node:20-alpine AS frontend-builder
+FROM node:20-slim AS frontend-builder
+
+# Install build dependencies for native modules
+RUN apt-get update && apt-get install -y \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
 
 # Set working directory for frontend build
 WORKDIR /app/frontend
