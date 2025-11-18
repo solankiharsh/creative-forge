@@ -15,17 +15,20 @@ WORKDIR /app/frontend
 COPY react/package*.json ./
 
 # Install frontend dependencies with legacy peer deps to resolve React 19 conflicts
-RUN npm ci --legacy-peer-deps
+# Use npm install instead of npm ci to better handle optional dependencies
+RUN npm install --legacy-peer-deps --include=optional
 
-# Explicitly install native modules (npm bug with optional dependencies)
-# Check if they exist, if not install them
+# Explicitly install native modules if they're still missing (npm bug with optional dependencies)
 RUN if [ ! -d "node_modules/@rollup/rollup-linux-x64-gnu" ]; then \
     npm install --no-save @rollup/rollup-linux-x64-gnu --legacy-peer-deps; \
     fi
 
-# Reinstall lightningcss to ensure native module is installed
-RUN npm rebuild lightningcss --legacy-peer-deps || \
-    (npm uninstall lightningcss && npm install lightningcss --legacy-peer-deps --include=optional)
+# Ensure lightningcss native module is present
+RUN if [ ! -f "node_modules/lightningcss/lightningcss.linux-x64-gnu.node" ]; then \
+    cd node_modules/lightningcss && \
+    npm install --legacy-peer-deps --include=optional . || \
+    npm rebuild --legacy-peer-deps || true; \
+    fi
 
 # Copy frontend source code
 COPY react/ ./
