@@ -120,6 +120,12 @@
     "glob": ">=11.1.0",
     "js-yaml": ">=4.1.1",
     "mermaid": ">=10.9.4",
-    "dompurify": ">=3.2.4"
+    "dompurify": ">=3.2.4",
+    "@excalidraw/excalidraw": {
+      "nanoid": "^5.0.9"
+    },
+    "@excalidraw/mermaid-to-excalidraw": {
+      "nanoid": "^5.0.9"
+    }
   }
 }
