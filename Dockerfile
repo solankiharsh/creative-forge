@@ -15,9 +15,13 @@ WORKDIR /app/frontend
 COPY react/package*.json ./
 
 # Install frontend dependencies with legacy peer deps to resolve React 19 conflicts
-# Also ensure optional dependencies (like rollup native modules) are installed
-RUN npm ci --legacy-peer-deps --include=optional || \
-    (npm ci --legacy-peer-deps && npm install --no-save @rollup/rollup-linux-x64-gnu --legacy-peer-deps)
+RUN npm ci --legacy-peer-deps
+
+# Explicitly install Rollup native module (npm bug with optional dependencies)
+# Check if it exists, if not install it
+RUN if [ ! -d "node_modules/@rollup/rollup-linux-x64-gnu" ]; then \
+    npm install --no-save @rollup/rollup-linux-x64-gnu --legacy-peer-deps; \
+    fi
 
 # Copy frontend source code
 COPY react/ ./
