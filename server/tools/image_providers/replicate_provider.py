@@ -157,49 +157,95 @@ class ReplicateImageProvider(ImageProviderBase):
                 "prompt": prompt,
             }
             
+            # Handle model-specific parameters
+            model_lower = model.lower()
+            
             # Map aspect ratio for the specific model
             aspect_ratio_value, size_value = self._map_aspect_ratio_for_model(aspect_ratio, model)
             
-            if "recraft" in model.lower():
+            # Handle aspect ratio based on model
+            if "recraft" in model_lower:
                 # Recraft v3: aspect_ratio takes precedence over size
-                # According to API: "Size is ignored if an aspect ratio is set"
                 input_params["aspect_ratio"] = aspect_ratio_value
-                # Only set size if aspect_ratio is "Not set" (but we always set aspect_ratio)
-                # Size can be used as fallback, but aspect_ratio is preferred
                 logger.debug(f"   Using aspect_ratio parameter: {aspect_ratio_value}")
-                logger.debug(f"   Size fallback available: {size_value}")
-            else:
+            elif "nano-banana" in model_lower or "imagen" in model_lower or "seedream" in model_lower or "dreamina" in model_lower:
+                # Google and Bytedance models support aspect_ratio
+                input_params["aspect_ratio"] = aspect_ratio_value
+                logger.debug(f"   Using aspect_ratio parameter: {aspect_ratio_value}")
+            elif aspect_ratio_value:
+                # Default: use aspect_ratio if available
                 input_params["aspect_ratio"] = aspect_ratio_value
                 logger.debug(f"   Using aspect_ratio parameter: {aspect_ratio_value}")
             
-            # Add input images if provided
+            # Handle output_format for models that support it
+            if kwargs.get("output_format"):
+                input_params["output_format"] = kwargs.get("output_format")
+                logger.debug(f"   Using output_format: {kwargs.get('output_format')}")
+            
+            # Handle safety_filter_level for Imagen models
+            if "imagen" in model_lower and kwargs.get("safety_filter_level"):
+                input_params["safety_filter_level"] = kwargs.get("safety_filter_level")
+                logger.debug(f"   Using safety_filter_level: {kwargs.get('safety_filter_level')}")
+            
+            # Handle upscale_factor for upscaler model
+            if "upscaler" in model_lower and kwargs.get("upscale_factor"):
+                input_params["upscale_factor"] = kwargs.get("upscale_factor")
+                logger.debug(f"   Using upscale_factor: {kwargs.get('upscale_factor')}")
+            
+            # Handle bagel-specific parameters
+            if "bagel" in model_lower:
+                if kwargs.get("task"):
+                    input_params["task"] = kwargs.get("task")
+                    logger.debug(f"   Using task: {kwargs.get('task')}")
+                if kwargs.get("cfg_img_scale"):
+                    input_params["cfg_img_scale"] = kwargs.get("cfg_img_scale")
+                    logger.debug(f"   Using cfg_img_scale: {kwargs.get('cfg_img_scale')}")
+                if kwargs.get("cfg_renorm_type"):
+                    input_params["cfg_renorm_type"] = kwargs.get("cfg_renorm_type")
+                    logger.debug(f"   Using cfg_renorm_type: {kwargs.get('cfg_renorm_type')}")
+            
+            # Handle input images based on model type
             if input_images and len(input_images) > 0:
-                # Process the first input image
-                processed_image = await process_input_image(input_images[0])
-                
-                # Replicate expects image URLs or file paths
-                if processed_image.startswith('http'):
+                if "nano-banana" in model_lower and not "pro" in model_lower:
+                    # nano-banana uses image_input (array)
+                    processed_images = []
+                    for img_url in input_images:
+                        processed_img = await process_input_image(img_url)
+                        processed_images.append(processed_img)
+                    input_params["image_input"] = processed_images
+                    logger.debug(f"   Using image_input array with {len(processed_images)} images")
+                elif "upscaler" in model_lower:
+                    # upscaler uses single image
+                    processed_image = await process_input_image(input_images[0])
                     input_params["image"] = processed_image
-                elif processed_image.startswith('data:image/'):
-                    # Save base64 to temp file and use that
-                    import base64
-                    import tempfile
-                    mime_type, base64_data = processed_image.split(',', 1)
-                    image_data = base64.b64decode(base64_data)
-                    
-                    with tempfile.NamedTemporaryFile(delete=False, suffix='.png') as tmp_file:
-                        tmp_file.write(image_data)
-                        tmp_path = tmp_file.name
-                    
-                    # Replicate can accept file paths
-                    input_params["image"] = open(tmp_path, 'rb')
+                    logger.debug(f"   Using image for upscaler: {processed_image[:100]}...")
                 else:
-                    # File path
-                    full_path = os.path.join(FILES_DIR, processed_image)
-                    if os.path.exists(full_path):
-                        input_params["image"] = open(full_path, 'rb')
+                    # Default: use single image
+                    processed_image = await process_input_image(input_images[0])
+                    
+                    # Replicate expects image URLs or file paths
+                    if processed_image.startswith('http'):
+                        input_params["image"] = processed_image
+                    elif processed_image.startswith('data:image/'):
+                        # Save base64 to temp file and use that
+                        import base64
+                        import tempfile
+                        mime_type, base64_data = processed_image.split(',', 1)
+                        image_data = base64.b64decode(base64_data)
+                        
+                        with tempfile.NamedTemporaryFile(delete=False, suffix='.png') as tmp_file:
+                            tmp_file.write(image_data)
+                            tmp_path = tmp_file.name
+                        
+                        # Replicate can accept file paths
+                        input_params["image"] = open(tmp_path, 'rb')
                     else:
-                        logger.warning(f"⚠️  Input image file not found: {full_path}")
+                        # File path
+                        full_path = os.path.join(FILES_DIR, processed_image)
+                        if os.path.exists(full_path):
+                            input_params["image"] = open(full_path, 'rb')
+                        else:
+                            logger.warning(f"⚠️  Input image file not found: {full_path}")
             
             # Run the model
             logger.debug(f"🔄 Running Replicate model: {model}")
@@ -447,9 +493,13 @@ class ReplicateImageProvider(ImageProviderBase):
                         logger.warning(f"⚠️  Failed to convert FileOutput to string: {e}")
                         image_url = extract_url(output)
                 elif isinstance(output, list):
-                    # List of outputs - take the first one
+                    # List of outputs - handle array outputs (e.g., seedream-4)
                     logger.info(f"📋 Output is a list with {len(output)} items")
                     if len(output) > 0:
+                        # For seedream-4 and similar models that return multiple images
+                        # We'll use the first image, but log that multiple are available
+                        if len(output) > 1:
+                            logger.info(f"   Multiple images available ({len(output)}), using first one")
                         image_url = extract_url(output[0])
                 elif isinstance(output, str):
                     logger.info(f"📝 Output is a string (not URL)")

@@ -33,4 +33,6 @@ class CreateTemplateRequest(BaseModel):
     workflow: Dict[str, Any]
     is_public: bool = False
     tags: Optional[List[str]] = []
+    # For persona templates: the full prompt template (markdown) that defines the persona
+    persona_prompt_template: Optional[str] = None
 

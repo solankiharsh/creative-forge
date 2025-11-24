@@ -221,10 +221,21 @@ const ChatTextarea: React.FC<ChatTextareaProps> = ({
       additionalInfo += `<aspect_ratio>${selectedAspectRatio}</aspect_ratio>\n`
     }
     if (selectedTemplate) {
-      additionalInfo += `<template>${selectedTemplate.id}</template>\n`
-      additionalInfo += `<template_name>${selectedTemplate.name}</template_name>\n`
-      additionalInfo += `<template_model>${selectedTemplate.workflow.model}</template_model>\n`
-      additionalInfo += `<negative_prompt>${selectedTemplate.workflow.negative_prompt}</negative_prompt>\n`
+      // For persona templates, only add the template tag (not metadata)
+      // The backend will extract persona from the template ID
+      if (selectedTemplate.id?.startsWith('persona_')) {
+        additionalInfo += `<template>${selectedTemplate.id}</template>\n`
+      } else {
+        // For other templates, add all metadata
+        additionalInfo += `<template>${selectedTemplate.id}</template>\n`
+        additionalInfo += `<template_name>${selectedTemplate.name}</template_name>\n`
+        if (selectedTemplate.workflow?.model) {
+          additionalInfo += `<template_model>${selectedTemplate.workflow.model}</template_model>\n`
+        }
+        if (selectedTemplate.workflow?.negative_prompt) {
+          additionalInfo += `<negative_prompt>${selectedTemplate.workflow.negative_prompt}</negative_prompt>\n`
+        }
+      }
     }
 
     if (additionalInfo) {

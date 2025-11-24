@@ -85,6 +85,10 @@ export const TOOL_CALL_NAME_MAPPING: { [key in ToolCallFunctionName]: string } =
   prompt_user_single_choice: 'Prompt Single-Choice',
   write_plan: 'Write Plan',
   web_search: 'Web Search',
+  consult_persuasion_techniques: 'Consult Persuasion Techniques',
+  generate_sketch_description: 'Generate Sketch Description',
+  generate_sketch_image: 'Generate Sketch Image',
+  generate_campaign_concept: 'Generate Campaign Concept',
   finish: 'Finish',
 }
 

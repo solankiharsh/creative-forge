@@ -14,6 +14,7 @@ from ..video_providers.video_base_provider import (
 # Import all providers to ensure automatic registration (don't delete these imports)
 from ..video_providers.sora_provider import SoraVideoProvider  # type: ignore
 from ..video_providers.freepik_provider import FreepikVideoProvider  # type: ignore
+from ..video_providers.replicate_provider import ReplicateVideoProvider  # type: ignore
 from .video_canvas_utils import (
     send_video_start_notification,
     send_video_error_notification,
@@ -89,6 +90,9 @@ async def generate_video_with_provider(
         elif 'sora' in model.lower():
             provider_name = 'openai'
             print(f"🎥 Detected Sora model from model name: {model}")
+        elif 'veo' in model.lower() or 'google/' in model.lower():
+            provider_name = 'replicate'
+            print(f"🎥 Detected Google/Replicate model from model name: {model}")
         else:
             # Use get_default_provider for other models
             provider_name = get_default_provider(model_info_list)
@@ -127,11 +131,12 @@ async def generate_video_with_provider(
         )
 
         # Process video result (save, update canvas, notify)
+        # Note: provider_name removed - not supported by process_video_result signature
+        print(f"🎥 Video generation completed using {model_name} ({provider_name})")
         return await process_video_result(
-            video_url=video_url,
             session_id=session_id,
             canvas_id=canvas_id,
-            provider_name=f"{model_name} ({provider_name})",
+            video_url=video_url,
             frame_metadata=frame_metadata,
         )
 
