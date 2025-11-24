@@ -160,18 +160,32 @@ class VideoProcessor(MediaProcessor):
         import subprocess
         
         try:
-            # Download video file
-            async with aiohttp.ClientSession() as session:
-                async with session.get(source) as response:
-                    if response.status != 200:
-                        raise Exception(f"Failed to download video: HTTP {response.status}")
-                    
-                    video_data = await response.read()
-            
-            # Save video file
-            video_path = f"{output_path}.mp4"
-            async with aiofiles.open(video_path, 'wb') as f:
-                await f.write(video_data)
+            # Check if source is a local file path
+            if os.path.exists(source) and os.path.isfile(source):
+                # Source is a local file - use it directly
+                video_path = source
+                logger.info(f"📹 Using local video file: {video_path}")
+            elif source.startswith('/api/file/'):
+                # Relative URL - construct full path from FILES_DIR
+                filename = source.replace('/api/file/', '')
+                video_path = os.path.join(FILES_DIR, filename)
+                if not os.path.exists(video_path):
+                    raise Exception(f"Video file not found: {video_path}")
+                logger.info(f"📹 Using video file from /api/file/: {video_path}")
+            else:
+                # Download video file from URL
+                logger.info(f"📹 Downloading video from URL: {source[:100]}...")
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(source) as response:
+                        if response.status != 200:
+                            raise Exception(f"Failed to download video: HTTP {response.status}")
+                        
+                        video_data = await response.read()
+                
+                # Save video file
+                video_path = f"{output_path}.mp4"
+                async with aiofiles.open(video_path, 'wb') as f:
+                    await f.write(video_data)
             
             # Extract video metadata using ffprobe
             try:
@@ -355,7 +369,7 @@ class CanvasSavingService:
         
         try:
             # Generate unique file ID
-            file_id = self._generate_file_id(media_type)
+            file_id = await self._generate_file_id(media_type)
             
             # Process media file
             processor = self.processors[media_type]
@@ -409,7 +423,13 @@ class CanvasSavingService:
     async def _upload_to_storage(self, filename: str, mime_type: str) -> str:
         """Upload file to Supabase Storage and return public URL"""
         try:
-            # Upload to Supabase Storage
+            # For videos, Supabase Storage has restrictions on mime types
+            # Skip Supabase upload for videos and use local storage
+            if mime_type.startswith("video/"):
+                logger.info(f"📹 Video file - using local storage (Supabase doesn't support video mime types)")
+                return f"/api/file/{filename}"
+            
+            # Upload to Supabase Storage for images
             file_path = os.path.join(FILES_DIR, filename)
             
             # Read file content
@@ -418,9 +438,10 @@ class CanvasSavingService:
             
             # Upload to Supabase
             storage_url = await storage_service.upload_file(
-                file_path=f"canvases/{filename}",
+                file_path=filename,
                 file_data=file_content,
-                content_type=mime_type
+                content_type=mime_type,
+                directory="canvases"
             )
             
             logger.info(f"✅ Uploaded to Supabase Storage: {storage_url}")
@@ -579,11 +600,36 @@ async def save_image_to_canvas(
         if 'files' not in canvas_data:
             canvas_data['files'] = {}
         
-        # Use provided URL if available (should be Supabase URL from upload)
+        # Use provided URL if available, but verify it actually works
         url = None
         if image_url and not (image_url.startswith('http://localhost') or image_url.startswith('http://127.0.0.1')):
-            url = image_url
-            logger.info(f"✅ Using provided Supabase URL: {url[:100]}...")
+            # If it's a Supabase URL, verify the file actually exists
+            if 'supabase' in image_url.lower() or 'storage' in image_url.lower():
+                try:
+                    # Extract filename from URL or use provided filename
+                    file_exists = await storage_service.file_exists(f"canvases/{filename}")
+                    if file_exists:
+                        url = image_url
+                        logger.info(f"✅ Verified Supabase URL exists: {url[:100]}...")
+                    else:
+                        logger.warning(f"⚠️ Provided Supabase URL doesn't exist, checking local file: {filename}")
+                        # File doesn't exist in Supabase, check if it exists locally
+                        from services.config_service import FILES_DIR
+                        import os
+                        local_file_path = os.path.join(FILES_DIR, filename)
+                        if os.path.exists(local_file_path):
+                            url = f"/api/file/{filename}"
+                            logger.info(f"✅ File exists locally, using local URL: {url}")
+                        else:
+                            logger.error(f"❌ File doesn't exist locally or in Supabase: {filename}")
+                            url = f"/api/file/{filename}"  # Still use local URL, might be created soon
+                except Exception as e:
+                    logger.warning(f"⚠️ Could not verify Supabase URL, using local fallback: {e}")
+                    url = f"/api/file/{filename}"
+            else:
+                # Not a Supabase URL, use as-is (could be CDN or local)
+                url = image_url
+                logger.info(f"✅ Using provided URL (non-Supabase): {url[:100]}...")
         else:
             # Upload to Supabase Storage first (if not already there)
             # This ensures files are available in production where local storage is ephemeral
@@ -597,14 +643,22 @@ async def save_image_to_canvas(
                         logger.info(f"✅ File already in Supabase Storage: {url[:100]}...")
                     else:
                         # get_public_url returned a localhost fallback, so file doesn't actually exist in Supabase
-                        logger.info(f"📤 File not actually in Supabase Storage (got localhost fallback), uploading: {filename}")
+                        logger.info(f"📤 File not actually in Supabase Storage (got localhost fallback), trying to upload: {filename}")
+                        try:
+                            url = await canvas_saving_service._upload_to_storage(filename, mime_type)
+                            logger.info(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
+                        except Exception as upload_err:
+                            logger.warning(f"⚠️ Upload failed, using local fallback: {upload_err}")
+                            url = f"/api/file/{filename}"
+                else:
+                    logger.info(f"📤 File not in Supabase Storage yet, trying to upload: {filename}")
+                    # File not in Supabase yet, upload it now
+                    try:
                         url = await canvas_saving_service._upload_to_storage(filename, mime_type)
                         logger.info(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
-                else:
-                    logger.info(f"📤 File not in Supabase Storage yet, uploading: {filename}")
-                    # File not in Supabase yet, upload it now
-                    url = await canvas_saving_service._upload_to_storage(filename, mime_type)
-                    logger.info(f"✅ Uploaded to Supabase Storage: {url[:100]}...")
+                    except Exception as upload_err:
+                        logger.warning(f"⚠️ Upload failed, using local fallback: {upload_err}")
+                        url = f"/api/file/{filename}"
             except Exception as upload_error:
                 logger.error(f"❌ Supabase Storage check/upload failed: {upload_error}")
                 logger.exception("Full traceback:")
@@ -616,6 +670,32 @@ async def save_image_to_canvas(
                 url = f"/api/file/{filename}"
                 logger.warning(f"⚠️ Using relative URL fallback: {url}")
         
+        # ✅ FINAL VERIFICATION: Ensure file exists locally before using any URL
+        # This prevents blank placeholders in the canvas
+        from services.config_service import FILES_DIR
+        import os
+        local_file_path = os.path.join(FILES_DIR, filename)
+        
+        if not os.path.exists(local_file_path):
+            logger.error(f"❌ CRITICAL: File doesn't exist locally: {filename}")
+            logger.error(f"   Expected path: {local_file_path}")
+            # Still set URL but log error - file might be created by another process
+            # But use local URL format so frontend can handle it
+            if not url or url.startswith("http"):
+                url = f"/api/file/{filename}"
+        else:
+            # File exists locally - if URL is Supabase but file doesn't exist there, use local
+            if url and ("supabase" in url.lower() or "storage" in url.lower()):
+                try:
+                    file_exists_in_supabase = await storage_service.file_exists(f"canvases/{filename}")
+                    if not file_exists_in_supabase:
+                        logger.warning(f"⚠️ Supabase URL provided but file doesn't exist there, using local URL: {filename}")
+                        url = f"/api/file/{filename}"
+                except Exception as e:
+                    logger.warning(f"⚠️ Could not verify Supabase file existence, using local URL: {e}")
+                    url = f"/api/file/{filename}"
+        
+        logger.info(f"✅ Final URL for canvas: {url[:100]}... (file exists locally: {os.path.exists(local_file_path)})")
         media_file.url = url
         
         # Create element and file data

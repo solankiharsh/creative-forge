@@ -179,11 +179,23 @@ class SupabaseStorageService:
         except Exception as e:
             logger.debug(f"Could not check for CDN URL: {e}")
         
-        # Final fallback: return Supabase Storage URL (even if file doesn't exist yet)
-        # This ensures consistent URL format
-        supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
-        logger.debug(f"🌐 Returning Supabase Storage URL (final fallback): {supabase_url[:100]}...")
-        return supabase_url
+        # Final fallback: return local file service URL if file doesn't exist in Supabase
+        # This prevents "Internal server error" when browser tries to load non-existent Supabase URL
+        from services.config_service import FILES_DIR
+        import os
+        filename = os.path.basename(file_path)
+        local_file_path = os.path.join(FILES_DIR, filename)
+        
+        if os.path.exists(local_file_path):
+            # File exists locally but not in Supabase - return local URL
+            logger.debug(f"🌐 File exists locally but not in Supabase, returning local URL: /api/file/{filename}")
+            return f"/api/file/{filename}"
+        else:
+            # File doesn't exist anywhere - still return Supabase URL format for consistency
+            # But this should rarely happen as files are saved locally first
+            supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
+            logger.warning(f"⚠️ File not found locally or in Supabase, returning Supabase URL format: {supabase_url[:100]}...")
+            return supabase_url
     
     async def _migrate_cdn_image_async(
         self,

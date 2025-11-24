@@ -205,7 +205,18 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
       {isExpanded && (
         <div className="border-t border-purple-200 dark:border-purple-950">
           <div className="p-3">
-            {isStreaming && parsedArgs && Object.keys(parsedArgs).length > 0 ? (
+            {name === 'generate_campaign_concept' ? (
+              // For generate_campaign_concept, don't show arguments at all (they're internal)
+              <div className="space-y-2">
+                {isStreaming && (
+                  <div className="bg-white dark:bg-gray-950 border border-purple-200 dark:border-purple-950 rounded-md p-3">
+                    <div className="text-gray-600 dark:text-gray-400 text-sm italic">
+                      Generating campaign concept...
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : isStreaming && parsedArgs && Object.keys(parsedArgs).length > 0 ? (
               <div className="space-y-2">
                 {/* Show prompt and aspect_ratio first if available during streaming or from progress event */}
                 {(parsedArgs.aspect_ratio || imageGenerationProgress?.aspect_ratio) && (
@@ -215,7 +226,6 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                         <span className="font-bold text-gray-900 dark:text-gray-100">
                           aspect_ratio:
                         </span>
-                        {/* Removed streaming indicator */}
                       </div>
                       <div className="text-gray-700 dark:text-gray-300 leading-relaxed break-words">
                         {String(imageGenerationProgress?.aspect_ratio || parsedArgs.aspect_ratio)}
@@ -230,11 +240,9 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                         <span className="font-bold text-gray-900 dark:text-gray-100">
                           prompt:
                         </span>
-                        {/* Removed streaming indicator */}
                       </div>
                       <div className="text-gray-700 dark:text-gray-300 leading-relaxed break-words whitespace-pre-wrap">
                         {String(imageGenerationProgress?.prompt || parsedArgs.prompt)}
-                        {/* Show ellipsis if prompt is still streaming */}
                         {!imageGenerationProgress?.prompt && inputs && typeof inputs === 'string' &&
                           inputs.includes('"prompt"') &&
                           !inputs.match(/"prompt"\s*:\s*"[^"]*"/) &&
@@ -247,7 +255,11 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                 )}
                 {/* Show other arguments if any */}
                 {Object.entries(parsedArgs)
-                  .filter(([key]) => key !== 'prompt' && key !== 'aspect_ratio')
+                  .filter(([key]) => {
+                    // Hide internal parameters that shouldn't be shown to users
+                    const hiddenKeys = ['prompt', 'aspect_ratio', 'user_prompt', 'persona', 'tool_call_id', 'provider', 'model', 'max_chapters']
+                    return !hiddenKeys.includes(key)
+                  })
                   .map(([key, value]) => (
                     <div
                       key={key}
@@ -283,7 +295,11 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                   </div>
                 )}
               </div>
-            ) : parsedArgs && Object.keys(parsedArgs).length > 0 ? (
+            ) : parsedArgs && Object.keys(parsedArgs).filter(key => {
+              // Filter out hidden keys for display
+              const hiddenKeys = ['user_prompt', 'persona', 'tool_call_id', 'provider', 'model', 'max_chapters']
+              return !hiddenKeys.includes(key)
+            }).length > 0 ? (
               <div className="space-y-2">
                 {/* Show prompt and aspect_ratio first if available from progress event or parsed args */}
                 {(parsedArgs.aspect_ratio || imageGenerationProgress?.aspect_ratio) && (
@@ -292,7 +308,7 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                       <span className="font-bold text-gray-900 dark:text-gray-100">
                         aspect_ratio:
                       </span>
-                      <div className="text-gray-700 dark:text-gray-300 leading-relaxed break-words">
+                      <div className="text-gray-700 dark:text-gray-300 leading-relaxed break-words whitespace-pre-wrap">
                         {String(imageGenerationProgress?.aspect_ratio || parsedArgs.aspect_ratio)}
                       </div>
                     </div>
@@ -312,7 +328,11 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                 )}
                 {/* Show other arguments */}
                 {Object.entries(parsedArgs)
-                  .filter(([key]) => key !== 'prompt' && key !== 'aspect_ratio')
+                  .filter(([key]) => {
+                    // Hide internal parameters that shouldn't be shown to users
+                    const hiddenKeys = ['prompt', 'aspect_ratio', 'user_prompt', 'persona', 'tool_call_id', 'provider', 'model', 'max_chapters']
+                    return !hiddenKeys.includes(key)
+                  })
                   .map(([key, value]) => (
                     <div
                       key={key}
@@ -368,7 +388,7 @@ const ToolCallTag: React.FC<ToolCallTagProps> = ({
                 )}
               </div>
             )}
-            {toolCall.result && <ToolCallContentV2 content={toolCall.result} />}
+            {toolCall.result && <ToolCallContentV2 content={toolCall.result} toolName={name} />}
 
             {/* Confirm button - only show when needed */}
             {needsConfirmation && (
