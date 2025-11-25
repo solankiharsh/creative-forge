@@ -217,12 +217,14 @@ const InteractiveImageBentoGallery: React.FC<
                         variants={containerVariants}
                         initial="hidden"
                         whileInView="visible"
-                        viewport={{ once: true, amount: 0.2 }}
+                        viewport={{ once: true, amount: 0.1, margin: "-100px" }}
                     >
                         {imageItems.map((item, index) => (
                             <motion.div
                                 key={item.id}
                                 variants={itemVariants}
+                                initial={{ opacity: 1 }}
+                                animate={{ opacity: 1 }}
                                 className={cn(
                                     "group relative flex h-[20rem] w-[20rem] flex-shrink-0 cursor-pointer items-end overflow-hidden rounded-xl border bg-card p-4 shadow-sm transition-shadow duration-300 ease-in-out hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                                 )}
@@ -281,9 +283,12 @@ const InteractiveImageBentoGallery: React.FC<
                                     decoding="async"
                                     fetchPriority="low"
                                     onError={(e) => {
-                                        // Silently handle errors - no console logging for performance
+                                        // Log error for debugging but keep image visible with fallback
+                                        console.warn('Image failed to load:', item.url)
                                         const target = e.target as HTMLImageElement
-                                        target.style.display = 'none'
+                                        // Don't hide - show placeholder instead
+                                        target.style.opacity = '0.3'
+                                        target.style.filter = 'grayscale(100%)'
                                     }}
                                     alt={item.title}
                                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"

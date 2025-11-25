@@ -11,6 +11,12 @@ from models.template_model import (
     CreateUserTemplateRequest,
     CreateTemplateRequest,
 )
+from utils.template_security import (
+    validate_template_string,
+    safe_format_template,
+    validate_user_template,
+)
+from utils.logger_config import logger
 
 router = APIRouter(prefix="/api/templates")
 
@@ -705,6 +711,119 @@ DEMO_TEMPLATES = [
             "max_input_images": 1,
         },
     },
+    # Persona Templates for Campaign Concept Generation
+    {
+        "id": "persona_bernbacher",
+        "name": "Bernbacher",
+        "description": "Creative, rebellious strategist from the school of Bill Bernbach. Focuses on surprising human truths and emotional benefits. Perfect for unconventional, scroll-stopping campaigns.",
+        "category": "Campaign Personas",
+        "thumbnail": None,  # Will auto-populate from gallery
+        "model": "gpt-4.1",
+        "provider": "openai",
+        "is_public": True,
+        "workflow": {
+            "template_type": "campaign_persona",
+            "persona": "bernbacher",
+            "prompt_template": "{prompt}",
+            "prompt_placeholder": "Enter your campaign brief (e.g., 'Create a campaign for a trading platform')",
+        },
+    },
+    {
+        "id": "persona_ogilvinator",
+        "name": "Ogilvinator (The Strategist)",
+        "description": "Strategic, benefit-focused architect inspired by David Ogilvy. Emphasizes product benefits, clarity, and sophisticated persuasion. Ideal for B2B and premium brands.",
+        "category": "Campaign Personas",
+        "thumbnail": None,
+        "model": "gpt-4.1",
+        "provider": "openai",
+        "is_public": True,
+        "workflow": {
+            "template_type": "campaign_persona",
+            "persona": "ogilvinator",
+            "prompt_template": "{prompt}",
+            "prompt_placeholder": "Enter your campaign brief",
+        },
+    },
+    {
+        "id": "persona_word_player",
+        "name": "Word Player",
+        "description": "Master of verbal craft and typography. Creates clever, witty copy where words are the hero. Perfect for brands that value intelligence and wordplay.",
+        "category": "Campaign Personas",
+        "thumbnail": None,
+        "model": "gpt-4.1",
+        "provider": "openai",
+        "is_public": True,
+        "workflow": {
+            "template_type": "campaign_persona",
+            "persona": "word_player",
+            "prompt_template": "{prompt}",
+            "prompt_placeholder": "Enter your campaign brief",
+        },
+    },
+    {
+        "id": "persona_storyteller",
+        "name": "Storyteller",
+        "description": "Warm, empathetic storyteller from the school of Leo Burnett. Finds the 'inherent drama' in products and builds brand mythos. Great for emotional, family-oriented campaigns.",
+        "category": "Campaign Personas",
+        "thumbnail": None,
+        "model": "gpt-4.1",
+        "provider": "openai",
+        "is_public": True,
+        "workflow": {
+            "template_type": "campaign_persona",
+            "persona": "storyteller",
+            "prompt_template": "{prompt}",
+            "prompt_placeholder": "Enter your campaign brief",
+        },
+    },
+    {
+        "id": "persona_scrollbreaker",
+        "name": "Scrollbreaker",
+        "description": "Performance-focused attention surgeon. Creates pattern-breaking concepts designed to stop the scroll. Optimized for social media metrics (CTR, thumb-stop rate).",
+        "category": "Campaign Personas",
+        "thumbnail": None,
+        "model": "gpt-4.1",
+        "provider": "openai",
+        "is_public": True,
+        "workflow": {
+            "template_type": "campaign_persona",
+            "persona": "scrollbreaker",
+            "prompt_template": "{prompt}",
+            "prompt_placeholder": "Enter your campaign brief",
+        },
+    },
+    {
+        "id": "persona_lifestyle",
+        "name": "Lifestyle",
+        "description": "Creative strategist focused on day-to-day lifestyle representation. Creates authentic, relatable campaigns that reflect real people's lives.",
+        "category": "Campaign Personas",
+        "thumbnail": None,
+        "model": "gpt-4.1",
+        "provider": "openai",
+        "is_public": True,
+        "workflow": {
+            "template_type": "campaign_persona",
+            "persona": "lifestyle",
+            "prompt_template": "{prompt}",
+            "prompt_placeholder": "Enter your campaign brief",
+        },
+    },
+    {
+        "id": "persona_persuader",
+        "name": "Persuader (Psychology-Based)",
+        "description": "Master of psychological influence techniques. Uses proven persuasion psychology from 'Hidden Persuasion: 33 Techniques' to create effective campaigns. Default persona.",
+        "category": "Campaign Personas",
+        "thumbnail": None,
+        "model": "gpt-4.1",
+        "provider": "openai",
+        "is_public": True,
+        "workflow": {
+            "template_type": "campaign_persona",
+            "persona": "persuader",
+            "prompt_template": "{prompt}",
+            "prompt_placeholder": "Enter your campaign brief",
+        },
+    },
 ]
 
 
@@ -714,10 +833,56 @@ async def list_templates():
     from services.db_service import db_service
     from services.storage_service import storage_service
     
+    # Ensure DEMO_TEMPLATES is properly initialized
+    if not DEMO_TEMPLATES or len(DEMO_TEMPLATES) == 0:
+        print("⚠️ DEMO_TEMPLATES is empty!")
+    
     # Get user-created templates with error handling
     user_templates = []
     try:
-        user_templates = await db_service.get_user_templates()
+        user_templates_raw = await db_service.get_user_templates()
+        print(f"📦 Fetched {len(user_templates_raw)} raw user templates from database")
+        # Process user templates to ensure workflow structure is correct
+        for template in user_templates_raw:
+            # Ensure canvas_data.workflow structure is properly set
+            canvas_data = template.get("canvas_data", {})
+            if isinstance(canvas_data, str):
+                import json
+                try:
+                    canvas_data = json.loads(canvas_data)
+                except:
+                    canvas_data = {}
+            
+            # If this is a persona template, ensure it has the correct structure
+            template_id = template.get("id", "")
+            if template_id.startswith("persona_"):
+                workflow = canvas_data.get("workflow", {})
+                if not workflow.get("template_type"):
+                    workflow["template_type"] = "campaign_persona"
+                if not workflow.get("persona"):
+                    # Extract persona key from template_id (persona_XXX -> XXX)
+                    persona_key = template_id.replace("persona_", "")
+                    workflow["persona"] = persona_key
+                canvas_data["workflow"] = workflow
+                template["canvas_data"] = canvas_data
+            
+            # Ensure template has workflow at top level (for frontend compatibility)
+            if "workflow" not in template:
+                template["workflow"] = canvas_data.get("workflow", {})
+            
+            # Ensure template has model and provider at top level (for frontend compatibility)
+            if "model" not in template or not template.get("model"):
+                template["model"] = canvas_data.get("model", "gpt-4.1")
+            if "provider" not in template or not template.get("provider"):
+                template["provider"] = canvas_data.get("provider", "openai")
+            
+            # Ensure required fields exist
+            if "category" not in template or not template.get("category"):
+                template["category"] = canvas_data.get("category", "Custom")
+            if "description" not in template or not template.get("description"):
+                template["description"] = canvas_data.get("description", "")
+            
+            user_templates.append(template)
     except Exception as e:
         print(f"⚠️  Error fetching user templates: {e}")
         import traceback
@@ -725,6 +890,12 @@ async def list_templates():
     
     # Combine predefined templates with user templates
     all_templates = DEMO_TEMPLATES + user_templates
+    
+    # Debug: Log template counts
+    print(f"📊 Template counts: {len(DEMO_TEMPLATES)} predefined + {len(user_templates)} user = {len(all_templates)} total")
+    print(f"📋 Predefined template IDs: {[t.get('id') for t in DEMO_TEMPLATES[:5]]}")
+    if user_templates:
+        print(f"📋 User template IDs: {[t.get('id') for t in user_templates[:5]]}")
     
     # 🎯 FIX: Use first gallery image as thumbnail if no thumbnail exists
     for template in all_templates:
@@ -748,7 +919,23 @@ async def list_templates():
             except Exception as e:
                 print(f"⚠️  Could not load thumbnail for template '{template.get('name')}': {e}")
     
-    return all_templates
+    # Final validation: ensure all templates have required fields
+    validated_templates = []
+    for template in all_templates:
+        # Ensure all required fields exist
+        if not template.get("id"):
+            print(f"⚠️ Template missing ID: {template}")
+            continue
+        if not template.get("name"):
+            print(f"⚠️ Template {template.get('id')} missing name")
+            continue
+        if not template.get("workflow"):
+            print(f"⚠️ Template {template.get('id')} missing workflow")
+            continue
+        validated_templates.append(template)
+    
+    print(f"✅ Returning {len(validated_templates)} validated templates ({len(DEMO_TEMPLATES)} predefined + {len(user_templates)} user)")
+    return validated_templates
 
 
 @router.get("/list_canvas_templates")
@@ -821,6 +1008,13 @@ async def apply_template(template_id: str, request: Request):
     template_type = workflow.get("template_type", "image")
     prompt_template = workflow.get("prompt_template", "{prompt}")
     
+    # ✅ SECURITY: Validate template string to prevent injection attacks
+    try:
+        validate_template_string(prompt_template)
+    except ValueError as e:
+        logger.error(f"❌ Unsafe template detected: {e}")
+        raise HTTPException(status_code=400, detail=f"Unsafe template detected: {str(e)}")
+    
     # Handle Ogilvy campaign concepts template with structured inputs
     if template_type == "campaign_concepts" or template_id == "ogilvy_campaign_concepts":
         # Extract structured inputs from request
@@ -833,17 +1027,22 @@ async def apply_template(template_id: str, request: Request):
         allow_symbolic = data.get("allow_symbolic", "No")
         num_concepts = data.get("num_concepts", 6)
         
-        # Replace all placeholders in the template
-        final_prompt = prompt_template.format(
-            campaign_topic=campaign_topic,
-            core_benefits=core_benefits,
-            audience=audience,
-            proof_elements=proof_elements,
-            props_requirements=props_requirements,
-            placement=placement,
-            allow_symbolic=allow_symbolic,
-            num_concepts=num_concepts
-        )
+        # ✅ SECURITY: Use safe_format_template instead of .format() to prevent format string injection
+        try:
+            final_prompt = safe_format_template(
+                prompt_template,
+                campaign_topic=campaign_topic,
+                core_benefits=core_benefits,
+                audience=audience,
+                proof_elements=proof_elements,
+                props_requirements=props_requirements,
+                placement=placement,
+                allow_symbolic=allow_symbolic,
+                num_concepts=num_concepts
+            )
+        except ValueError as e:
+            logger.error(f"❌ Template formatting failed: {e}")
+            raise HTTPException(status_code=400, detail=f"Template formatting error: {str(e)}")
     elif "{prompt}" in prompt_template:
         if not user_prompt:
             raise HTTPException(status_code=400, detail="Prompt is required")
@@ -919,6 +1118,13 @@ async def generate_template_asset(template_id: str, request: Request):
     # Apply template to format prompt
     workflow = template.get("workflow", {})
     prompt_template = workflow.get("prompt_template", "{prompt}")
+    
+    # ✅ SECURITY: Validate template string to prevent injection attacks
+    try:
+        validate_template_string(prompt_template)
+    except ValueError as e:
+        logger.error(f"❌ Unsafe template detected: {e}")
+        raise HTTPException(status_code=400, detail=f"Unsafe template detected: {str(e)}")
     
     # Handle prompt template replacement
     if user_prompt:
@@ -1217,8 +1423,30 @@ async def create_template(request_data: CreateTemplateRequest):
     import base64
     
     try:
+        # ✅ SECURITY: Validate user-provided template to prevent injection attacks
+        template_data_dict = {
+            "workflow": request_data.workflow,
+        }
+        try:
+            validate_user_template(template_data_dict)
+        except ValueError as e:
+            logger.error(f"❌ Unsafe user template detected: {e}")
+            raise HTTPException(status_code=400, detail=f"Unsafe template: {str(e)}")
+        
         # Generate template ID
-        template_id = f"user_{nanoid_generate()}"
+        # For persona templates, use persona_ prefix; otherwise use user_ prefix
+        workflow_type = request_data.workflow.get("template_type", "")
+        if workflow_type == "campaign_persona":
+            # Extract persona key from workflow or generate one
+            persona_key = request_data.workflow.get("persona", "")
+            if not persona_key:
+                # Generate persona key from name (lowercase, replace spaces with underscores)
+                persona_key = request_data.name.lower().replace(" ", "_").replace("-", "_")
+                # Remove special characters
+                persona_key = "".join(c for c in persona_key if c.isalnum() or c == "_")
+            template_id = f"persona_{persona_key}"
+        else:
+            template_id = f"user_{nanoid_generate()}"
         
         # Save thumbnail if provided
         thumbnail_url = None
@@ -1255,10 +1483,16 @@ async def create_template(request_data: CreateTemplateRequest):
         
         # Save to database (we'll use create_user_template method)
         # Convert template_data to format expected by create_user_template
+        # For persona templates, store the persona_prompt_template in workflow
+        workflow_data = request_data.workflow.copy()
+        if request_data.persona_prompt_template:
+            # Store the full persona prompt template in workflow for custom personas
+            workflow_data["persona_prompt_template"] = request_data.persona_prompt_template
+        
         canvas_data = {
             "model": request_data.model,
             "provider": request_data.provider,
-            "workflow": request_data.workflow,
+            "workflow": workflow_data,
             "category": request_data.category or "Custom",
             "description": request_data.description or "",
         }

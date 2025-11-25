@@ -60,7 +60,9 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     },
     'google': {
         'models': {
-            # Text models
+            # Text models - Gemini 3 Series
+            'gemini-3-pro-preview': {'type': 'text', 'supports_thinking': True, 'max_context': 1000000, 'max_output': 64000},
+            # Text models - Gemini 2.5 Series
             'gemini-2.5-flash': {'type': 'text'},
             'gemini-2.5-pro': {'type': 'text'},
             # Image models

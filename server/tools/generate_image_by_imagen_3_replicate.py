@@ -1,0 +1,53 @@
+from typing import Annotated, Optional
+from pydantic import BaseModel, Field
+from langchain_core.tools import tool, InjectedToolCallId  # type: ignore
+from langchain_core.runnables import RunnableConfig
+from tools.utils.image_generation_core import generate_image_with_provider
+from utils.logger_config import logger
+
+
+class GenerateImageByImagen3InputSchema(BaseModel):
+    prompt: str = Field(
+        description="Required. The prompt for image generation. Describe what you want to see in the image."
+    )
+    safety_filter_level: str = Field(
+        default="block_medium_and_above",
+        description="Optional. Safety filter level: 'block_medium_and_above' or 'block_high_only'. Default is 'block_medium_and_above'."
+    )
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+@tool(
+    "generate_image_by_imagen_3_replicate",
+    description="Generate an image using Google Imagen 3 model via Replicate. High-quality image generation with safety filtering options.",
+    args_schema=GenerateImageByImagen3InputSchema,
+)
+async def generate_image_by_imagen_3_replicate(
+    prompt: str,
+    safety_filter_level: str = "block_medium_and_above",
+    config: RunnableConfig = None,
+    tool_call_id: Annotated[str, InjectedToolCallId] = None,
+) -> str:
+    """
+    Generate an image using Google Imagen 3 model via Replicate provider
+    """
+    ctx = config.get('configurable', {})
+    canvas_id = ctx.get('canvas_id', '')
+    session_id = ctx.get('session_id', '')
+    logger.debug(f'🛠️ canvas_id: {canvas_id}, session_id: {session_id}')
+    
+    return await generate_image_with_provider(
+        canvas_id=canvas_id,
+        session_id=session_id,
+        provider='replicate',
+        model='google/imagen-3',
+        prompt=prompt,
+        aspect_ratio="1:1",  # Default aspect ratio
+        input_images=None,
+        safety_filter_level=safety_filter_level,
+    )
+
+
+# Export the tool for easy import
+__all__ = ["generate_image_by_imagen_3_replicate"]
+
