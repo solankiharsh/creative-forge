@@ -47,6 +47,36 @@ from tools.generate_video_by_freepik_wan_v2_2_580p import generate_video_by_free
 from tools.generate_video_by_freepik_wan_v2_2_480p import generate_video_by_freepik_wan_v2_2_480p
 from tools.generate_image_by_qwen_image import generate_image_by_qwen_image
 from tools.generate_image_by_recraft_v3 import generate_image_by_recraft_v3
+# Google Replicate Image Models
+from tools.generate_image_by_nano_banana_replicate import generate_image_by_nano_banana_replicate
+from tools.generate_image_by_nano_banana_pro_replicate import generate_image_by_nano_banana_pro_replicate
+from tools.generate_image_by_gemini_2_5_flash_image_replicate import generate_image_by_gemini_2_5_flash_image_replicate
+from tools.generate_image_by_imagen_4_fast_replicate import generate_image_by_imagen_4_fast_replicate
+from tools.generate_image_by_imagen_4_ultra_replicate import generate_image_by_imagen_4_ultra_replicate
+from tools.generate_image_by_imagen_4_replicate import generate_image_by_imagen_4_replicate
+from tools.generate_image_by_imagen_3_fast_replicate import generate_image_by_imagen_3_fast_replicate
+from tools.generate_image_by_imagen_3_replicate import generate_image_by_imagen_3_replicate
+from tools.generate_image_by_upscaler_replicate import generate_image_by_upscaler_replicate
+# Google Replicate Video Models
+from tools.generate_video_by_veo_3_fast_replicate import generate_video_by_veo_3_fast_replicate
+from tools.generate_video_by_veo_3_replicate import generate_video_by_veo_3_replicate
+from tools.generate_video_by_veo_2_replicate import generate_video_by_veo_2_replicate
+from tools.generate_video_by_veo_3_1_fast_replicate import generate_video_by_veo_3_1_fast_replicate
+from tools.generate_video_by_veo_3_1_replicate import generate_video_by_veo_3_1_replicate
+# Bytedance Replicate Image Models
+from tools.generate_image_by_seedream_4_replicate import generate_image_by_seedream_4_replicate
+from tools.generate_image_by_dreamina_3_1_replicate import generate_image_by_dreamina_3_1_replicate
+from tools.generate_image_by_seededit_3_replicate import generate_image_by_seededit_3_replicate
+from tools.generate_image_by_bagel_replicate import generate_image_by_bagel_replicate
+# Bytedance Replicate Video Models
+from tools.generate_video_by_omni_human_1_5_replicate import generate_video_by_omni_human_1_5_replicate
+from tools.generate_video_by_omni_human_replicate import generate_video_by_omni_human_replicate
+from tools.generate_video_by_seedance_1_pro_replicate import generate_video_by_seedance_1_pro_replicate
+from tools.generate_video_by_seedance_1_lite_replicate import generate_video_by_seedance_1_lite_replicate
+from tools.consult_persuasion_techniques import consult_persuasion_techniques_tool
+from tools.generate_sketch_description import generate_sketch_description_tool
+from tools.generate_sketch_image import generate_sketch_image_tool
+from tools.generate_campaign_concept import generate_campaign_concept_tool
 from services.config_service import config_service
 from services.db_service import db_service
 
@@ -235,6 +265,142 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "provider": "replicate",
         "tool_function": generate_image_by_recraft_v3,
     },
+    # Google Replicate Image Models
+    "generate_image_by_nano_banana_replicate": {
+        "display_name": "Nano Banana",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_nano_banana_replicate,
+    },
+    "generate_image_by_nano_banana_pro_replicate": {
+        "display_name": "Nano Banana Pro",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_nano_banana_pro_replicate,
+    },
+    "generate_image_by_gemini_2_5_flash_image_replicate": {
+        "display_name": "Gemini 2.5 Flash Image",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_gemini_2_5_flash_image_replicate,
+    },
+    "generate_image_by_imagen_4_fast_replicate": {
+        "display_name": "Imagen 4 Fast",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_imagen_4_fast_replicate,
+    },
+    "generate_image_by_imagen_4_ultra_replicate": {
+        "display_name": "Imagen 4 Ultra",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_imagen_4_ultra_replicate,
+    },
+    "generate_image_by_imagen_4_replicate": {
+        "display_name": "Imagen 4",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_imagen_4_replicate,
+    },
+    "generate_image_by_imagen_3_fast_replicate": {
+        "display_name": "Imagen 3 Fast",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_imagen_3_fast_replicate,
+    },
+    "generate_image_by_imagen_3_replicate": {
+        "display_name": "Imagen 3",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_imagen_3_replicate,
+    },
+    "generate_image_by_upscaler_replicate": {
+        "display_name": "Google Upscaler",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_upscaler_replicate,
+    },
+    # Google Replicate Video Models
+    "generate_video_by_veo_3_fast_replicate": {
+        "display_name": "Veo 3 Fast",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_veo_3_fast_replicate,
+    },
+    "generate_video_by_veo_3_replicate": {
+        "display_name": "Veo 3",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_veo_3_replicate,
+    },
+    "generate_video_by_veo_2_replicate": {
+        "display_name": "Veo 2",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_veo_2_replicate,
+    },
+    "generate_video_by_veo_3_1_fast_replicate": {
+        "display_name": "Veo 3.1 Fast",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_veo_3_1_fast_replicate,
+    },
+    "generate_video_by_veo_3_1_replicate": {
+        "display_name": "Veo 3.1",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_veo_3_1_replicate,
+    },
+    # Bytedance Replicate Image Models
+    "generate_image_by_seedream_4_replicate": {
+        "display_name": "Seedream 4",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_seedream_4_replicate,
+    },
+    "generate_image_by_dreamina_3_1_replicate": {
+        "display_name": "Dreamina 3.1",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_dreamina_3_1_replicate,
+    },
+    "generate_image_by_seededit_3_replicate": {
+        "display_name": "Seededit 3.0",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_seededit_3_replicate,
+    },
+    "generate_image_by_bagel_replicate": {
+        "display_name": "Bagel",
+        "type": "image",
+        "provider": "replicate",
+        "tool_function": generate_image_by_bagel_replicate,
+    },
+    # Bytedance Replicate Video Models
+    "generate_video_by_omni_human_1_5_replicate": {
+        "display_name": "Omni Human 1.5",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_omni_human_1_5_replicate,
+    },
+    "generate_video_by_omni_human_replicate": {
+        "display_name": "Omni Human",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_omni_human_replicate,
+    },
+    "generate_video_by_seedance_1_pro_replicate": {
+        "display_name": "Seedance 1 Pro",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_seedance_1_pro_replicate,
+    },
+    "generate_video_by_seedance_1_lite_replicate": {
+        "display_name": "Seedance 1 Lite",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_seedance_1_lite_replicate,
+    },
 }
 
 
@@ -278,6 +444,38 @@ class ToolService:
             }
         except ImportError as e:
             logger.error(f"❌ Failed to register web_search tool: {e}")
+
+        try:
+            self.tools["consult_persuasion_techniques"] = {
+                "provider": "system",
+                "tool_function": consult_persuasion_techniques_tool,
+            }
+        except ImportError as e:
+            logger.error(f"❌ Failed to register consult_persuasion_techniques tool: {e}")
+
+        try:
+            self.tools["generate_sketch_description"] = {
+                "provider": "system",
+                "tool_function": generate_sketch_description_tool,
+            }
+        except ImportError as e:
+            logger.error(f"❌ Failed to register generate_sketch_description tool: {e}")
+
+        try:
+            self.tools["generate_sketch_image"] = {
+                "provider": "system",
+                "tool_function": generate_sketch_image_tool,
+            }
+        except ImportError as e:
+            logger.error(f"❌ Failed to register generate_sketch_image tool: {e}")
+
+        try:
+            self.tools["generate_campaign_concept"] = {
+                "provider": "system",
+                "tool_function": generate_campaign_concept_tool,
+            }
+        except ImportError as e:
+            logger.error(f"❌ Failed to register generate_campaign_concept tool: {e}")
 
     def register_tool(self, tool_id: str, tool_info: ToolInfo):
         """Register a single tool"""

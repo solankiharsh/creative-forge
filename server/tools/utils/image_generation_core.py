@@ -38,6 +38,7 @@ async def generate_image_with_provider(
     prompt: str,
     aspect_ratio: str = "1:1",
     input_images: Optional[list[str]] = None,
+    **kwargs: Any,
 ) -> str:
     """
     Generic image generation function, supports different models and providers
@@ -111,6 +112,7 @@ async def generate_image_with_provider(
             aspect_ratio=aspect_ratio,
             input_images=processed_input_images,
             metadata=metadata,
+            **kwargs,  # Pass through model-specific parameters
         )
         # Handle both old format (4 values) and new format (5 values with URL)
         if len(result) == 5:
@@ -138,23 +140,54 @@ async def generate_image_with_provider(
     
     image_url = image_url_from_orchestration
     if not image_url:
+        # Try to get Supabase URL, but verify file actually exists
         try:
-            image_url = await storage_service.get_public_url(f"canvases/{filename}")
+            # Check if file exists in Supabase before getting URL
+            file_exists = await storage_service.file_exists(f"canvases/{filename}")
+            if file_exists:
+                image_url = await storage_service.get_public_url(f"canvases/{filename}")
+                logger.info(f"✅ File exists in Supabase, using URL: {image_url[:100]}...")
+            else:
+                logger.warning(f"⚠️ File not in Supabase Storage, using local fallback")
+                image_url = f"/api/file/{filename}"
         except Exception as e:
-            logger.warning(f"⚠️ Could not get Supabase URL: {e}")
+            logger.warning(f"⚠️ Could not check/get Supabase URL: {e}")
             image_url = f"/api/file/{filename}"
     
     # Ensure image_url is a string
     if not isinstance(image_url, str):
         image_url = f"/api/file/{filename}"
     
-    # ✅ CRITICAL: Validate and force Supabase URL using utility function
-    image_url = validate_and_force_supabase_url(
-        image_url,
-        filename,
-        storage_service,
-        fallback_to_relative=True
-    )
+    # ✅ CRITICAL: Only validate Supabase URL if file actually exists
+    # Don't construct Supabase URLs for files that don't exist
+    if image_url.startswith("http") and "supabase" in image_url:
+        # Verify file actually exists in Supabase before using the URL
+        try:
+            file_exists = await storage_service.file_exists(f"canvases/{filename}")
+            if file_exists:
+                # File exists, URL is valid - use it
+                logger.info(f"✅ Verified Supabase URL is valid: {image_url[:100]}...")
+            else:
+                # File doesn't exist in Supabase, use local fallback
+                logger.warning(f"⚠️ Supabase URL provided but file doesn't exist, using local fallback: {filename}")
+                image_url = f"/api/file/{filename}"
+        except Exception as e:
+            logger.warning(f"⚠️ Could not verify Supabase URL, using local fallback: {e}")
+            image_url = f"/api/file/{filename}"
+    elif image_url.startswith("/api/file"):
+        # Local URL - use as-is
+        logger.info(f"✅ Using local file URL: {image_url}")
+    else:
+        # Unknown URL format - check if file exists locally, otherwise use local fallback
+        from services.config_service import FILES_DIR
+        import os
+        local_file_path = os.path.join(FILES_DIR, filename)
+        if os.path.exists(local_file_path):
+            logger.info(f"✅ File exists locally, using local URL: /api/file/{filename}")
+            image_url = f"/api/file/{filename}"
+        else:
+            logger.warning(f"⚠️ Unknown URL format and file not found locally, using local fallback: {image_url[:100]}")
+            image_url = f"/api/file/{filename}"
     
     # Save to canvas
     saved_url = await save_image_to_canvas(

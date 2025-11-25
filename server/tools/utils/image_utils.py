@@ -283,7 +283,14 @@ async def process_input_image(
             logger.info(f"Downloading image from URL: {input_image[:100]}...")
             try:
                 import aiohttp
-                async with aiohttp.ClientSession() as session:
+                import ssl
+                # Create SSL context that doesn't verify certificates (for Supabase SSL issues)
+                ssl_context = ssl.create_default_context()
+                ssl_context.check_hostname = False
+                ssl_context.verify_mode = ssl.CERT_NONE
+                
+                connector = aiohttp.TCPConnector(ssl=ssl_context)
+                async with aiohttp.ClientSession(connector=connector) as session:
                     async with session.get(input_image) as response:
                         if response.status == 200:
                             image_data = await response.read()

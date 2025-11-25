@@ -7,6 +7,10 @@ export type ToolCallFunctionName =
   | 'prompt_user_single_choice'
   | 'write_plan'
   | 'web_search'
+  | 'consult_persuasion_techniques'
+  | 'generate_sketch_description'
+  | 'generate_sketch_image'
+  | 'generate_campaign_concept'
   | 'finish'
 
 export type ToolCall = {
