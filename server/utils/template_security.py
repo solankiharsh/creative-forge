@@ -12,6 +12,9 @@ def validate_template_string(template: str, allowed_placeholders: List[str] = No
     """
     Validate that a template string only contains safe placeholders.
     
+    This function implements strict validation to prevent template injection attacks,
+    following security best practices from LangChain's template injection fix.
+    
     Args:
         template: The template string to validate
         allowed_placeholders: List of allowed placeholder names (e.g., ['prompt', 'subject'])
@@ -27,43 +30,56 @@ def validate_template_string(template: str, allowed_placeholders: List[str] = No
     
     # Default allowed placeholders
     if allowed_placeholders is None:
-        allowed_placeholders = ['prompt', 'subject', 'campaign_topic', 'core_benefits', 
+        allowed_placeholders = ['prompt', 'subject', 'user_prompt', 'campaign_topic', 'core_benefits', 
                                'audience', 'proof_elements', 'props_requirements', 
                                'placement', 'allow_symbolic', 'num_concepts']
     
-    # Check for dangerous Python format string patterns
-    # These patterns could allow attribute access or method calls
+    # SECURITY: Check for dangerous Python format string patterns
+    # These patterns could allow attribute access, method calls, or object traversal
+    # Following LangChain's template injection vulnerability fix guidelines
     dangerous_patterns = [
-        r'\{[^}]*\.__[^}]*\}',  # Attribute access like {obj.__class__}
-        r'\{[^}]*\[[^}]*\]\}',  # Indexing like {obj[key]}
+        r'\{[^}]*\.__[^}]*\}',  # Attribute access like {obj.__class__} or {obj.__globals__}
+        r'\{[^}]*\[[^}]*\]\}',  # Indexing like {obj[key]} or {obj[0]}
         r'\{[^}]*\([^}]*\)\}',  # Method calls like {obj.method()}
-        r'\{[^}]*\[[^}]*\]\[[^}]*\]\}',  # Nested indexing
+        r'\{[^}]*\[[^}]*\]\[[^}]*\]\}',  # Nested indexing like {obj[key][nested]}
+        r'\{[^}]*\.__[^}]*\.__[^}]*\}',  # Deep attribute traversal like {obj.__class__.__name__}
+        r'\{[^}]*\.__[^}]*\[[^}]*\]\}',  # Attribute + indexing like {obj.__globals__[os]}
     ]
     
     for pattern in dangerous_patterns:
         if re.search(pattern, template):
-            logger.warning(f"⚠️ Dangerous pattern detected in template: {pattern}")
-            raise ValueError(f"Template contains unsafe pattern: {pattern}")
+            logger.error(f"❌ SECURITY: Dangerous pattern detected in template: {pattern}")
+            raise ValueError(f"Template contains unsafe pattern that could allow code injection: {pattern}")
     
     # Extract all placeholders from the template
-    # Match {placeholder} or {{placeholder}} patterns
+    # Match {placeholder} or {{placeholder}} patterns (single and double braces)
     placeholder_pattern = r'\{\{?([^}]+)\}?\}?'
     found_placeholders = re.findall(placeholder_pattern, template)
     
-    # Validate each placeholder
+    # Validate each placeholder - STRICT validation
     for placeholder in found_placeholders:
-        # Remove any formatting specifiers (e.g., {name:>10})
+        # Remove any formatting specifiers (e.g., {name:>10} or {name!r})
         placeholder_name = placeholder.split(':')[0].split('!')[0].strip()
         
-        # Check if placeholder contains dangerous characters
-        if any(char in placeholder_name for char in ['.', '[', ']', '(', ')', '__']):
-            logger.warning(f"⚠️ Dangerous placeholder detected: {placeholder_name}")
-            raise ValueError(f"Placeholder contains unsafe characters: {placeholder_name}")
+        # SECURITY: Check if placeholder contains dangerous characters
+        # Block: dots (attribute access), brackets (indexing), parentheses (method calls), double underscores (dunder)
+        dangerous_chars = ['.', '[', ']', '(', ')', '__']
+        if any(char in placeholder_name for char in dangerous_chars):
+            logger.error(f"❌ SECURITY: Dangerous placeholder detected: {placeholder_name}")
+            raise ValueError(f"Placeholder contains unsafe characters that could allow object traversal: {placeholder_name}")
+        
+        # SECURITY: Ensure placeholder is a valid Python identifier (simple variable name only)
+        # This prevents complex expressions
+        if not placeholder_name.isidentifier():
+            logger.error(f"❌ SECURITY: Invalid placeholder name (not a valid identifier): {placeholder_name}")
+            raise ValueError(f"Placeholder must be a valid Python identifier: {placeholder_name}")
         
         # Check if placeholder is in allowed list (if provided)
         if allowed_placeholders and placeholder_name not in allowed_placeholders:
-            logger.warning(f"⚠️ Unknown placeholder: {placeholder_name}")
-            # Don't raise error, just log warning - allow custom placeholders but validate them
+            logger.warning(f"⚠️ Unknown placeholder: {placeholder_name} (not in allowed list)")
+            # For security, we should reject unknown placeholders unless explicitly allowed
+            # But we'll allow it with a warning for backward compatibility
+            # In production, consider making this stricter
     
     return True
 

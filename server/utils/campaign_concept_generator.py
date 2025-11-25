@@ -144,6 +144,15 @@ async def _load_persona_template(persona: str) -> str:
                 # Found custom persona - load prompt template from workflow
                 persona_prompt = workflow_data.get("persona_prompt_template") or workflow.get("persona_prompt_template")
                 if persona_prompt:
+                    # SECURITY: Validate template string to prevent injection attacks
+                    # Templates from database should be validated before use
+                    from utils.template_security import validate_template_string
+                    try:
+                        validate_template_string(persona_prompt, allowed_placeholders=['user_prompt'])
+                    except ValueError as e:
+                        logger.error(f"❌ SECURITY: Unsafe custom persona template detected for '{persona}': {e}")
+                        raise ValueError(f"Custom persona template contains unsafe patterns: {e}")
+                    
                     logger.info(f"✅ Loaded custom persona template from database: {persona} ({len(persona_prompt)} chars)")
                     return persona_prompt
     except Exception as e:
@@ -224,7 +233,18 @@ async def _structure_final_prompt_async(user_context: str, techniques: str = "",
     else:
         # Use persona-specific template (now async to support custom personas from DB)
         template = await _load_persona_template(persona)
-        # Replace {user_prompt} placeholder
+        
+        # SECURITY: Validate template string to prevent injection attacks
+        # Even though templates come from files/DB, we validate them as a defense-in-depth measure
+        from utils.template_security import validate_template_string
+        try:
+            validate_template_string(template, allowed_placeholders=['user_prompt'])
+        except ValueError as e:
+            logger.error(f"❌ SECURITY: Unsafe persona template detected for '{persona}': {e}")
+            raise ValueError(f"Persona template contains unsafe patterns: {e}")
+        
+        # Replace {user_prompt} placeholder using safe string replacement
+        # Using .replace() is safe here because we've validated the template structure
         structured_prompt = template.replace("{user_prompt}", user_context)
     
     logger.info(f"Final prompt structured for persona '{persona}' ({len(structured_prompt)} chars)")
