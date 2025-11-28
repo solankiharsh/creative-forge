@@ -96,7 +96,7 @@ async def generate_image_by_google_gemini_2_5_flash(
     return await generate_image_with_provider(
         canvas_id=canvas_id,
         session_id=session_id,
-        provider='gemini',
+        provider='google',
         model='gemini-2.5-flash-image-preview',
         prompt=prompt,
         aspect_ratio=aspect_ratio,

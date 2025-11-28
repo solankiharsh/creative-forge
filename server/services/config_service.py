@@ -61,27 +61,22 @@ DEFAULT_PROVIDERS_CONFIG: AppConfig = {
     'google': {
         'models': {
             # Text models - Gemini 3 Series
-            'gemini-3-pro-preview': {'type': 'text', 'supports_thinking': True, 'max_context': 1000000, 'max_output': 64000},
+            'gemini-3-pro-preview': {'type': 'text', 'supports_thinking': True, 'max_context': 1000000, 'max_output': 64000, 'description': 'Gemini 3 Pro: Our most intelligent model, the best in the world for multimodal understanding, all built on state-of-the-art reasoning.'},
             # Text models - Gemini 2.5 Series
-            'gemini-2.5-flash': {'type': 'text'},
-            'gemini-2.5-pro': {'type': 'text'},
+            'gemini-2.5-flash': {'type': 'text', 'description': 'Gemini 2.5 Flash: Our most balanced model, with a 1 million token context window and more.'},
+            'gemini-2.5-pro': {'type': 'text', 'description': 'Gemini 2.5 Pro: Our powerful reasoning model, which excels at coding and complex reasonings tasks.'},
+            'gemini-2.5-flash-lite': {'type': 'text', 'description': 'Gemini 2.5 Flash-Lite: Our fastest and most cost-efficient multimodal model with great performance for high-frequency tasks.'},
             # Image models
-            'imagen-4.0-generate-preview-06-06': {'type': 'image'},
-            'gemini-2-5-flash-image-preview': {'type': 'image'},
+            'imagen-4.0-generate-preview-06-06': {'type': 'image', 'description': 'Imagen 4: High-fidelity image generation.'},
+            'gemini-2-5-flash-image-preview': {'type': 'image', 'description': 'Gemini 2.5 Flash (Nano Banana): Generate and edit highly contextual images natively.'},
+            'gemini-3-pro-image-preview': {'type': 'image', 'description': 'Gemini 3 Pro (Nano Banana Pro): State-of-the-art image generation and editing model.'},
             # Video models
-            'veo-3.0-generate-preview': {'type': 'video'},
+            'veo-3.0-generate-preview': {'type': 'video', 'description': 'Veo 3.1: Our state-of-the-art video generation model, with native audio.'},
         },
         'url': 'https://generativelanguage.googleapis.com/v1beta',
         'api_key': '',
         'is_custom': True,
         'max_tokens': 8192,
-    },
-    'gemini': {
-        'models': {
-            'gemini-2.0-flash-exp': {'type': 'image', 'supports_input_images': True, 'max_input_images': 3},
-        },
-        'api_key': '',
-        'is_custom': True,
     },
     'anthropic': {
         'models': {

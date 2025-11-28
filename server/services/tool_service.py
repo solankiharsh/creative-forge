@@ -42,6 +42,7 @@ from tools.generate_video_by_freepik_minimax_hailuo_768p import generate_video_b
 from tools.generate_video_by_freepik_minimax_hailuo_1080p import generate_video_by_freepik_minimax_hailuo_1080p
 from tools.generate_image_by_freepik_gemini_2_5_flash import generate_image_by_freepik_gemini_2_5_flash
 from tools.generate_image_by_google_gemini_2_5_flash import generate_image_by_google_gemini_2_5_flash
+from tools.generate_image_by_google_gemini_3_pro import generate_image_by_google_gemini_3_pro
 from tools.generate_video_by_freepik_wan_v2_2_720p import generate_video_by_freepik_wan_v2_2_720p
 from tools.generate_video_by_freepik_wan_v2_2_580p import generate_video_by_freepik_wan_v2_2_580p
 from tools.generate_video_by_freepik_wan_v2_2_480p import generate_video_by_freepik_wan_v2_2_480p
@@ -232,6 +233,12 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "image",
         "provider": "google",
         "tool_function": generate_image_by_google_gemini_2_5_flash,
+    },
+    "generate_image_by_google_gemini_3_pro": {
+        "display_name": "Gemini 3 Pro (Google)",
+        "type": "image",
+        "provider": "google",
+        "tool_function": generate_image_by_google_gemini_3_pro,
     },
     # Wan v2.2 Video
     "generate_video_by_freepik_wan_v2_2_720p": {

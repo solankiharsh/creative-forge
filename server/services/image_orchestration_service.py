@@ -66,7 +66,7 @@ class ImageOrchestrationService:
                 provider_name = 'replicate'
             elif 'openai' in model.lower() or 'gpt' in model.lower():
                 provider_name = 'openai'
-            elif 'google' in model.lower() or 'gemini' in model.lower() or 'imagen' in model.lower():
+            elif 'google' in model.lower() or 'gemini' in model.lower() or 'imagen' in model.lower() or 'nano' in model.lower():
                 provider_name = 'google'
             
             # Stream initial metadata immediately
