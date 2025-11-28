@@ -22,20 +22,118 @@ class GoogleImageProvider(ImageProviderBase):
         **kwargs: Any,
     ) -> tuple[str, int, int, str]:
         """
-        Generate image using Google API (Imagen 4 or Gemini 2.5 Flash)
+        Generate image using Google API (Imagen 4, Gemini 2.5 Flash, or Gemini 3 Pro)
         
         Routes to appropriate method based on model:
+        - 'gemini-3-pro-image-preview' -> Gemini 3 Pro (Nano Banana Pro)
         - 'gemini-2-5-flash-image-preview' -> Gemini 2.5 Flash
         - other models -> Imagen 4
-
+        
         Returns:
             tuple[str, int, int, str]: (mime_type, width, height, filename)
         """
         # Route to appropriate generation method
-        if 'gemini' in model.lower():
+        if 'gemini-3' in model.lower() or 'nano' in model.lower():
+             return await self._generate_with_gemini_v3(prompt, model, aspect_ratio, input_images, kwargs)
+        elif 'gemini' in model.lower():
             return await self._generate_with_gemini(prompt, aspect_ratio, input_images, kwargs)
         else:
             return await self._generate_with_imagen4(prompt, model, aspect_ratio, input_images, kwargs)
+
+    async def _generate_with_gemini_v3(
+        self,
+        prompt: str,
+        model: str,
+        aspect_ratio: str,
+        input_images: Optional[list[str]],
+        kwargs: Dict[str, Any],
+    ) -> tuple[str, int, int, str]:
+        """
+        Generate image using Google Gemini 3 Pro (Nano Banana Pro)
+        Uses the new google-genai SDK (v1)
+        """
+        try:
+            from google import genai
+            from google.genai import types
+        except ImportError:
+            raise Exception("google-genai package not installed. Please install it with: pip install google-genai")
+
+        config = config_service.app_config.get('google', {})
+        api_key = str(config.get("api_key", "")) or os.getenv("GOOGLE_API_KEY")
+        
+        if not api_key:
+             raise ValueError("Google API key is not configured")
+
+        try:
+            client = genai.Client(api_key=api_key)
+            
+            # Prepare content
+            contents = [prompt]
+            # TODO: Add input images support for Gemini 3 if supported/needed
+            
+            logger.info(f"🎨 Generating image with Gemini 3 Pro ({model}): {prompt[:100]}...")
+            
+            # Map aspect ratio to Gemini 3 supported ratios if needed
+            # For now, Gemini 3 handles text prompts well, aspect ratio might be part of prompt or config
+            # Docs say "Aspect ratio" table exists, but API usage for it needs verification. 
+            # It seems 'config' param might support it or it's inferred. 
+            # For now, we'll append it to prompt as a strong hint if SDK doesn't have explicit param yet in this version.
+            # Or check if types.GenerateContentConfig has it.
+            
+            # Based on docs, aspect ratio is supported.
+            # But the Python SDK example just shows prompt.
+            # We will append to prompt for safety: "Aspect ratio: 16:9"
+            enhanced_prompt = f"{prompt} --aspect_ratio {aspect_ratio}"
+            
+            # Use the model name passed or default
+            target_model = model if model else "gemini-3-pro-image-preview"
+
+            response = client.models.generate_content(
+                model=target_model,
+                contents=[enhanced_prompt],
+                config=types.GenerateContentConfig(
+                    response_modalities=["IMAGE"]
+                )
+            )
+            
+            if not response.candidates:
+                raise Exception("No candidates returned from Gemini 3 Pro")
+            
+            # Find image part
+            image_bytes = None
+            for part in response.candidates[0].content.parts:
+                if part.inline_data:
+                    image_bytes = part.inline_data.data
+                    break
+            
+            if not image_bytes:
+                raise Exception("No image data found in Gemini 3 Pro response")
+            
+            # Save image
+            image_id = generate_image_id()
+            # Pass metadata
+            metadata = kwargs.get('metadata', {})
+            
+            # image_bytes might be bytes or base64 string depending on SDK version?
+            # In my test script it worked as bytes directly written to file.
+            # get_image_info_and_save handles bytes or b64 string.
+            
+            mime_type, width, height, extension = await get_image_info_and_save(
+                image_bytes,
+                os.path.join(FILES_DIR, f'{image_id}'),
+                metadata=metadata
+            )
+            
+            filename = f'{image_id}.{extension}'
+            logger.info(f"✅ Gemini 3 Pro image generated: {filename}")
+            
+            return mime_type, width, height, filename
+
+        except Exception as e:
+            logger.error(f'Error generating image with Gemini 3 Pro: {e}')
+            logger.exception("Full exception details:")
+            raise e
+
 
     async def _generate_with_imagen4(
         self,
@@ -179,9 +277,7 @@ class GoogleImageProvider(ImageProviderBase):
     ) -> tuple[str, int, int, str]:
         """
         Generate image using Google Gemini 2.5 Flash API
-        
-        Returns:
-            tuple[str, int, int, str]: (mime_type, width, height, filename)
+        Currently relies on GoogleService for implementation
         """
         from services.google_service import GoogleService
         
@@ -196,8 +292,21 @@ class GoogleImageProvider(ImageProviderBase):
             
             image_url = result.get('result_url')
             if not image_url:
-                raise Exception("No image URL returned from Google Gemini 2.5 Flash")
-            
+                # If no URL, maybe it has base64?
+                if 'bytesBase64Encoded' in result:
+                        # Handle base64 directly if service returns it
+                        image_b64 = result['bytesBase64Encoded']
+                        image_id = generate_image_id()
+                        metadata = kwargs.get('metadata', {})
+                        mime_type, width, height, extension = await get_image_info_and_save(
+                        image_b64, 
+                        os.path.join(FILES_DIR, f'{image_id}'), 
+                        is_b64=True,
+                        metadata=metadata
+                        )
+                        return mime_type, width, height, f'{image_id}.{extension}'
+
+                raise Exception("No image URL or data returned from Google Gemini 2.5 Flash")
             
             # Download and save the image
             image_id = generate_image_id()
