@@ -597,12 +597,12 @@ DEMO_TEMPLATES = [
         "description": "Your friendly 3D asset generator. Simply describe an object, and we'll craft a unique 3D icon for you in our signature red and silver style. Uses our curated 3D assets collection as reference, with option to upload up to 3 additional reference images.",
         "category": "3D Generation",
         "thumbnail": "https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/canvases/s6ui0Myk4z.png",
-        "model": "gemini-2.5-flash-image-preview",
-        "provider": "gemini",
+        "model": "gemini-3-pro-image-preview",
+        "provider": "google",
         "is_public": True,
         "workflow": {
-            "model": "gemini-2.5-flash-image-preview",
-            "provider": "gemini",
+            "model": "gemini-3-pro-image-preview",
+            "provider": "google",
             "prompt_template": "Using the provided 3D assets reference image as style guide, create a minimal, orthographic 3D icon of {prompt}, in a sleek, modern style. Use a palette of vibrant red and polished metallic silver. The object should be isolated on a clean, white background with soft shadows, viewed from an angled perspective.",
             "negative_prompt": "",
             "prompt_placeholder": "Enter object name or concept (e.g., dollar sign, bitcoin symbol, shield, trophy)",
@@ -1070,7 +1070,7 @@ async def apply_template(template_id: str, request: Request):
 async def generate_template_asset(template_id: str, request: Request):
     """
     Generate a single image from template and auto-save to gallery.
-    Supports up to 3 input images for Gemini 2.5 Flash Image.
+    Supports up to 3 input images for Gemini 3 Pro (Nano Banana Pro).
     """
     from services.db_service import db_service
     from tools.utils.image_generation_core import generate_image_with_provider
@@ -1113,7 +1113,7 @@ async def generate_template_asset(template_id: str, request: Request):
     
     # Validate input images (max 3 for Gemini)
     if all_input_images and len(all_input_images) > 3:
-        raise HTTPException(status_code=400, detail="Maximum 3 input images allowed")
+        all_input_images = all_input_images[:3]
     
     # Apply template to format prompt
     workflow = template.get("workflow", {})
@@ -1140,8 +1140,28 @@ async def generate_template_asset(template_id: str, request: Request):
         final_prompt = prompt_template.replace("{prompt}", "").replace("{subject}", "").strip()
     
     # Get model and provider info
-    provider = workflow.get("provider", template.get("provider", "google"))
-    model = workflow.get("model", template.get("model", "imagen-4"))
+    # Default to Gemini 3 Pro (Nano Banana Pro) as requested
+    default_model = "gemini-3-pro-image-preview"
+    default_provider = "google"
+    
+    provider = workflow.get("provider", template.get("provider", default_provider))
+    model = workflow.get("model", template.get("model", default_model))
+    
+    # Force migration from old gemini provider to google provider
+    if provider == 'gemini':
+        provider = 'google'
+        # Default upgrade to v3
+        if model == 'gemini-2.5-flash-image-preview':
+             model = 'gemini-3-pro-image-preview'
+    
+    # Fallback/Override logic
+    if "freepik" in model:
+        provider = "freepik"
+    elif "flux" in model or "recraft" in model or "ideogram" in model:
+        provider = "replicate"
+    elif "imagen" in model or "gemini" in model or "nano" in model:
+        provider = "google"
+        
     aspect_ratio = workflow.get("aspect_ratio", "1:1")
     
     try:
