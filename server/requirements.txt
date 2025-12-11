@@ -1,7 +1,7 @@
 fastapi
 uvicorn[standard]
 anthropic
-mcp
+mcp>=1.23.0
 toml
 pyinstaller
 openai
@@ -43,3 +43,8 @@ python-pptx>=0.6.21
 markdown>=3.4.0
 beautifulsoup4>=4.12.0
 lxml>=4.9.0
+pymupdf>=1.22.5
+pytesseract>=0.3.10
+
+# Security fixes
+urllib3>=2.6.0

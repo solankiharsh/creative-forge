@@ -11,7 +11,6 @@ from ..image_providers.image_base_provider import ImageProviderBase
 from ..image_providers.openai_provider import OpenAIImageProvider
 from ..image_providers.google_provider import GoogleImageProvider
 from ..image_providers.freepik_provider import FreepikImageProvider
-from ..image_providers.gemini_provider import GeminiImageProvider
 from ..image_providers.replicate_provider import ReplicateImageProvider
 
 # from ..image_providers.comfyui_provider import ComfyUIProvider
@@ -24,7 +23,6 @@ IMAGE_PROVIDERS: dict[str, ImageProviderBase] = {
     "openai": OpenAIImageProvider(),
     "google": GoogleImageProvider(),
     "freepik": FreepikImageProvider(),
-    "gemini": GeminiImageProvider(),
     "replicate": ReplicateImageProvider(),
 }
 
