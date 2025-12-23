@@ -636,6 +636,31 @@ DEMO_TEMPLATES = [
         },
     },
     {
+        "id": "gta_style_portrait",
+        "name": "GTA Style Portrait",
+        "description": "Transform your photo into a stylized illustrated portrait in the style of Rockstar Games GTA V promotional art. Semi-realistic digital painting with dramatic lighting and iconic crime drama aesthetic.",
+        "category": "Character Design",
+        "thumbnail": "https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/gta_style_reference.png",
+        "model": "gemini-3-pro-image-preview",
+        "provider": "google",
+        "is_public": True,
+        "workflow": {
+            "model": "gemini-3-pro-image-preview",
+            "provider": "google",
+            "prompt_template": "Transform the user's photo into a stylized illustrated portrait in the style of the provided Rockstar Games GTA V reference image. Create a semi-realistic digital painting with visible brushstroke texture, high contrast lighting with dramatic shadows. Subject posed confidently facing forward at slight angle, intense expression, adjusting collar or with arms crossed. Background: gradient from deep purple to burnt orange with hazy desert rock formations silhouetted. Red smoke/haze accents at bottom. Colour palette: muted earth tones on clothing, saturated purple-red-orange atmosphere, warm highlights on skin, cool shadow tones. Gritty crime drama aesthetic, cinematic composition. Style reference: painted video game key art, not photorealistic. Keep the facial details exactly from the photo.",
+            "negative_prompt": "photorealistic, 3d render, cartoon, anime, low quality, blurry",
+            "prompt_placeholder": "Upload your photo (no text prompt needed - the style will be applied automatically)",
+            "supports_input_images": True,
+            "max_input_images": 1,
+            "preloaded_images": [
+                {
+                    "url": "https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/gta_style_reference.png",
+                    "description": "GTA V promotional art style reference"
+                }
+            ],
+        },
+    },
+    {
         "id": "rednote_poster",
         "name": "Rednote Style Event Poster",
         "description": "A flat-style illustration full of fun and surrealism, with graffiti style and cartoonish feel. Perfect for event posters and promotional materials.",
