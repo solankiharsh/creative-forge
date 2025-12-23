@@ -665,7 +665,7 @@ DEMO_TEMPLATES = [
         "name": "3D Caricature",
         "description": "Transform your photo into a hyper-realistic 3D caricature with oversized head, short body, and dynamic energy. Pixar-style rendering with cartoonish proportions, perfect for fun and expressive character art.",
         "category": "Character Design",
-        "thumbnail": "https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/canvases/Pd1lTXP5Yp.png",
+        "thumbnail": "https://skrdgouyngibtwxbpsmd.supabase.co/storage/v1/object/public/creative-forge-images/3d_caricature_thumbnail.png",
         "model": "gemini-3-pro-image-preview",
         "provider": "google",
         "is_public": True,
