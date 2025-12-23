@@ -67,30 +67,53 @@ class GoogleImageProvider(ImageProviderBase):
         try:
             client = genai.Client(api_key=api_key)
             
-            # Prepare content
-            contents = [prompt]
-            # TODO: Add input images support for Gemini 3 if supported/needed
+            # Prepare content - start with prompt
+            contents = []
+            
+            # ✅ ADD REFERENCE IMAGES SUPPORT
+            if input_images and len(input_images) > 0:
+                logger.info(f"📷 Loading {len(input_images)} reference image(s) for Gemini 3 Pro...")
+                
+                # Load and add each reference image
+                for idx, img_path in enumerate(input_images):
+                    try:
+                        # Handle different image input formats
+                        if img_path.startswith('data:image/'):
+                            # Base64 data URL
+                            mime_type, base64_data = img_path.split(',', 1)
+                            image_data = base64.b64decode(base64_data)
+                        elif img_path.startswith('http://') or img_path.startswith('https://'):
+                            # URL - download it
+                            async with httpx.AsyncClient() as http_client:
+                                response = await http_client.get(img_path)
+                                image_data = response.content
+                        else:
+                            # Local file path
+                            file_path = os.path.join(FILES_DIR, img_path) if not os.path.isabs(img_path) else img_path
+                            with open(file_path, 'rb') as f:
+                                image_data = f.read()
+                        
+                        # Add image to contents using genai.Part
+                        contents.append(types.Part.from_bytes(
+                            data=image_data,
+                            mime_type="image/jpeg"  # Gemini 3 auto-detects format
+                        ))
+                        logger.info(f"   ✅ Loaded reference image {idx + 1}/{len(input_images)}")
+                    except Exception as e:
+                        logger.warning(f"   ⚠️ Failed to load reference image {idx + 1}: {e}")
+            
+            # Add the text prompt
+            contents.append(prompt)
             
             logger.info(f"🎨 Generating image with Gemini 3 Pro ({model}): {prompt[:100]}...")
-            
-            # Map aspect ratio to Gemini 3 supported ratios if needed
-            # For now, Gemini 3 handles text prompts well, aspect ratio might be part of prompt or config
-            # Docs say "Aspect ratio" table exists, but API usage for it needs verification. 
-            # It seems 'config' param might support it or it's inferred. 
-            # For now, we'll append it to prompt as a strong hint if SDK doesn't have explicit param yet in this version.
-            # Or check if types.GenerateContentConfig has it.
-            
-            # Based on docs, aspect ratio is supported.
-            # But the Python SDK example just shows prompt.
-            # We will append to prompt for safety: "Aspect ratio: 16:9"
-            enhanced_prompt = f"{prompt} --aspect_ratio {aspect_ratio}"
+            logger.info(f"   📷 Using {len([c for c in contents if isinstance(c, types.Part)])} reference image(s)")
             
             # Use the model name passed or default
             target_model = model if model else "gemini-3-pro-image-preview"
 
             response = client.models.generate_content(
                 model=target_model,
-                contents=[enhanced_prompt],
+                contents=contents,
                 config=types.GenerateContentConfig(
                     response_modalities=["IMAGE"]
                 )
