@@ -122,6 +122,7 @@
     "mermaid": ">=10.9.4",
     "dompurify": ">=3.2.4",
     "mdast-util-to-hast": ">=13.2.1",
+    "diff": ">=8.0.3",
     "@excalidraw/excalidraw": {
       "nanoid": "^5.0.9"
     },
