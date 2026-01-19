@@ -12,16 +12,57 @@ router = APIRouter(prefix="/api")
 WORKSPACE_ROOT = os.path.join(USER_DATA_DIR, "workspace")
 
 
+def get_safe_path(base_dir: str, user_path: str) -> str:
+    """
+    Safely join a base directory with a user-provided path, preventing path traversal attacks.
+    
+    Args:
+        base_dir: The base directory that the path must stay within
+        user_path: The user-provided relative path
+        
+    Returns:
+        The full path if it's safe
+        
+    Raises:
+        HTTPException: If the path would escape the base directory
+    """
+    # Normalize the base directory to an absolute path
+    base_dir = os.path.abspath(base_dir)
+    
+    # Join and normalize the full path
+    full_path = os.path.normpath(os.path.join(base_dir, user_path))
+    
+    # Ensure the resulting path is within the base directory
+    # Use os.path.commonpath to check if full_path is under base_dir
+    try:
+        common = os.path.commonpath([base_dir, full_path])
+        if common != base_dir:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid path: path traversal detected"
+            )
+    except ValueError:
+        # commonpath raises ValueError if paths are on different drives (Windows)
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid path: path traversal detected"
+        )
+    
+    return full_path
+
+
 @router.post("/update_file")
 async def update_file(request: Request):
     try:
         data = await request.json()
         path = data["path"]
-        full_path = os.path.join(WORKSPACE_ROOT, path)
+        full_path = get_safe_path(WORKSPACE_ROOT, path)
         content = data["content"]
         with open(full_path, "w") as f:
             f.write(content)
         return {"success": True}
+    except HTTPException:
+        raise
     except Exception as e:
         return {"error": str(e), "path": path}
 
@@ -30,7 +71,9 @@ async def update_file(request: Request):
 async def create_file(request: Request):
     data = await request.json()
     rel_dir = data["rel_dir"]
-    path = os.path.join(WORKSPACE_ROOT, rel_dir, 'Untitled.md')
+    # Validate the relative directory path
+    safe_dir = get_safe_path(WORKSPACE_ROOT, rel_dir)
+    path = os.path.join(safe_dir, 'Untitled.md')
     # Split the path into directory, filename, and extension
     dir_name, base_name = os.path.split(path)
     name, ext = os.path.splitext(base_name)
@@ -53,7 +96,9 @@ async def create_file(request: Request):
 async def delete_file(request: Request):
     data = await request.json()
     path = data["path"]
-    os.remove(path)
+    # Validate the path is within workspace
+    full_path = get_safe_path(WORKSPACE_ROOT, path)
+    os.remove(full_path)
     return {"success": True}
 
 
@@ -62,14 +107,24 @@ async def rename_file(request: Request):
     try:
         data = await request.json()
         old_path = data["old_path"]
-        old_path = os.path.join(WORKSPACE_ROOT, old_path)
+        old_path = get_safe_path(WORKSPACE_ROOT, old_path)
         new_title = data["new_title"]
+        # Validate new_title doesn't contain path separators or traversal sequences
+        if os.path.sep in new_title or '/' in new_title or '..' in new_title:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid filename: path separators or traversal sequences not allowed"
+            )
         if os.path.exists(old_path):
             new_path = os.path.join(os.path.dirname(old_path), new_title)
+            # Double-check the new path is still within workspace
+            get_safe_path(WORKSPACE_ROOT, os.path.relpath(new_path, WORKSPACE_ROOT))
             os.rename(old_path, new_path)
             return {"success": True, "path": new_path}
         else:
             return {"error": f"File {old_path} does not exist", "path": old_path}
+    except HTTPException:
+        raise
     except Exception as e:
         traceback.print_exc()
         return {"error": str(e)}
@@ -80,13 +135,15 @@ async def read_file(request: Request):
     try:
         data = await request.json()
         path = data["path"]
-        full_path = os.path.join(WORKSPACE_ROOT, path)
+        full_path = get_safe_path(WORKSPACE_ROOT, path)
         if os.path.exists(full_path):
             with open(full_path, "r") as f:
                 content = f.read()
                 return {"content": content}
         else:
             return {"error": f"File {path} does not exist", "path": path}
+    except HTTPException:
+        raise
     except Exception as e:
         return {"error": str(e), "path": path}
 
@@ -94,7 +151,7 @@ async def read_file(request: Request):
 @router.get("/list_files_in_dir")
 async def list_files_in_dir(rel_path: str):
     try:
-        full_path = os.path.join(WORKSPACE_ROOT, rel_path)
+        full_path = get_safe_path(WORKSPACE_ROOT, rel_path)
         files = os.listdir(full_path)
         file_nodes = []
         for file in files:
