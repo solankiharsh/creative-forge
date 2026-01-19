@@ -16,6 +16,40 @@ def generate_image_id() -> str:
     return generate(size=10)
 
 
+def get_safe_file_path(base_dir: str, user_path: str) -> str:
+    """
+    Safely join a base directory with a user-provided path, preventing path traversal attacks.
+    
+    Args:
+        base_dir: The base directory that the path must stay within
+        user_path: The user-provided relative path
+        
+    Returns:
+        The full path if it's safe
+        
+    Raises:
+        ValueError: If the path would escape the base directory
+    """
+    # Normalize the base directory to an absolute path
+    base_dir = os.path.abspath(base_dir)
+    
+    # Join and normalize the full path
+    full_path = os.path.normpath(os.path.join(base_dir, user_path))
+    
+    # Ensure the resulting path is within the base directory
+    try:
+        common = os.path.commonpath([base_dir, full_path])
+        if common != base_dir:
+            raise ValueError(f"Invalid path: path traversal detected in '{user_path}'")
+    except ValueError as e:
+        if "path traversal" in str(e):
+            raise
+        # commonpath raises ValueError if paths are on different drives (Windows)
+        raise ValueError(f"Invalid path: path traversal detected in '{user_path}'")
+    
+    return full_path
+
+
 def read_png_file(path: str) -> bytes:
     """
     Read a PNG image from disk and return the raw binary data.
@@ -359,20 +393,30 @@ async def process_input_image(
                 logger.warning(f"⚠️ Failed to look up file_id in canvas: {e}")
                 # Continue to try as local file path
         
-        # Try the input as-is first (file path)
-        full_path = os.path.join(FILES_DIR, input_image)
+        # Try the input as-is first (file path) - use safe path to prevent traversal
+        try:
+            full_path = get_safe_file_path(FILES_DIR, input_image)
+        except ValueError as e:
+            logger.error(f"Path traversal attempt detected: {e}")
+            return None
         
         # If file doesn't exist and has no extension, try adding .png
         if not os.path.exists(full_path) and '.' not in input_image:
-            full_path = os.path.join(FILES_DIR, f"{input_image}.png")
+            try:
+                full_path = get_safe_file_path(FILES_DIR, f"{input_image}.png")
+            except ValueError:
+                pass  # Keep original full_path
         
         # If still doesn't exist, try other common extensions
         if not os.path.exists(full_path):
             for ext in ['.jpg', '.jpeg', '.webp']:
-                test_path = os.path.join(FILES_DIR, f"{input_image}{ext}")
-                if os.path.exists(test_path):
-                    full_path = test_path
-                    break
+                try:
+                    test_path = get_safe_file_path(FILES_DIR, f"{input_image}{ext}")
+                    if os.path.exists(test_path):
+                        full_path = test_path
+                        break
+                except ValueError:
+                    continue  # Skip invalid paths
         
         if not os.path.exists(full_path):
             logger.warning(f"Warning: Image file not found: {full_path}")
