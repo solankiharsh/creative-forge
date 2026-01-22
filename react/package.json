@@ -123,6 +123,7 @@
     "dompurify": ">=3.2.4",
     "mdast-util-to-hast": ">=13.2.1",
     "diff": ">=8.0.3",
+    "seroval": ">=1.4.1",
     "@excalidraw/excalidraw": {
       "nanoid": "^5.0.9"
     },
