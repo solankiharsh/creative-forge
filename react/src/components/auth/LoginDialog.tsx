@@ -95,6 +95,11 @@ export function LoginDialog({ onClose, onSwitchToSignup }: LoginDialogProps) {
                 </button>
             </form>
 
+            {/* SSO Note */}
+            <p className="mt-4 text-xs text-gray-400 text-center">
+                Deriv employees: Access via Aditude for automatic sign-in
+            </p>
+
             {/* Sign Up Link */}
             <div className="mt-6 text-center">
                 <p className="text-sm text-gray-600">
