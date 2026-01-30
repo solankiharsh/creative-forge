@@ -1,5 +1,19 @@
 import { LLMConfig } from '@/types/types'
 
+/**
+ * Get the API base URL for backend requests
+ * In development, this is typically the same origin
+ * In production, it could be a different URL
+ */
+export function getApiBaseUrl(): string {
+  // Check for explicit API URL in environment
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL
+  }
+  // Default to same origin (relative URLs)
+  return ''
+}
+
 export async function getConfigExists(): Promise<{ exists: boolean }> {
   const response = await fetch('/api/config/exists')
   return await response.json()

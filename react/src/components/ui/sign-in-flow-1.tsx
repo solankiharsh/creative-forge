@@ -786,7 +786,13 @@ export const SignInPage = ({ className }: SignInPageProps) => {
                                                     </button>
                                                 </div>
                                             </form>
+
                                         </div>
+
+                                        {/* SSO Note */}
+                                        <p className="text-xs text-white/30 text-center pt-2">
+                                            Deriv employees: Access via Aditude for automatic sign-in
+                                        </p>
 
                                         <p className="text-xs text-white/40 pt-10">
                                             By signing up, you agree to our{" "}

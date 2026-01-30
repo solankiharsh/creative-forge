@@ -16,6 +16,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as TemplateNewRouteImport } from './routes/template.new'
 import { Route as TemplateIdRouteImport } from './routes/template.$id'
 import { Route as CanvasIdRouteImport } from './routes/canvas.$id'
+import { Route as AuthSsoRouteImport } from './routes/auth.sso'
 import { Route as CanvasSharedShareIdRouteImport } from './routes/canvas.shared.$shareId'
 
 const TemplatesRoute = TemplatesRouteImport.update({
@@ -53,6 +54,11 @@ const CanvasIdRoute = CanvasIdRouteImport.update({
   path: '/canvas/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthSsoRoute = AuthSsoRouteImport.update({
+  id: '/sso',
+  path: '/sso',
+  getParentRoute: () => AuthRoute,
+} as any)
 const CanvasSharedShareIdRoute = CanvasSharedShareIdRouteImport.update({
   id: '/canvas/shared/$shareId',
   path: '/canvas/shared/$shareId',
@@ -62,8 +68,9 @@ const CanvasSharedShareIdRoute = CanvasSharedShareIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/templates': typeof TemplatesRoute
+  '/auth/sso': typeof AuthSsoRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
   '/template/new': typeof TemplateNewRoute
@@ -72,8 +79,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/templates': typeof TemplatesRoute
+  '/auth/sso': typeof AuthSsoRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
   '/template/new': typeof TemplateNewRoute
@@ -83,8 +91,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/templates': typeof TemplatesRoute
+  '/auth/sso': typeof AuthSsoRoute
   '/canvas/$id': typeof CanvasIdRoute
   '/template/$id': typeof TemplateIdRoute
   '/template/new': typeof TemplateNewRoute
@@ -97,6 +106,7 @@ export interface FileRouteTypes {
     | '/assets'
     | '/auth'
     | '/templates'
+    | '/auth/sso'
     | '/canvas/$id'
     | '/template/$id'
     | '/template/new'
@@ -107,6 +117,7 @@ export interface FileRouteTypes {
     | '/assets'
     | '/auth'
     | '/templates'
+    | '/auth/sso'
     | '/canvas/$id'
     | '/template/$id'
     | '/template/new'
@@ -117,6 +128,7 @@ export interface FileRouteTypes {
     | '/assets'
     | '/auth'
     | '/templates'
+    | '/auth/sso'
     | '/canvas/$id'
     | '/template/$id'
     | '/template/new'
@@ -126,7 +138,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AssetsRoute: typeof AssetsRoute
-  AuthRoute: typeof AuthRoute
+  AuthRoute: typeof AuthRouteWithChildren
   TemplatesRoute: typeof TemplatesRoute
   CanvasIdRoute: typeof CanvasIdRoute
   TemplateIdRoute: typeof TemplateIdRoute
@@ -185,6 +197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CanvasIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/sso': {
+      id: '/auth/sso'
+      path: '/sso'
+      fullPath: '/auth/sso'
+      preLoaderRoute: typeof AuthSsoRouteImport
+      parentRoute: typeof AuthRoute
+    }
     '/canvas/shared/$shareId': {
       id: '/canvas/shared/$shareId'
       path: '/canvas/shared/$shareId'
@@ -195,10 +214,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthRouteChildren {
+  AuthSsoRoute: typeof AuthSsoRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthSsoRoute: AuthSsoRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AssetsRoute: AssetsRoute,
-  AuthRoute: AuthRoute,
+  AuthRoute: AuthRouteWithChildren,
   TemplatesRoute: TemplatesRoute,
   CanvasIdRoute: CanvasIdRoute,
   TemplateIdRoute: TemplateIdRoute,
