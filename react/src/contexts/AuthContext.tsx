@@ -4,12 +4,64 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { getUser, getSession } from '../api/auth'
 import { logger } from '../lib/logger'
 
+// SSO Session types and helpers (shared with auth.sso.tsx)
+const SSO_SESSION_KEY = 'creative_forge_sso_session'
+
+interface SSOSession {
+    email: string
+    name: string
+    source: 'aditude'
+    createdAt: number
+    expiresAt: number
+}
+
+function getSSOSession(): SSOSession | null {
+    try {
+        const stored = localStorage.getItem(SSO_SESSION_KEY)
+        if (!stored) return null
+
+        const session: SSOSession = JSON.parse(stored)
+
+        // Check if session is expired
+        if (Date.now() > session.expiresAt) {
+            localStorage.removeItem(SSO_SESSION_KEY)
+            return null
+        }
+
+        return session
+    } catch {
+        return null
+    }
+}
+
+function clearSSOSession(): void {
+    localStorage.removeItem(SSO_SESSION_KEY)
+}
+
+/**
+ * Create a mock Supabase User from SSO session
+ */
+function createUserFromSSO(ssoSession: SSOSession): User {
+    return {
+        id: `sso_${ssoSession.email}`,
+        email: ssoSession.email,
+        app_metadata: {},
+        user_metadata: {
+            full_name: ssoSession.name,
+            sso_source: ssoSession.source,
+        },
+        aud: 'authenticated',
+        created_at: new Date(ssoSession.createdAt).toISOString(),
+    } as User
+}
+
 interface AuthContextType {
     user: User | null
     session: Session | null
     loading: boolean
     signOut: () => Promise<void>
     refreshAuth: () => Promise<void>
+    isSSO: boolean // Flag to indicate if user is authenticated via SSO
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -18,12 +70,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null)
     const [session, setSession] = useState<Session | null>(null)
     const [loading, setLoading] = useState(true)
+    const [isSSO, setIsSSO] = useState(false)
 
     const refreshAuth = async () => {
         try {
             setLoading(true)
             console.log('🔄 AuthContext: Starting auth refresh...')
 
+            // First check for SSO session
+            const ssoSession = getSSOSession()
+            if (ssoSession) {
+                console.log('🔄 AuthContext: Found SSO session for:', ssoSession.email)
+                const ssoUser = createUserFromSSO(ssoSession)
+                setUser(ssoUser)
+                setSession(null) // No Supabase session for SSO
+                setIsSSO(true)
+                logger.setUser(ssoUser.id)
+                logger.logSessionStart()
+                setLoading(false)
+                return
+            }
+
+            // Fall back to Supabase auth
             const { user: currentUser } = await getUser()
             const { session: currentSession } = await getSession()
 
@@ -34,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
             setUser(currentUser)
             setSession(currentSession)
+            setIsSSO(false)
 
             // Update logger with user info
             if (currentUser) {
@@ -44,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error('❌ AuthContext: Error refreshing auth:', error)
             setUser(null)
             setSession(null)
+            setIsSSO(false)
             logger.setUser(null)
         } finally {
             console.log('🔄 AuthContext: Setting loading to false')
@@ -54,6 +124,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const handleSignOut = async () => {
         console.log('🔴 [1] Attempting to sign out...')
         console.log('🔴 [2] Supabase configured:', isSupabaseConfigured)
+        console.log('🔴 [2b] Is SSO session:', isSSO)
+
+        // Clear SSO session if present
+        if (isSSO) {
+            console.log('🔴 [3] Clearing SSO session...')
+            clearSSOSession()
+            setUser(null)
+            setSession(null)
+            setIsSSO(false)
+            logger.logLogout()
+            logger.setUser(null)
+            console.log('✅ SSO session cleared')
+            return
+        }
 
         if (!isSupabaseConfigured) {
             console.warn('⚠️ Supabase not configured - cannot sign out')
@@ -89,6 +173,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.log('🔴 [7] Clearing user and session state...')
             setUser(null)
             setSession(null)
+            setIsSSO(false)
+
+            // Clear SSO session as well
+            clearSSOSession()
 
             // Manually clear localStorage
             console.log('🔴 [11] Clearing localStorage...')
@@ -113,30 +201,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.log('🔄 AuthContext: Initializing auth...')
         console.log('🔄 AuthContext: Supabase configured:', isSupabaseConfigured)
 
-        // Only initialize auth if Supabase is configured
-        if (!isSupabaseConfigured) {
-            console.warn('⚠️ Supabase not configured - skipping auth initialization')
-            setLoading(false)
-            setUser(null)
-            setSession(null)
-            return
-        }
-
         // Add timeout to prevent infinite loading
         const timeoutId = setTimeout(() => {
             console.warn('⚠️ AuthContext: Auth initialization timeout - forcing loading to false')
             setLoading(false)
         }, 10000) // 10 second timeout
 
-        // Check active session on mount
+        // Check for SSO session first
+        const ssoSession = getSSOSession()
+        if (ssoSession) {
+            console.log('🔄 AuthContext: Found SSO session, using it')
+            const ssoUser = createUserFromSSO(ssoSession)
+            setUser(ssoUser)
+            setSession(null)
+            setIsSSO(true)
+            setLoading(false)
+            clearTimeout(timeoutId)
+            logger.setUser(ssoUser.id)
+            return
+        }
+
+        // Only initialize Supabase auth if configured
+        if (!isSupabaseConfigured) {
+            console.warn('⚠️ Supabase not configured - skipping Supabase auth initialization')
+            setLoading(false)
+            setUser(null)
+            setSession(null)
+            return
+        }
+
+        // Check active Supabase session on mount
         refreshAuth().finally(() => {
             clearTimeout(timeoutId)
         })
 
-        // Listen for auth state changes
+        // Listen for auth state changes from Supabase
         const { data: authListener } = supabase.auth.onAuthStateChange(
             async (event, currentSession) => {
                 console.log('🔄 AuthContext: Auth state changed:', event)
+
+                // Don't override SSO session with Supabase events
+                if (isSSO) {
+                    console.log('🔄 AuthContext: Ignoring Supabase event, SSO session active')
+                    return
+                }
+
                 setSession(currentSession)
                 setUser(currentSession?.user ?? null)
                 setLoading(false)
@@ -161,9 +270,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
         )
 
+        // Listen for SSO session changes (from auth.sso.tsx)
+        const handleSSOChange = (event: CustomEvent<SSOSession | null>) => {
+            console.log('🔄 AuthContext: SSO session changed:', event.detail)
+            if (event.detail) {
+                const ssoUser = createUserFromSSO(event.detail)
+                setUser(ssoUser)
+                setSession(null)
+                setIsSSO(true)
+                logger.setUser(ssoUser.id)
+            } else {
+                // SSO session cleared, check for Supabase session
+                setIsSSO(false)
+                refreshAuth()
+            }
+        }
+
+        window.addEventListener('sso-session-changed', handleSSOChange as EventListener)
+
         return () => {
             clearTimeout(timeoutId)
             authListener?.subscription.unsubscribe()
+            window.removeEventListener('sso-session-changed', handleSSOChange as EventListener)
         }
     }, [])
 
@@ -175,6 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 loading,
                 signOut: handleSignOut,
                 refreshAuth,
+                isSSO,
             }}
         >
             {children}

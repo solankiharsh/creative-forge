@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useSearch } from '@tanstack/react-router'
+import { createFileRoute, useNavigate, useSearch, Outlet, useMatch } from '@tanstack/react-router'
 import { SignInPage } from '@/components/ui/sign-in-flow-1'
 import { useAuth } from '@/contexts/AuthContext'
 import { useEffect } from 'react'
@@ -16,6 +16,15 @@ function AuthPage() {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   const { mode } = useSearch({ from: '/auth' })
+
+  // Check if we're on a child route (like /auth/sso)
+  const ssoMatch = useMatch({ from: '/auth/sso', shouldThrow: false })
+  const isChildRoute = !!ssoMatch
+
+  // If on a child route, render the Outlet (child component)
+  if (isChildRoute) {
+    return <Outlet />
+  }
 
   useEffect(() => {
     // If user is already authenticated, redirect to home
