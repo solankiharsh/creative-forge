@@ -133,13 +133,18 @@ CREATE INDEX IF NOT EXISTS idx_user_templates_category
 -- Triggers for updated_at
 -- ============================================================================
 
+-- SECURITY: Set search_path to prevent search_path injection attacks
 CREATE OR REPLACE FUNCTION update_updated_at_column()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
 BEGIN
     NEW.updated_at = NOW();
     RETURN NEW;
 END;
-$$ language 'plpgsql';
+$$;
 
 CREATE TRIGGER update_canvases_updated_at 
     BEFORE UPDATE ON canvases 
@@ -162,17 +167,49 @@ CREATE TRIGGER update_user_templates_updated_at
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================================================
--- Row Level Security (Optional - enable if using Supabase Auth)
+-- Row Level Security (REQUIRED for security)
 -- ============================================================================
+-- RLS protects data from unauthorized access via the anon key.
+-- The backend uses service_role key which bypasses RLS.
 
--- Uncomment these if you want to enable RLS
--- ALTER TABLE canvases ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE chat_sessions ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE user_templates ENABLE ROW LEVEL SECURITY;
+-- Enable RLS on all tables
+ALTER TABLE db_version ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canvases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE comfy_workflows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE template_assets ENABLE ROW LEVEL SECURITY;
 
--- Example policy (allow all for now - restrict later based on auth.uid())
--- CREATE POLICY "Allow all operations" ON canvases FOR ALL USING (true);
+-- RLS Policies
+-- NOTE: service_role bypasses RLS by design, so no explicit policies needed for backend.
+-- We define policies for anon access: allow for public features, deny for private tables.
+
+-- Public read access to shared canvases (for share feature)
+CREATE POLICY "Public read access to shared canvases"
+ON canvases FOR SELECT TO anon
+USING (is_public = true AND share_id IS NOT NULL);
+
+-- Public read access to public templates (for template gallery)
+CREATE POLICY "Public read access to public templates"
+ON user_templates FOR SELECT TO anon
+USING (is_public = true);
+
+-- Deny anonymous access to private tables (satisfies rls_enabled_no_policy linter)
+CREATE POLICY "Deny anonymous access to chat_messages"
+ON chat_messages FOR SELECT TO anon USING (false);
+
+CREATE POLICY "Deny anonymous access to chat_sessions"
+ON chat_sessions FOR SELECT TO anon USING (false);
+
+CREATE POLICY "Deny anonymous access to comfy_workflows"
+ON comfy_workflows FOR SELECT TO anon USING (false);
+
+CREATE POLICY "Deny anonymous access to db_version"
+ON db_version FOR SELECT TO anon USING (false);
+
+CREATE POLICY "Deny anonymous access to template_assets"
+ON template_assets FOR SELECT TO anon USING (false);
 
 -- ============================================================================
 -- Summary
