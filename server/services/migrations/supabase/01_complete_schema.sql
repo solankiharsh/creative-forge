@@ -237,29 +237,67 @@ ORDER BY updated_at DESC
 LIMIT 100;
 
 -- ============================================================================
--- Row Level Security (RLS) Setup (Optional but recommended)
+-- Row Level Security (RLS) Setup
 -- ============================================================================
+-- RLS is REQUIRED for security. The backend uses service_role key which
+-- bypasses RLS, while anonymous access is restricted.
 
--- Enable RLS on tables (uncomment when you add authentication)
--- ALTER TABLE canvases ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE chat_sessions ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE user_templates ENABLE ROW LEVEL SECURITY;
+-- Enable RLS on all tables
+ALTER TABLE db_version ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canvases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE comfy_workflows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE template_assets ENABLE ROW LEVEL SECURITY;
 
--- Example policy: Allow all operations for now (update this later)
--- CREATE POLICY "Allow all operations" ON canvases FOR ALL USING (true);
+-- RLS Policies
+-- NOTE: service_role bypasses RLS by design, so no explicit policies needed for backend.
+-- We define policies for anon access: allow for public features, deny for private tables.
+
+-- Public read access to shared canvases (for share feature)
+CREATE POLICY "Public read access to shared canvases"
+ON canvases FOR SELECT TO anon
+USING (is_public = true AND share_id IS NOT NULL);
+
+-- Public read access to public templates (for template gallery)
+CREATE POLICY "Public read access to public templates"
+ON user_templates FOR SELECT TO anon
+USING (is_public = true);
+
+-- Deny anonymous access to private tables (satisfies rls_enabled_no_policy linter)
+CREATE POLICY "Deny anonymous access to chat_messages"
+ON chat_messages FOR SELECT TO anon USING (false);
+
+CREATE POLICY "Deny anonymous access to chat_sessions"
+ON chat_sessions FOR SELECT TO anon USING (false);
+
+CREATE POLICY "Deny anonymous access to comfy_workflows"
+ON comfy_workflows FOR SELECT TO anon USING (false);
+
+CREATE POLICY "Deny anonymous access to db_version"
+ON db_version FOR SELECT TO anon USING (false);
+
+CREATE POLICY "Deny anonymous access to template_assets"
+ON template_assets FOR SELECT TO anon USING (false);
 
 -- ============================================================================
 -- Triggers for updated_at
 -- ============================================================================
 
 -- Create a function to update updated_at timestamp
+-- SECURITY: Set search_path to prevent search_path injection attacks
 CREATE OR REPLACE FUNCTION update_updated_at_column()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
 BEGIN
     NEW.updated_at = NOW();
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 -- Apply trigger to all tables with updated_at
 CREATE TRIGGER update_canvases_updated_at

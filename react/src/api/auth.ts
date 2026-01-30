@@ -111,3 +111,15 @@ export async function signInWithOAuth(provider: 'google' | 'github' | 'gitlab'):
     })
     return { error }
 }
+
+/**
+ * NOTE: Okta SSO is handled via the /auth/sso route when coming from Aditude.
+ * Users don't need to click an Okta button - they're automatically authenticated
+ * when they click "Creative Forge" in Aditude's sidebar.
+ * 
+ * The SSO flow:
+ * 1. User is authenticated in Aditude (via Okta)
+ * 2. User clicks "Creative Forge" in Aditude sidebar
+ * 3. Aditude redirects to /auth/sso with user info
+ * 4. Creative Forge creates a local session (no Supabase auth needed)
+ */
