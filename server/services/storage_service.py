@@ -41,8 +41,9 @@ class SupabaseStorageService:
             # Don't raise an exception, just log a warning and continue
             self.supabase_url = None
             self.supabase_key = None
-        
-        self.storage_url = f"{self.supabase_url}/storage/v1"
+            self.storage_url = None
+        else:
+            self.storage_url = f"{self.supabase_url}/storage/v1"
         
         # Log which key type is being used (for debugging)
         key_type = "service_role" if os.getenv('SUPABASE_SERVICE_ROLE_KEY') else "anon"
@@ -84,6 +85,13 @@ class SupabaseStorageService:
         Returns:
             Public URL of uploaded file
         """
+        # Check if Supabase is configured
+        if not self.storage_url:
+            # Supabase not configured - return local URL
+            filename = os.path.basename(file_path)
+            logger.info(f"⚠️ Supabase not configured, using local storage: /api/file/{filename}")
+            return f"/api/file/{filename}"
+        
         # Add directory prefix if specified and not already in path
         if directory and '/' not in file_path:
             file_path = self.get_full_path(file_path, directory)
@@ -131,15 +139,20 @@ class SupabaseStorageService:
         Returns:
             Public URL (Supabase Storage URL preferred, CDN URL as fallback, or local file service URL)
         """
-        # ✅ CRITICAL FIX: Check if file exists in Supabase FIRST
-        # This ensures we always return Supabase URL if file is available
-        file_exists_in_supabase = await self.file_exists(file_path)
-        
-        if file_exists_in_supabase:
-            # File exists in Supabase - return Supabase URL (this is what we want!)
-            supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
-            logger.debug(f"✅ File exists in Supabase, returning Supabase URL: {supabase_url[:100]}...")
-            return supabase_url
+        # Check if Supabase is configured
+        if not self.storage_url:
+            # Supabase not configured - skip Supabase check and use local file
+            logger.debug(f"⚠️ Supabase not configured, using local file: {file_path}")
+        else:
+            # ✅ CRITICAL FIX: Check if file exists in Supabase FIRST
+            # This ensures we always return Supabase URL if file is available
+            file_exists_in_supabase = await self.file_exists(file_path)
+            
+            if file_exists_in_supabase:
+                # File exists in Supabase - return Supabase URL (this is what we want!)
+                supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
+                logger.debug(f"✅ File exists in Supabase, returning Supabase URL: {supabase_url[:100]}...")
+                return supabase_url
         
         # File doesn't exist in Supabase - check for CDN URL as fallback
         try:
@@ -191,11 +204,16 @@ class SupabaseStorageService:
             logger.debug(f"🌐 File exists locally but not in Supabase, returning local URL: /api/file/{filename}")
             return f"/api/file/{filename}"
         else:
-            # File doesn't exist anywhere - still return Supabase URL format for consistency
-            # But this should rarely happen as files are saved locally first
-            supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
-            logger.warning(f"⚠️ File not found locally or in Supabase, returning Supabase URL format: {supabase_url[:100]}...")
-            return supabase_url
+            # File doesn't exist anywhere
+            if self.storage_url:
+                # Supabase is configured - return Supabase URL format for consistency
+                supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
+                logger.warning(f"⚠️ File not found locally or in Supabase, returning Supabase URL format: {supabase_url[:100]}...")
+                return supabase_url
+            else:
+                # Supabase not configured - return local URL format anyway
+                logger.warning(f"⚠️ File not found locally and Supabase not configured, returning local URL format: /api/file/{filename}")
+                return f"/api/file/{filename}"
     
     async def _migrate_cdn_image_async(
         self,
@@ -283,6 +301,12 @@ class SupabaseStorageService:
         Returns:
             Signed URL
         """
+        if not self.storage_url:
+            # Supabase not configured - return local URL
+            filename = os.path.basename(file_path)
+            logger.warning(f"⚠️ Supabase not configured, returning local URL: /api/file/{filename}")
+            return f"/api/file/{filename}"
+            
         try:
             url = f"{self.storage_url}/object/sign/{self.bucket_name}/{file_path}"
             
@@ -322,6 +346,10 @@ class SupabaseStorageService:
         Returns:
             True if deleted successfully
         """
+        if not self.storage_url:
+            logger.warning(f"⚠️ Supabase not configured, cannot delete file: {file_path}")
+            return False
+            
         try:
             url = f"{self.storage_url}/object/{self.bucket_name}/{file_path}"
             
@@ -356,6 +384,10 @@ class SupabaseStorageService:
         Returns:
             List of file objects
         """
+        if not self.storage_url:
+            logger.warning(f"⚠️ Supabase not configured, cannot list files")
+            return []
+            
         try:
             url = f"{self.storage_url}/object/list/{self.bucket_name}"
             
@@ -402,6 +434,10 @@ class SupabaseStorageService:
         Returns:
             True if file exists
         """
+        # Check if Supabase is configured
+        if not self.storage_url:
+            return False
+            
         try:
             # Try to get file info
             url = f"{self.storage_url}/object/info/{self.bucket_name}/{file_path}"
@@ -429,6 +465,10 @@ class SupabaseStorageService:
         Returns:
             True if moved successfully
         """
+        if not self.storage_url:
+            logger.warning(f"⚠️ Supabase not configured, cannot move file: {from_path}")
+            return False
+            
         try:
             url = f"{self.storage_url}/object/move"
             

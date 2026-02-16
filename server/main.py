@@ -52,6 +52,8 @@ from routers import (
     image_manipulation_router,
     gallery_router,
     auth_router,
+    minimax_router,
+    image_generation_api_router,
 )
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -197,6 +199,8 @@ app.include_router(internal_tools_router.router)
 app.include_router(image_manipulation_router.router)
 app.include_router(gallery_router.router)
 app.include_router(auth_router.router)
+app.include_router(minimax_router.router)
+app.include_router(image_generation_api_router.router)
 
 
 # Add serve_file endpoint at root /api level for frontend compatibility

@@ -162,9 +162,11 @@ class VideoProcessor(MediaProcessor):
         try:
             # Check if source is a local file path
             if os.path.exists(source) and os.path.isfile(source):
-                # Source is a local file - use it directly
-                video_path = source
-                logger.info(f"📹 Using local video file: {video_path}")
+                # Source is a local file - move/rename it to output path to avoid duplication
+                video_path = f"{output_path}.mp4"
+                logger.info(f"📹 Moving local video file: {source} -> {video_path}")
+                import shutil
+                shutil.move(source, video_path)
             elif source.startswith('/api/file/'):
                 # Relative URL - construct full path from FILES_DIR
                 filename = source.replace('/api/file/', '')
@@ -197,14 +199,19 @@ class VideoProcessor(MediaProcessor):
                 video_stream = next((s for s in video_info['streams'] if s['codec_type'] == 'video'), None)
                 
                 if video_stream:
-                    width = int(video_stream.get('width', 320))
-                    height = int(video_stream.get('height', 180))
+                    width = int(video_stream.get('width', 1280))
+                    height = int(video_stream.get('height', 720))
                 else:
-                    width, height = 320, 180
+                    width, height = 1280, 720
                     
-            except (subprocess.CalledProcessError, KeyError, ValueError):
-                # Fallback to default dimensions if ffprobe fails
-                width, height = 320, 180
+            except FileNotFoundError:
+                # ffprobe not installed - use default HD dimensions
+                logger.warning("⚠️ ffprobe not found. Using default video dimensions (1280x720). Install FFmpeg for accurate metadata extraction.")
+                width, height = 1280, 720
+            except (subprocess.CalledProcessError, KeyError, ValueError, json.JSONDecodeError) as e:
+                # Fallback to default dimensions if ffprobe fails for any other reason
+                logger.warning(f"⚠️ ffprobe failed to extract metadata: {e}. Using default dimensions (1280x720)")
+                width, height = 1280, 720
             
             return "video/mp4", width, height, "mp4"
             

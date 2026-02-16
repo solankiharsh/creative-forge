@@ -150,7 +150,21 @@ class ReplicateVideoProvider(VideoProviderBase, provider_name="replicate"):
             input_params["resolution"] = mapped_resolution
             
             # Handle model-specific parameters
-            if "veo-3.1" in model.lower() and "fast" not in model.lower():
+            # Handle Minimax models
+            if "minimax" in model.lower():
+                # Minimax/video-01 supports prompt and prompt_optimizer
+                input_params["prompt"] = prompt
+                
+                # Add prompt_optimizer if provided in kwargs
+                if "prompt_optimizer" in kwargs:
+                    input_params["prompt_optimizer"] = kwargs.get("prompt_optimizer")
+                    logger.debug(f"   Using prompt_optimizer: {kwargs.get('prompt_optimizer')}")
+                
+                # Minimax doesn't use resolution parameter in the same way
+                # Remove it to avoid conflicts
+                input_params.pop("resolution", None)
+                    
+            elif "veo-3.1" in model.lower() and "fast" not in model.lower():
                 # Veo 3.1 supports reference_images (array)
                 if input_images and len(input_images) > 0:
                     processed_images = []
