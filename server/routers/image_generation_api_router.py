@@ -1,13 +1,15 @@
 """
 Image Generation API Router
-Public API endpoint for programmatic image generation
+Public API endpoint for programmatic image generation.
+Requires X-API-Key header when CREATIVE_FORGE_API_KEY is set in env.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from tools.utils.image_generation_core import generate_image_with_provider
 from utils.logger_config import logger
+from utils.api_auth import verify_api_key, check_rate_limit, IMAGE_RATE_LIMIT
 
 router = APIRouter(prefix="/api/image-generation", tags=["image-generation"])
 
@@ -35,7 +37,11 @@ class ImageGenerationResponse(BaseModel):
 
 
 @router.post("/generate", response_model=ImageGenerationResponse)
-async def generate_image(request: ImageGenerationRequest):
+async def generate_image(
+    request: ImageGenerationRequest,
+    req: Request,
+    _: None = Depends(verify_api_key),
+):
     """
     Generate an image using the specified provider and model.
     
@@ -56,9 +62,9 @@ async def generate_image(request: ImageGenerationRequest):
     }
     ```
     """
+    check_rate_limit(req, IMAGE_RATE_LIMIT)
     try:
-        logger.info(f"🎨 API: Generating image with {request.provider}/{request.model}")
-        logger.info(f"🎨 API: Prompt: {request.prompt[:100]}...")
+        logger.info(f"🎨 API: Generating image with {request.provider}/{request.model}, prompt_len={len(request.prompt)}")
         
         # Build kwargs for provider-specific parameters
         kwargs = {}
