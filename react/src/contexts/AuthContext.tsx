@@ -72,15 +72,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true)
     const [isSSO, setIsSSO] = useState(false)
 
-    // Check if we're in development mode (skip auth)
-    const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
+    // Dev mode bypass only in development builds - NEVER in production
+    const isDevelopmentBuild = import.meta.env.DEV === true || import.meta.env.MODE === 'development'
+    const isDevMode = isDevelopmentBuild && import.meta.env.VITE_DEV_MODE === 'true'
 
     const refreshAuth = async () => {
         try {
             setLoading(true)
             console.log('🔄 AuthContext: Starting auth refresh...')
 
-            // Development mode bypass - auto-authenticate
+            // Development mode bypass - only when explicitly in dev build + VITE_DEV_MODE + no Supabase
             if (isDevMode && !isSupabaseConfigured) {
                 console.log('🚀 DEV MODE: Auto-authenticating as dev user')
                 const devUser: User = {

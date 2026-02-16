@@ -226,7 +226,6 @@ class SupabaseStorageService:
         """
         try:
             import aiohttp
-            import ssl
             import os
             from services.config_service import FILES_DIR
             
@@ -242,12 +241,8 @@ class SupabaseStorageService:
                 logger.info(f"✅ Already in Supabase, updated metadata: {filename}")
                 return
             
-            # Download from CDN
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
-            connector = aiohttp.TCPConnector(ssl=ssl_context)
-            
+            # Download from CDN (SSL verification enabled for security)
+            connector = aiohttp.TCPConnector()
             async with aiohttp.ClientSession(connector=connector) as session:
                 async with session.get(cdn_url, timeout=aiohttp.ClientTimeout(total=60.0)) as response:
                     if response.status != 200:

@@ -225,8 +225,12 @@ async def get_file(file_id: str):
     """
     import os
     from mimetypes import guess_type
-    
-    file_path = os.path.join(FILES_DIR, f'{file_id}')
+
+    # Prevent path traversal: use basename only
+    safe_file_id = os.path.basename(file_id)
+    if not safe_file_id or ".." in safe_file_id or "/" in safe_file_id or "\\" in safe_file_id:
+        raise HTTPException(status_code=400, detail="Invalid file path")
+    file_path = os.path.join(FILES_DIR, safe_file_id)
     
     # Always check local disk first - videos are stored locally in all environments
     if os.path.exists(file_path):

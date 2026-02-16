@@ -15,6 +15,7 @@ import os
 import json
 import time
 import asyncio
+import shutil
 from abc import ABC, abstractmethod
 from contextlib import asynccontextmanager
 from typing import Dict, Any, Optional, Tuple, List, Union
@@ -164,9 +165,13 @@ class VideoProcessor(MediaProcessor):
             if os.path.exists(source) and os.path.isfile(source):
                 # Source is a local file - move/rename it to output path to avoid duplication
                 video_path = f"{output_path}.mp4"
-                logger.info(f"📹 Moving local video file: {source} -> {video_path}")
-                import shutil
-                shutil.move(source, video_path)
+                if os.path.exists(video_path) and os.path.realpath(video_path) != os.path.realpath(source):
+                    # Race: destination already exists from concurrent request; discard duplicate source
+                    os.remove(source)
+                    logger.warning(f"⚠️ Destination exists, removed duplicate source: {source}")
+                else:
+                    logger.info(f"📹 Moving local video file: {source} -> {video_path}")
+                    shutil.move(source, video_path)
             elif source.startswith('/api/file/'):
                 # Relative URL - construct full path from FILES_DIR
                 filename = source.replace('/api/file/', '')

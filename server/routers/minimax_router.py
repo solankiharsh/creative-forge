@@ -2,13 +2,15 @@
 Minimax Video Generation Router
 
 Provides direct API access to Minimax Video-01 video generation via Replicate.
+Requires X-API-Key header when CREATIVE_FORGE_API_KEY is set in env.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel, Field
 from typing import Optional
 from tools.video_generation.video_generation_core import generate_video_with_provider
 from utils.logger_config import logger
+from utils.api_auth import verify_api_key, check_rate_limit, VIDEO_RATE_LIMIT
 
 router = APIRouter(prefix="/api/minimax", tags=["minimax"])
 
@@ -31,6 +33,8 @@ class MinimaxVideoResponse(BaseModel):
 @router.post("/generate", response_model=MinimaxVideoResponse)
 async def generate_minimax_video(
     request: MinimaxVideoRequest,
+    req: Request,
+    _: None = Depends(verify_api_key),
 ):
     """
     Generate video using Minimax Video-01 via Replicate
@@ -47,8 +51,9 @@ async def generate_minimax_video(
     Raises:
         HTTPException: If video generation fails
     """
+    check_rate_limit(req, VIDEO_RATE_LIMIT)
     try:
-        logger.info(f"🎬 Direct API: Generating Minimax video with prompt: {request.prompt[:100]}...")
+        logger.info(f"🎬 Direct API: Generating Minimax video, prompt_len={len(request.prompt)}")
         
         # Prepare configuration context
         config = {
