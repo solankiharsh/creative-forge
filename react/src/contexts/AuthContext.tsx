@@ -72,10 +72,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true)
     const [isSSO, setIsSSO] = useState(false)
 
+    // Check if we're in development mode (skip auth)
+    const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
+
     const refreshAuth = async () => {
         try {
             setLoading(true)
             console.log('🔄 AuthContext: Starting auth refresh...')
+
+            // Development mode bypass - auto-authenticate
+            if (isDevMode && !isSupabaseConfigured) {
+                console.log('🚀 DEV MODE: Auto-authenticating as dev user')
+                const devUser: User = {
+                    id: 'dev_user_local',
+                    email: 'dev@creativeforge.local',
+                    app_metadata: {},
+                    user_metadata: {
+                        full_name: 'Dev User',
+                        dev_mode: true,
+                    },
+                    aud: 'authenticated',
+                    created_at: new Date().toISOString(),
+                } as User
+                setUser(devUser)
+                setSession(null)
+                setIsSSO(false)
+                logger.setUser(devUser.id)
+                logger.logSessionStart()
+                setLoading(false)
+                return
+            }
 
             // First check for SSO session
             const ssoSession = getSSOSession()
@@ -200,12 +226,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         console.log('🔄 AuthContext: Initializing auth...')
         console.log('🔄 AuthContext: Supabase configured:', isSupabaseConfigured)
+        console.log('🔄 AuthContext: Dev mode:', isDevMode)
 
         // Add timeout to prevent infinite loading
         const timeoutId = setTimeout(() => {
             console.warn('⚠️ AuthContext: Auth initialization timeout - forcing loading to false')
             setLoading(false)
         }, 10000) // 10 second timeout
+
+        // Development mode bypass - auto-authenticate
+        if (isDevMode && !isSupabaseConfigured) {
+            console.log('🚀 DEV MODE: Auto-authenticating as dev user')
+            const devUser: User = {
+                id: 'dev_user_local',
+                email: 'dev@creativeforge.local',
+                app_metadata: {},
+                user_metadata: {
+                    full_name: 'Dev User',
+                    dev_mode: true,
+                },
+                aud: 'authenticated',
+                created_at: new Date().toISOString(),
+            } as User
+            setUser(devUser)
+            setSession(null)
+            setIsSSO(false)
+            setLoading(false)
+            clearTimeout(timeoutId)
+            logger.setUser(devUser.id)
+            return
+        }
 
         // Check for SSO session first
         const ssoSession = getSSOSession()

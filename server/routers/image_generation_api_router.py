@@ -1,0 +1,138 @@
+"""
+Image Generation API Router
+Public API endpoint for programmatic image generation
+"""
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from typing import Optional, List
+from tools.utils.image_generation_core import generate_image_with_provider
+from utils.logger_config import logger
+
+router = APIRouter(prefix="/api/image-generation", tags=["image-generation"])
+
+
+class ImageGenerationRequest(BaseModel):
+    """Request model for image generation"""
+    prompt: str = Field(..., description="Image generation prompt describing what you want to see")
+    provider: str = Field(..., description="Provider to use (openai, google, freepik, replicate)")
+    model: str = Field(..., description="Model identifier (e.g., 'google/imagen-4', 'openai/gpt-image-1')")
+    aspect_ratio: str = Field(default="1:1", description="Aspect ratio: 1:1, 16:9, 4:3, 3:4, 9:16")
+    canvas_id: Optional[str] = Field(None, description="Canvas ID to add generated image to")
+    session_id: Optional[str] = Field(None, description="Session ID for WebSocket notifications")
+    input_images: Optional[List[str]] = Field(None, description="Optional reference images")
+    safety_filter_level: Optional[str] = Field(None, description="Safety filter level (for supported models)")
+    negative_prompt: Optional[str] = Field(None, description="Negative prompt (for supported models)")
+    style: Optional[str] = Field(None, description="Style parameter (for supported models)")
+
+
+class ImageGenerationResponse(BaseModel):
+    """Response model for image generation"""
+    success: bool
+    message: str
+    image_url: Optional[str] = None
+    canvas_id: Optional[str] = None
+
+
+@router.post("/generate", response_model=ImageGenerationResponse)
+async def generate_image(request: ImageGenerationRequest):
+    """
+    Generate an image using the specified provider and model.
+    
+    **Supported Providers & Models:**
+    
+    - **OpenAI**: `openai/gpt-image-1`
+    - **Google**: `google/imagen-4`, `google/imagen-4-fast`, `google/imagen-3`
+    - **Freepik**: `freepik/seedream-v4`, `freepik/imagen3`, `freepik/gemini-2-5-flash`
+    - **Replicate**: `google/imagen-4`, `google/imagen-3`, `nano-banana`, `seedream-4`, etc.
+    
+    **Example Request:**
+    ```json
+    {
+        "prompt": "A serene mountain landscape at sunset",
+        "provider": "google",
+        "model": "google/imagen-4",
+        "aspect_ratio": "16:9"
+    }
+    ```
+    """
+    try:
+        logger.info(f"🎨 API: Generating image with {request.provider}/{request.model}")
+        logger.info(f"🎨 API: Prompt: {request.prompt[:100]}...")
+        
+        # Build kwargs for provider-specific parameters
+        kwargs = {}
+        if request.safety_filter_level:
+            kwargs['safety_filter_level'] = request.safety_filter_level
+        if request.negative_prompt:
+            kwargs['negative_prompt'] = request.negative_prompt
+        if request.style:
+            kwargs['style'] = request.style
+        
+        # Generate image
+        result = await generate_image_with_provider(
+            canvas_id=request.canvas_id or '',
+            session_id=request.session_id or '',
+            provider=request.provider,
+            model=request.model,
+            prompt=request.prompt,
+            aspect_ratio=request.aspect_ratio,
+            input_images=request.input_images,
+            **kwargs
+        )
+        
+        logger.info(f"✅ API: Image generation completed")
+        
+        return ImageGenerationResponse(
+            success=True,
+            message=result,
+            image_url=None,  # URL is in the message and added to canvas
+            canvas_id=request.canvas_id
+        )
+        
+    except ValueError as e:
+        logger.error(f"❌ API: Invalid parameters: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"❌ API: Image generation failed: {e}")
+        logger.exception("Full exception details:")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Image generation failed: {str(e)}"
+        )
+
+
+@router.get("/health")
+async def health_check():
+    """Health check endpoint for image generation API"""
+    return {
+        "status": "healthy",
+        "service": "image-generation",
+        "supported_providers": ["openai", "google", "freepik", "replicate"]
+    }
+
+
+@router.get("/models")
+async def list_models():
+    """List available image generation models"""
+    return {
+        "openai": [
+            {"id": "openai/gpt-image-1", "name": "GPT Image 1", "description": "OpenAI's image generation model"}
+        ],
+        "google": [
+            {"id": "google/imagen-4", "name": "Imagen 4", "description": "High-quality image generation"},
+            {"id": "google/imagen-4-fast", "name": "Imagen 4 Fast", "description": "Faster image generation"},
+            {"id": "google/imagen-3", "name": "Imagen 3", "description": "Previous generation model"}
+        ],
+        "freepik": [
+            {"id": "freepik/seedream-v4", "name": "Seedream V4", "description": "Advanced image generation"},
+            {"id": "freepik/imagen3", "name": "Imagen 3 (Freepik)", "description": "Imagen 3 via Freepik"},
+            {"id": "freepik/gemini-2-5-flash", "name": "Gemini 2.5 Flash", "description": "Fast generation"}
+        ],
+        "replicate": [
+            {"id": "google/imagen-4", "name": "Imagen 4 (Replicate)", "description": "Via Replicate API"},
+            {"id": "google/imagen-3", "name": "Imagen 3 (Replicate)", "description": "Via Replicate API"},
+            {"id": "nano-banana", "name": "Nano Banana", "description": "Creative image generation"},
+            {"id": "seedream-4", "name": "Seedream 4", "description": "Advanced image generation"}
+        ]
+    }

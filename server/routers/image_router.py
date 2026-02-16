@@ -219,38 +219,40 @@ def compress_image(img: Image.Image, max_size_mb: float) -> bytes:
 @router.get("/file/{file_id}")
 async def get_file(file_id: str):
     """
-    Serve a file with environment-based logic.
-    Uses enhanced file service only in LOCAL environment.
+    Serve a file - always tries local disk first, then Supabase Storage.
+    Videos are always stored locally (never uploaded to Supabase), so local
+    check must happen first regardless of environment.
     """
     import os
+    from mimetypes import guess_type
     
-    # Check environment
+    file_path = os.path.join(FILES_DIR, f'{file_id}')
+    
+    # Always check local disk first - videos are stored locally in all environments
+    if os.path.exists(file_path):
+        logger.debug(f"📁 Serving from local disk: {file_path}")
+        mime, _ = guess_type(file_path)
+        if mime and mime.startswith('video/'):
+            return FileResponse(file_path, media_type=mime)
+        return FileResponse(file_path)
+    
+    # File not on local disk - try Supabase Storage (images may be there)
     environment = os.getenv('ENVIRONMENT', 'dev')
     is_local = environment in ['local', 'development']
     
-    if is_local:
-        # LOCAL: Use original behavior (local files only)
-        file_path = os.path.join(FILES_DIR, f'{file_id}')
-        logger.debug(f'🦄get_file file_id: {file_id} (LOCAL - Local Only)')
-        
-        if os.path.exists(file_path):
-            logger.debug(f"📁 Serving from local disk: {file_path}")
-            return FileResponse(file_path)
-        else:
-            logger.warning(f"⚠️ File not found: {file_id}")
-            raise HTTPException(status_code=404, detail="File not found")
-    else:
-        # DEV/PROD: Use enhanced file service with Supabase Storage support
-        from services.enhanced_file_service import enhanced_file_service
-        logger.debug(f'🦄get_file file_id: {file_id} (DEV/PROD - Enhanced)')
-        
+    if not is_local:
         try:
+            from services.enhanced_file_service import enhanced_file_service
+            logger.debug(f'🦄get_file: {file_id} not local, trying Supabase')
             return await enhanced_file_service.serve_file(file_id)
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"❌ Error serving file {file_id}: {e}")
             raise HTTPException(status_code=500, detail="Internal server error")
+    
+    logger.warning(f"⚠️ File not found: {file_id}")
+    raise HTTPException(status_code=404, detail="File not found")
 
 
 @router.post("/comfyui/object_info")

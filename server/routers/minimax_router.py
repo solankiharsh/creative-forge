@@ -1,0 +1,108 @@
+"""
+Minimax Video Generation Router
+
+Provides direct API access to Minimax Video-01 video generation via Replicate.
+"""
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from typing import Optional
+from tools.video_generation.video_generation_core import generate_video_with_provider
+from utils.logger_config import logger
+
+router = APIRouter(prefix="/api/minimax", tags=["minimax"])
+
+
+class MinimaxVideoRequest(BaseModel):
+    """Request model for Minimax video generation"""
+    prompt: str = Field(..., description="Video generation prompt")
+    prompt_optimizer: bool = Field(True, description="Enable prompt optimization for better video quality")
+    canvas_id: Optional[str] = Field(None, description="Canvas ID for adding video to canvas")
+    session_id: Optional[str] = Field(None, description="Session ID for WebSocket notifications")
+
+
+class MinimaxVideoResponse(BaseModel):
+    """Response model for Minimax video generation"""
+    success: bool
+    message: str
+    video_url: Optional[str] = None
+
+
+@router.post("/generate", response_model=MinimaxVideoResponse)
+async def generate_minimax_video(
+    request: MinimaxVideoRequest,
+):
+    """
+    Generate video using Minimax Video-01 via Replicate
+    
+    This endpoint provides direct programmatic access to video generation.
+    The generated video will be saved locally and optionally added to a canvas.
+    
+    Args:
+        request: MinimaxVideoRequest containing prompt and options
+        
+    Returns:
+        MinimaxVideoResponse with generation status and message
+        
+    Raises:
+        HTTPException: If video generation fails
+    """
+    try:
+        logger.info(f"🎬 Direct API: Generating Minimax video with prompt: {request.prompt[:100]}...")
+        
+        # Prepare configuration context
+        config = {
+            'configurable': {
+                'canvas_id': request.canvas_id or '',
+                'session_id': request.session_id or '',
+                'model_info': {},
+                'tool_list': [],
+                'tool_call_id': 'direct_api',
+            }
+        }
+        
+        # Generate video
+        result = await generate_video_with_provider(
+            prompt=request.prompt,
+            resolution="720p",
+            duration=5,
+            aspect_ratio="16:9",
+            model="minimax/video-01",
+            tool_call_id="direct_api",
+            config=config,
+            input_images=None,
+            camera_fixed=True,
+            prompt_optimizer=request.prompt_optimizer,
+        )
+        
+        logger.info(f"✅ Direct API: Minimax video generation completed")
+        
+        return MinimaxVideoResponse(
+            success=True,
+            message=result,
+            video_url=None  # Video URL will be in canvas or returned via WebSocket
+        )
+        
+    except Exception as e:
+        logger.error(f"❌ Direct API: Minimax video generation failed: {e}")
+        logger.exception("Full exception details:")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Video generation failed: {str(e)}"
+        )
+
+
+@router.get("/health")
+async def health_check():
+    """
+    Health check endpoint for Minimax video generation service
+    
+    Returns:
+        dict: Service health status
+    """
+    return {
+        "status": "healthy",
+        "service": "minimax-video-generation",
+        "model": "minimax/video-01",
+        "provider": "replicate"
+    }
