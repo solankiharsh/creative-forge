@@ -169,15 +169,20 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(RequestLoggingMiddleware)
 
-# Add CORS middleware
+# Add CORS middleware - CORS_ORIGINS adds origins for coworker apps (comma-separated)
+_default_origins = [
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "http://127.0.0.1:5174",
+    "http://127.0.0.1:5175",
+    "https://site-sense.deriv.ai",  # Coworker app - image generation API
+]
+_cors_origins_env = os.getenv("CORS_ORIGINS", "").strip()
+_extra_origins = [o.strip() for o in _cors_origins_env.split(",") if o.strip()]
+_cors_origins = _default_origins + _extra_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5174",
-        "http://localhost:5175",
-        "http://127.0.0.1:5174",
-        "http://127.0.0.1:5175",
-    ],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

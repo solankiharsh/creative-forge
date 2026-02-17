@@ -14,6 +14,20 @@ export function getApiBaseUrl(): string {
   return ''
 }
 
+/**
+ * Resolve a relative /api/file/ URL to the backend base URL so that in dev
+ * (frontend on :5174, backend on another port) the request hits the API server.
+ * Leaves other URLs unchanged.
+ */
+export function resolveFileUrl(url: string | undefined): string {
+  if (!url) return ''
+  const base = getApiBaseUrl()
+  if (base && url.startsWith('/api/')) {
+    return base.replace(/\/$/, '') + url
+  }
+  return url
+}
+
 export async function getConfigExists(): Promise<{ exists: boolean }> {
   const response = await fetch('/api/config/exists')
   return await response.json()
