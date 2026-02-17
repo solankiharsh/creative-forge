@@ -72,9 +72,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true)
     const [isSSO, setIsSSO] = useState(false)
 
-    // Dev mode bypass only in development builds - NEVER in production
-    const isDevelopmentBuild = import.meta.env.DEV === true || import.meta.env.MODE === 'development'
-    const isDevMode = isDevelopmentBuild && import.meta.env.VITE_DEV_MODE === 'true'
+    // Dev mode bypass only in development builds - NEVER in production.
+    // Must be: DEV=true AND VITE_DEV_MODE=true AND hostname is localhost.
+    const isDevelopmentBuild = import.meta.env.DEV === true
+    const isLocalhost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    const isDevMode =
+      isDevelopmentBuild &&
+      import.meta.env.VITE_DEV_MODE === 'true' &&
+      isLocalhost
 
     const refreshAuth = async () => {
         try {

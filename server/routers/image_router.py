@@ -36,9 +36,17 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
         content = await file.read()
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Error reading file: {e}")
+
+    # Validate actual file content (not just extension) - prevent dangerous uploads
+    try:
+        with Image.open(BytesIO(content)) as img:
+            img.verify()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid or corrupted image file")
+
     original_size_mb = len(content) / (1024 * 1024)  # Convert to MB
 
-    # Open the image from bytes to get its dimensions
+    # Open the image from bytes to get its dimensions (reopen after verify)
     with Image.open(BytesIO(content)) as img:
         width, height = img.size
 
@@ -224,21 +232,35 @@ async def get_file(file_id: str):
     check must happen first regardless of environment.
     """
     import os
+    from pathlib import Path
     from mimetypes import guess_type
 
-    # Prevent path traversal: use basename only
-    safe_file_id = os.path.basename(file_id)
-    if not safe_file_id or ".." in safe_file_id or "/" in safe_file_id or "\\" in safe_file_id:
+    # Prevent path traversal: sanitize filename
+    safe_file_id = os.path.basename(file_id).strip()
+    if not safe_file_id:
         raise HTTPException(status_code=400, detail="Invalid file path")
-    file_path = os.path.join(FILES_DIR, safe_file_id)
-    
+    if "\0" in safe_file_id:
+        raise HTTPException(status_code=400, detail="Invalid file path")
+    if safe_file_id.startswith((".", "/", "\\")):
+        raise HTTPException(status_code=400, detail="Invalid file path")
+
+    # Resolve and validate path stays within FILES_DIR
+    files_dir = Path(FILES_DIR)
+    file_path = files_dir / safe_file_id
+    try:
+        resolved_path = file_path.resolve(strict=False)
+        if not resolved_path.is_relative_to(files_dir.resolve()):
+            raise HTTPException(status_code=403, detail="Access denied")
+    except (ValueError, OSError):
+        raise HTTPException(status_code=400, detail="Invalid file path")
+
     # Always check local disk first - videos are stored locally in all environments
-    if os.path.exists(file_path):
-        logger.debug(f"📁 Serving from local disk: {file_path}")
-        mime, _ = guess_type(file_path)
-        if mime and mime.startswith('video/'):
-            return FileResponse(file_path, media_type=mime)
-        return FileResponse(file_path)
+    if resolved_path.exists():
+        logger.debug(f"📁 Serving from local disk: {resolved_path}")
+        mime, _ = guess_type(str(resolved_path))
+        if mime and mime.startswith("video/"):
+            return FileResponse(resolved_path, media_type=mime)
+        return FileResponse(resolved_path)
     
     # File not on local disk - try Supabase Storage (images may be there)
     environment = os.getenv('ENVIRONMENT', 'dev')
@@ -247,8 +269,8 @@ async def get_file(file_id: str):
     if not is_local:
         try:
             from services.enhanced_file_service import enhanced_file_service
-            logger.debug(f'🦄get_file: {file_id} not local, trying Supabase')
-            return await enhanced_file_service.serve_file(file_id)
+            logger.debug(f'🦄get_file: {safe_file_id} not local, trying Supabase')
+            return await enhanced_file_service.serve_file(safe_file_id)
         except HTTPException:
             raise
         except Exception as e:

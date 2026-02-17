@@ -11,9 +11,10 @@ Key principles:
 - Open/Closed: Easy to extend for new media types
 """
 
+import errno
 import os
 import json
-import time
+import secrets
 import asyncio
 import shutil
 from abc import ABC, abstractmethod
@@ -163,15 +164,26 @@ class VideoProcessor(MediaProcessor):
         try:
             # Check if source is a local file path
             if os.path.exists(source) and os.path.isfile(source):
-                # Source is a local file - move/rename it to output path to avoid duplication
+                # Source is a local file - atomic move to output path (avoids TOCTOU race)
                 video_path = f"{output_path}.mp4"
-                if os.path.exists(video_path) and os.path.realpath(video_path) != os.path.realpath(source):
-                    # Race: destination already exists from concurrent request; discard duplicate source
-                    os.remove(source)
-                    logger.warning(f"⚠️ Destination exists, removed duplicate source: {source}")
-                else:
-                    logger.info(f"📹 Moving local video file: {source} -> {video_path}")
-                    shutil.move(source, video_path)
+                try:
+                    os.rename(source, video_path)
+                    logger.info(f"📹 Moved video file: {source} -> {video_path}")
+                except FileExistsError:
+                    # Destination already exists from concurrent request; discard duplicate source
+                    try:
+                        os.remove(source)
+                        logger.warning(f"⚠️ Destination exists, removed duplicate source: {source}")
+                    except FileNotFoundError:
+                        pass  # Already removed
+                except OSError as e:
+                    if e.errno == errno.EXDEV:
+                        # Cross-device: fallback to copy+delete
+                        shutil.copy2(source, video_path)
+                        os.remove(source)
+                        logger.info(f"📹 Copied video file (cross-device): {source} -> {video_path}")
+                    else:
+                        raise
             elif source.startswith('/api/file/'):
                 # Relative URL - construct full path from FILES_DIR
                 filename = source.replace('/api/file/', '')
@@ -427,10 +439,9 @@ class CanvasSavingService:
             raise
     
     async def _generate_file_id(self, media_type: MediaType) -> str:
-        """Generate unique file ID based on media type"""
-        timestamp = int(time.time() * 1000)
-        random_suffix = os.urandom(4).hex()
-        return f"{media_type.value}_{timestamp}_{random_suffix}"
+        """Generate unique file ID using cryptographically secure random (128-bit entropy)."""
+        random_id = secrets.token_urlsafe(16)
+        return f"{media_type.value}_{random_id}"
     
     async def _upload_to_storage(self, filename: str, mime_type: str) -> str:
         """Upload file to Supabase Storage and return public URL"""

@@ -6,21 +6,27 @@ Requires X-API-Key header when CREATIVE_FORGE_API_KEY is set in env.
 """
 
 from fastapi import APIRouter, HTTPException, Depends, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional
+from utils.prompt_validation import validate_prompt as _validate_prompt
 from tools.video_generation.video_generation_core import generate_video_with_provider
 from utils.logger_config import logger
-from utils.api_auth import verify_api_key, check_rate_limit, VIDEO_RATE_LIMIT
+from utils.api_auth import verify_api_key, check_rate_limit, VIDEO_RATE_LIMIT, VIDEO_BURST_LIMIT
 
 router = APIRouter(prefix="/api/minimax", tags=["minimax"])
 
 
 class MinimaxVideoRequest(BaseModel):
     """Request model for Minimax video generation"""
-    prompt: str = Field(..., description="Video generation prompt")
+    prompt: str = Field(..., min_length=1, max_length=2000, description="Video generation prompt")
     prompt_optimizer: bool = Field(True, description="Enable prompt optimization for better video quality")
-    canvas_id: Optional[str] = Field(None, description="Canvas ID for adding video to canvas")
-    session_id: Optional[str] = Field(None, description="Session ID for WebSocket notifications")
+    canvas_id: Optional[str] = Field(None, max_length=256, description="Canvas ID for adding video to canvas")
+    session_id: Optional[str] = Field(None, max_length=256, description="Session ID for WebSocket notifications")
+
+    @field_validator("prompt")
+    @classmethod
+    def validate_prompt(cls, v: str) -> str:
+        return _validate_prompt(v, "prompt", max_length=2000)
 
 
 class MinimaxVideoResponse(BaseModel):
@@ -51,7 +57,7 @@ async def generate_minimax_video(
     Raises:
         HTTPException: If video generation fails
     """
-    check_rate_limit(req, VIDEO_RATE_LIMIT)
+    check_rate_limit(req, VIDEO_RATE_LIMIT, burst_limit=VIDEO_BURST_LIMIT)
     try:
         logger.info(f"🎬 Direct API: Generating Minimax video, prompt_len={len(request.prompt)}")
         
