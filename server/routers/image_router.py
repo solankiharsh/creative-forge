@@ -47,6 +47,18 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
     original_size_mb = len(content) / (1024 * 1024)  # Convert to MB
 
     # Open the image from bytes to get its dimensions (reopen after verify)
+    # Sanitize the filename to prevent path traversal
+    import os
+
+    # Only keep the file's basename
+    sanitized_filename = os.path.basename(file.filename or '')
+
+    # Further restrict allowed characters in the filename
+    safe_filename = "".join(
+        c for c in sanitized_filename if c.isalnum() or c in (' ', '.', '_', '-')
+    ).rstrip()
+
+    # Now, everywhere that uses file.filename, use safe_filename instead
     with Image.open(BytesIO(content)) as img:
         width, height = img.size
 
