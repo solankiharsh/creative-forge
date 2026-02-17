@@ -118,9 +118,9 @@ class SupabaseStorageService:
                     logger.info(f"✅ Uploaded to Supabase Storage: {file_path}")
                     return public_url
                 else:
-                    error_msg = f"Upload failed: {response.status_code} - {response.text}"
-                    logger.error(error_msg)
-                    raise Exception(error_msg)
+                    # Log status only - avoid logging response body (may contain secrets)
+                    logger.error(f"Upload failed: {response.status_code}")
+                    raise Exception(f"Upload failed: {response.status_code}")
                     
         except Exception as e:
             logger.error(f"❌ Error uploading to Supabase Storage: {e}")
@@ -176,16 +176,14 @@ class SupabaseStorageService:
                         return stored_url
                     # Check if it's a CDN URL - trigger migration
                     elif 'cdn-magnific.freepik.com' in stored_url or 'freepik.com' in stored_url:
-                        # Trigger background migration to Supabase
+                        # Trigger background migration to Supabase (with error handling & retry)
                         logger.info(f"🔄 CDN image not in Supabase, triggering migration: {filename}")
-                        try:
-                            import asyncio
-                            # Start background migration
-                            asyncio.create_task(self._migrate_cdn_image_async(
+                        import asyncio
+                        asyncio.create_task(
+                            self._migrate_cdn_image_with_retry(
                                 filename, stored_url, cdn_metadata_path
-                            ))
-                        except Exception as e:
-                            logger.warning(f"⚠️ Failed to trigger migration: {e}")
+                            )
+                        )
                         # Return CDN URL temporarily (will be updated after migration)
                         logger.debug(f"🌐 Returning Freepik CDN URL (temporary) for {file_path}: {stored_url[:100]}...")
                         return stored_url
@@ -215,14 +213,34 @@ class SupabaseStorageService:
                 logger.warning(f"⚠️ File not found locally and Supabase not configured, returning local URL format: /api/file/{filename}")
                 return f"/api/file/{filename}"
     
+    async def _migrate_cdn_image_with_retry(
+        self,
+        filename: str,
+        cdn_url: str,
+        cdn_metadata_path: str,
+        max_retries: int = 3,
+    ) -> None:
+        """Migrate CDN image to Supabase with retry. Handles errors and logs failures."""
+        last_error = None
+        for attempt in range(max_retries):
+            try:
+                await self._migrate_cdn_image_async(filename, cdn_url, cdn_metadata_path)
+                return
+            except Exception as e:
+                last_error = e
+                if attempt < max_retries - 1:
+                    import asyncio
+                    await asyncio.sleep(2 ** attempt)  # Exponential backoff
+        logger.error(f"❌ CDN migration failed for {filename} after {max_retries} attempts: {last_error}")
+
     async def _migrate_cdn_image_async(
         self,
         filename: str,
         cdn_url: str,
-        cdn_metadata_path: str
-    ):
+        cdn_metadata_path: str,
+    ) -> None:
         """
-        Background task to migrate a single CDN image to Supabase
+        Migrate a single CDN image to Supabase.
         """
         try:
             import aiohttp
@@ -360,7 +378,7 @@ class SupabaseStorageService:
                     logger.info(f"✅ Deleted from Supabase Storage: {file_path}")
                     return True
                 else:
-                    logger.error(f"Delete failed: {response.status_code} - {response.text}")
+                    logger.error(f"Delete failed: {response.status_code}")
                     return False
                     
         except Exception as e:
@@ -412,7 +430,7 @@ class SupabaseStorageService:
                 if response.status_code == 200:
                     return response.json()
                 else:
-                    logger.error(f"List files failed: {response.status_code} - {response.text}")
+                    logger.error(f"List files failed: {response.status_code}")
                     return []
                     
         except Exception as e:
@@ -490,7 +508,7 @@ class SupabaseStorageService:
                     logger.info(f"✅ Moved file: {from_path} → {to_path}")
                     return True
                 else:
-                    logger.error(f"Move failed: {response.status_code} - {response.text}")
+                    logger.error(f"Move failed: {response.status_code}")
                     return False
                     
         except Exception as e:

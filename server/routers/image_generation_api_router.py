@@ -5,27 +5,34 @@ Requires X-API-Key header when CREATIVE_FORGE_API_KEY is set in env.
 """
 
 from fastapi import APIRouter, HTTPException, Depends, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List
 from tools.utils.image_generation_core import generate_image_with_provider
 from utils.logger_config import logger
-from utils.api_auth import verify_api_key, check_rate_limit, IMAGE_RATE_LIMIT
+from utils.api_auth import verify_api_key, check_rate_limit, IMAGE_RATE_LIMIT, IMAGE_BURST_LIMIT
 
 router = APIRouter(prefix="/api/image-generation", tags=["image-generation"])
 
 
+from utils.prompt_validation import validate_prompt as _validate_prompt
+
 class ImageGenerationRequest(BaseModel):
     """Request model for image generation"""
-    prompt: str = Field(..., description="Image generation prompt describing what you want to see")
+    prompt: str = Field(..., min_length=1, max_length=2000, description="Image generation prompt describing what you want to see")
     provider: str = Field(..., description="Provider to use (openai, google, freepik, replicate)")
     model: str = Field(..., description="Model identifier (e.g., 'google/imagen-4', 'openai/gpt-image-1')")
     aspect_ratio: str = Field(default="1:1", description="Aspect ratio: 1:1, 16:9, 4:3, 3:4, 9:16")
-    canvas_id: Optional[str] = Field(None, description="Canvas ID to add generated image to")
-    session_id: Optional[str] = Field(None, description="Session ID for WebSocket notifications")
+    canvas_id: Optional[str] = Field(None, max_length=256, description="Canvas ID to add generated image to")
+    session_id: Optional[str] = Field(None, max_length=256, description="Session ID for WebSocket notifications")
     input_images: Optional[List[str]] = Field(None, description="Optional reference images")
     safety_filter_level: Optional[str] = Field(None, description="Safety filter level (for supported models)")
-    negative_prompt: Optional[str] = Field(None, description="Negative prompt (for supported models)")
+    negative_prompt: Optional[str] = Field(None, max_length=2000, description="Negative prompt (for supported models)")
     style: Optional[str] = Field(None, description="Style parameter (for supported models)")
+
+    @field_validator("prompt")
+    @classmethod
+    def validate_prompt(cls, v: str) -> str:
+        return _validate_prompt(v, "prompt", max_length=2000)
 
 
 class ImageGenerationResponse(BaseModel):
@@ -62,7 +69,7 @@ async def generate_image(
     }
     ```
     """
-    check_rate_limit(req, IMAGE_RATE_LIMIT)
+    check_rate_limit(req, IMAGE_RATE_LIMIT, burst_limit=IMAGE_BURST_LIMIT)
     try:
         logger.info(f"🎨 API: Generating image with {request.provider}/{request.model}, prompt_len={len(request.prompt)}")
         
