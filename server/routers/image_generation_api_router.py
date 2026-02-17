@@ -39,7 +39,7 @@ class ImageGenerationResponse(BaseModel):
     """Response model for image generation"""
     success: bool
     message: str
-    image_url: Optional[str] = None
+    image_url: Optional[str] = None  # Absolute URL to the generated image (Supabase CDN or /api/file/...), use in your app
     canvas_id: Optional[str] = None
 
 
@@ -52,6 +52,10 @@ async def generate_image(
     """
     Generate an image using the specified provider and model.
     
+    Returns an absolute **image_url** (CDN-style) that you can use directly in your application:
+    - Supabase public URL when configured (e.g. https://xxx.supabase.co/storage/.../image.jpg)
+    - Or absolute API URL (e.g. https://your-api.com/api/file/image.jpg) when using local storage
+    
     **Supported Providers & Models:**
     
     - **OpenAI**: `openai/gpt-image-1`
@@ -63,11 +67,12 @@ async def generate_image(
     ```json
     {
         "prompt": "A serene mountain landscape at sunset",
-        "provider": "google",
-        "model": "google/imagen-4",
+        "provider": "freepik",
+        "model": "freepik/gemini-2-5-flash",
         "aspect_ratio": "16:9"
     }
     ```
+    (Freepik works without extra setup. Google needs GOOGLE_API_KEY, Replicate needs REPLICATE_API_KEY.)
     """
     check_rate_limit(req, IMAGE_RATE_LIMIT, burst_limit=IMAGE_BURST_LIMIT)
     try:
@@ -82,7 +87,7 @@ async def generate_image(
         if request.style:
             kwargs['style'] = request.style
         
-        # Generate image
+        # Generate image (return_image_url=True for public API - coworker needs direct URL)
         result = await generate_image_with_provider(
             canvas_id=request.canvas_id or '',
             session_id=request.session_id or '',
@@ -91,15 +96,22 @@ async def generate_image(
             prompt=request.prompt,
             aspect_ratio=request.aspect_ratio,
             input_images=request.input_images,
+            return_image_url=True,
             **kwargs
         )
         
+        message, image_url = result
         logger.info(f"✅ API: Image generation completed")
+        
+        # Ensure image_url is absolute (CDN-style) so coworker can use it from any app
+        if image_url and image_url.startswith("/"):
+            base = str(req.base_url).rstrip("/")
+            image_url = f"{base}{image_url}"
         
         return ImageGenerationResponse(
             success=True,
-            message=result,
-            image_url=None,  # URL is in the message and added to canvas
+            message=message,
+            image_url=image_url,
             canvas_id=request.canvas_id
         )
         

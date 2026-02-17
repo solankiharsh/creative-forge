@@ -1,4 +1,5 @@
 import { saveCanvas } from '@/api/canvas'
+import { resolveFileUrl } from '@/api/config'
 import { getFileServiceUrl } from '@/api/settings'
 import { useCanvas } from '@/contexts/canvas'
 import useDebounce from '@/hooks/use-debounce'
@@ -368,7 +369,8 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
         createVideoElement(320, 180)
       }
 
-      video.src = videoSrc
+      // Resolve relative /api/file/ so metadata request hits backend in dev
+      video.src = resolveFileUrl(videoSrc)
     },
     [excalidrawAPI]
   )
@@ -386,10 +388,10 @@ const CanvasExcali: React.FC<CanvasExcaliProps> = ({
           link.startsWith('blob:') ||
           link.includes('video'))
       ) {
-        // Return the VideoPlayer component
+        // Resolve relative /api/file/ to backend URL so dev (Vite :5174) hits API server
         return (
           <VideoElement
-            src={link}
+            src={resolveFileUrl(link)}
             width={element.width}
             height={element.height}
           />

@@ -15,6 +15,7 @@ import errno
 import os
 import json
 import secrets
+import time
 import asyncio
 import shutil
 from abc import ABC, abstractmethod
@@ -303,7 +304,7 @@ class CanvasElementFactory:
         elif media_file.media_type == MediaType.VIDEO:
             base_props.update({
                 "type": "embeddable",
-                "fileId": None,
+                "fileId": media_file.file_id,  # So frontend can resolve file from canvas_data.files
                 "link": media_file.url,
             })
         
@@ -556,7 +557,7 @@ class CanvasSavingService:
         
         event_type = f"{media_file.media_type.value}_generated"
         
-        # Match the expected frontend format (SessionImageGeneratedEvent)
+        # Match the expected frontend format (SessionImageGeneratedEvent / SessionVideoGeneratedEvent)
         payload = {
             'type': event_type,
             'session_id': session_id,
@@ -566,6 +567,8 @@ class CanvasSavingService:
             'image_url': media_file.url,  # Use 'image_url' for images to match frontend expectation
             'url': media_file.url,  # Keep 'url' for backward compatibility
         }
+        if media_file.media_type == MediaType.VIDEO:
+            payload['video_url'] = media_file.url  # Frontend expects video_url for video_generated
         
         logger.info(f"📡 Broadcasting {event_type} event:")
         logger.info(f"   session_id: {session_id}")
