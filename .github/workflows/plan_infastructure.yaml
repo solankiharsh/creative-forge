@@ -48,7 +48,7 @@ jobs:
         working-directory: ./deployment/terraform/dev
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
@@ -142,7 +142,7 @@ jobs:
         working-directory: ./deployment/terraform/prod
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
