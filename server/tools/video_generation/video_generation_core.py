@@ -84,15 +84,16 @@ async def generate_video_with_provider(
 
         # Smart provider detection based on model name
         # This ensures Freepik models use Freepik provider, Sora uses OpenAI, etc.
-        if 'freepik' in model.lower() or 'kling' in model.lower() or 'minimax' in model.lower() or 'hailuo' in model.lower():
+        # Check for Replicate model path format (contains "/") first
+        if '/' in model and ('minimax' in model.lower() or 'veo' in model.lower() or 'google/' in model.lower() or 'seedance' in model.lower() or 'omni-human' in model.lower()):
+            provider_name = 'replicate'
+            print(f"🎥 Detected Replicate model from model path: {model}")
+        elif 'freepik' in model.lower() or 'kling' in model.lower() or 'hailuo' in model.lower():
             provider_name = 'freepik'
             print(f"🎥 Detected Freepik model from model name: {model}")
         elif 'sora' in model.lower():
             provider_name = 'openai'
             print(f"🎥 Detected Sora model from model name: {model}")
-        elif 'veo' in model.lower() or 'google/' in model.lower():
-            provider_name = 'replicate'
-            print(f"🎥 Detected Google/Replicate model from model name: {model}")
         else:
             # Use get_default_provider for other models
             provider_name = get_default_provider(model_info_list)

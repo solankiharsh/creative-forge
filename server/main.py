@@ -52,6 +52,8 @@ from routers import (
     image_manipulation_router,
     gallery_router,
     auth_router,
+    minimax_router,
+    image_generation_api_router,
 )
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -167,15 +169,20 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(RequestLoggingMiddleware)
 
-# Add CORS middleware
+# Add CORS middleware - CORS_ORIGINS adds origins for coworker apps (comma-separated)
+_default_origins = [
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "http://127.0.0.1:5174",
+    "http://127.0.0.1:5175",
+    "https://site-sense.deriv.ai",  # Coworker app - image generation API
+]
+_cors_origins_env = os.getenv("CORS_ORIGINS", "").strip()
+_extra_origins = [o.strip() for o in _cors_origins_env.split(",") if o.strip()]
+_cors_origins = _default_origins + _extra_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5174",
-        "http://localhost:5175",
-        "http://127.0.0.1:5174",
-        "http://127.0.0.1:5175",
-    ],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -197,6 +204,8 @@ app.include_router(internal_tools_router.router)
 app.include_router(image_manipulation_router.router)
 app.include_router(gallery_router.router)
 app.include_router(auth_router.router)
+app.include_router(minimax_router.router)
+app.include_router(image_generation_api_router.router)
 
 
 # Add serve_file endpoint at root /api level for frontend compatibility

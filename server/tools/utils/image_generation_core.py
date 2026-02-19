@@ -36,8 +36,9 @@ async def generate_image_with_provider(
     prompt: str,
     aspect_ratio: str = "1:1",
     input_images: Optional[list[str]] = None,
+    return_image_url: bool = False,
     **kwargs: Any,
-) -> str:
+) -> str | tuple[str, str]:
     """
     Generic image generation function, supports different models and providers
 
@@ -198,4 +199,6 @@ async def generate_image_with_provider(
     # Return result message (simple like jaaz)
     result_message = f"Image generated successfully. ![image_id: {filename}]({image_url})"
     logger.info(f"✅ Image generation complete, returning result")
+    if return_image_url:
+        return result_message, image_url
     return result_message

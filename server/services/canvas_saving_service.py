@@ -11,10 +11,13 @@ Key principles:
 - Open/Closed: Easy to extend for new media types
 """
 
+import errno
 import os
 import json
+import secrets
 import time
 import asyncio
+import shutil
 from abc import ABC, abstractmethod
 from contextlib import asynccontextmanager
 from typing import Dict, Any, Optional, Tuple, List, Union
@@ -162,9 +165,26 @@ class VideoProcessor(MediaProcessor):
         try:
             # Check if source is a local file path
             if os.path.exists(source) and os.path.isfile(source):
-                # Source is a local file - use it directly
-                video_path = source
-                logger.info(f"📹 Using local video file: {video_path}")
+                # Source is a local file - atomic move to output path (avoids TOCTOU race)
+                video_path = f"{output_path}.mp4"
+                try:
+                    os.rename(source, video_path)
+                    logger.info(f"📹 Moved video file: {source} -> {video_path}")
+                except FileExistsError:
+                    # Destination already exists from concurrent request; discard duplicate source
+                    try:
+                        os.remove(source)
+                        logger.warning(f"⚠️ Destination exists, removed duplicate source: {source}")
+                    except FileNotFoundError:
+                        pass  # Already removed
+                except OSError as e:
+                    if e.errno == errno.EXDEV:
+                        # Cross-device: fallback to copy+delete
+                        shutil.copy2(source, video_path)
+                        os.remove(source)
+                        logger.info(f"📹 Copied video file (cross-device): {source} -> {video_path}")
+                    else:
+                        raise
             elif source.startswith('/api/file/'):
                 # Relative URL - construct full path from FILES_DIR
                 filename = source.replace('/api/file/', '')
@@ -197,14 +217,19 @@ class VideoProcessor(MediaProcessor):
                 video_stream = next((s for s in video_info['streams'] if s['codec_type'] == 'video'), None)
                 
                 if video_stream:
-                    width = int(video_stream.get('width', 320))
-                    height = int(video_stream.get('height', 180))
+                    width = int(video_stream.get('width', 1280))
+                    height = int(video_stream.get('height', 720))
                 else:
-                    width, height = 320, 180
+                    width, height = 1280, 720
                     
-            except (subprocess.CalledProcessError, KeyError, ValueError):
-                # Fallback to default dimensions if ffprobe fails
-                width, height = 320, 180
+            except FileNotFoundError:
+                # ffprobe not installed - use default HD dimensions
+                logger.warning("⚠️ ffprobe not found. Using default video dimensions (1280x720). Install FFmpeg for accurate metadata extraction.")
+                width, height = 1280, 720
+            except (subprocess.CalledProcessError, KeyError, ValueError, json.JSONDecodeError) as e:
+                # Fallback to default dimensions if ffprobe fails for any other reason
+                logger.warning(f"⚠️ ffprobe failed to extract metadata: {e}. Using default dimensions (1280x720)")
+                width, height = 1280, 720
             
             return "video/mp4", width, height, "mp4"
             
@@ -279,7 +304,7 @@ class CanvasElementFactory:
         elif media_file.media_type == MediaType.VIDEO:
             base_props.update({
                 "type": "embeddable",
-                "fileId": None,
+                "fileId": media_file.file_id,  # So frontend can resolve file from canvas_data.files
                 "link": media_file.url,
             })
         
@@ -415,10 +440,9 @@ class CanvasSavingService:
             raise
     
     async def _generate_file_id(self, media_type: MediaType) -> str:
-        """Generate unique file ID based on media type"""
-        timestamp = int(time.time() * 1000)
-        random_suffix = os.urandom(4).hex()
-        return f"{media_type.value}_{timestamp}_{random_suffix}"
+        """Generate unique file ID using cryptographically secure random (128-bit entropy)."""
+        random_id = secrets.token_urlsafe(16)
+        return f"{media_type.value}_{random_id}"
     
     async def _upload_to_storage(self, filename: str, mime_type: str) -> str:
         """Upload file to Supabase Storage and return public URL"""
@@ -533,7 +557,7 @@ class CanvasSavingService:
         
         event_type = f"{media_file.media_type.value}_generated"
         
-        # Match the expected frontend format (SessionImageGeneratedEvent)
+        # Match the expected frontend format (SessionImageGeneratedEvent / SessionVideoGeneratedEvent)
         payload = {
             'type': event_type,
             'session_id': session_id,
@@ -543,6 +567,8 @@ class CanvasSavingService:
             'image_url': media_file.url,  # Use 'image_url' for images to match frontend expectation
             'url': media_file.url,  # Keep 'url' for backward compatibility
         }
+        if media_file.media_type == MediaType.VIDEO:
+            payload['video_url'] = media_file.url  # Frontend expects video_url for video_generated
         
         logger.info(f"📡 Broadcasting {event_type} event:")
         logger.info(f"   session_id: {session_id}")

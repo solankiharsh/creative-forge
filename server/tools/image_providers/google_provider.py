@@ -226,6 +226,19 @@ class GoogleImageProvider(ImageProviderBase):
                 ]
             }
 
+            # Map API model identifiers to actual Google API model names
+            GOOGLE_MODEL_MAP = {
+                "google/imagen-4": "imagen-4.0-generate-preview-06-06",
+                "google/imagen-4-fast": "imagen-4.0-generate-preview-06-06",  # Same model, different alias
+                "google/imagen-3": "imagen-3.0-generate-001",
+                "imagen-4": "imagen-4.0-generate-preview-06-06",
+                "imagen-3": "imagen-3.0-generate-001",
+            }
+            api_model = GOOGLE_MODEL_MAP.get(model, model)
+            # Strip provider prefix if present but not in map (e.g. google/imagen-4 -> already mapped)
+            if api_model == model and "/" in model:
+                api_model = model.split("/")[-1]
+
             # Construct the full API endpoint URL with model path
             # Check if base_url already contains the model path (from env var GOOGLE_API_URL)
             base_url_clean = self.base_url.rstrip('/')
@@ -236,8 +249,8 @@ class GoogleImageProvider(ImageProviderBase):
                 url = f"{base_url_clean}?key={self.api_key}"
             else:
                 # base_url is just the base (e.g., https://generativelanguage.googleapis.com/v1beta)
-                # Need to append the model path
-                endpoint_url = f"{base_url_clean}/models/{model}:predict"
+                # Need to append the model path with the actual Google API model name
+                endpoint_url = f"{base_url_clean}/models/{api_model}:predict"
                 url = f"{endpoint_url}?key={self.api_key}"
 
             async with httpx.AsyncClient(timeout=300.0) as client:

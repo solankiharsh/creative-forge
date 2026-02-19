@@ -81,8 +81,9 @@ const CanvasViewMenu = () => {
     <>
       <div
         className={cn(
-          'absolute top-2 right-2 flex items-center gap-1 rounded-lg p-1 z-20 transition-all duration-300 select-none text-primary/70',
-          'hover:bg-primary-foreground/55 hover:backdrop-blur-lg hover:text-primary'
+          'absolute bottom-16 right-3 flex items-center gap-1 rounded-lg p-1 z-20 transition-all duration-300 select-none text-primary/70',
+          'bg-primary-foreground/55 backdrop-blur-lg',
+          'hover:bg-primary-foreground/75 hover:text-primary'
         )}
       >
         {/* Image manipulation controls - only show when image is selected */}

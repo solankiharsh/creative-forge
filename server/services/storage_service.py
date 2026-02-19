@@ -41,8 +41,9 @@ class SupabaseStorageService:
             # Don't raise an exception, just log a warning and continue
             self.supabase_url = None
             self.supabase_key = None
-        
-        self.storage_url = f"{self.supabase_url}/storage/v1"
+            self.storage_url = None
+        else:
+            self.storage_url = f"{self.supabase_url}/storage/v1"
         
         # Log which key type is being used (for debugging)
         key_type = "service_role" if os.getenv('SUPABASE_SERVICE_ROLE_KEY') else "anon"
@@ -84,6 +85,13 @@ class SupabaseStorageService:
         Returns:
             Public URL of uploaded file
         """
+        # Check if Supabase is configured
+        if not self.storage_url:
+            # Supabase not configured - return local URL
+            filename = os.path.basename(file_path)
+            logger.info(f"⚠️ Supabase not configured, using local storage: /api/file/{filename}")
+            return f"/api/file/{filename}"
+        
         # Add directory prefix if specified and not already in path
         if directory and '/' not in file_path:
             file_path = self.get_full_path(file_path, directory)
@@ -110,9 +118,9 @@ class SupabaseStorageService:
                     logger.info(f"✅ Uploaded to Supabase Storage: {file_path}")
                     return public_url
                 else:
-                    error_msg = f"Upload failed: {response.status_code} - {response.text}"
-                    logger.error(error_msg)
-                    raise Exception(error_msg)
+                    # Log status only - avoid logging response body (may contain secrets)
+                    logger.error(f"Upload failed: {response.status_code}")
+                    raise Exception(f"Upload failed: {response.status_code}")
                     
         except Exception as e:
             logger.error(f"❌ Error uploading to Supabase Storage: {e}")
@@ -131,15 +139,20 @@ class SupabaseStorageService:
         Returns:
             Public URL (Supabase Storage URL preferred, CDN URL as fallback, or local file service URL)
         """
-        # ✅ CRITICAL FIX: Check if file exists in Supabase FIRST
-        # This ensures we always return Supabase URL if file is available
-        file_exists_in_supabase = await self.file_exists(file_path)
-        
-        if file_exists_in_supabase:
-            # File exists in Supabase - return Supabase URL (this is what we want!)
-            supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
-            logger.debug(f"✅ File exists in Supabase, returning Supabase URL: {supabase_url[:100]}...")
-            return supabase_url
+        # Check if Supabase is configured
+        if not self.storage_url:
+            # Supabase not configured - skip Supabase check and use local file
+            logger.debug(f"⚠️ Supabase not configured, using local file: {file_path}")
+        else:
+            # ✅ CRITICAL FIX: Check if file exists in Supabase FIRST
+            # This ensures we always return Supabase URL if file is available
+            file_exists_in_supabase = await self.file_exists(file_path)
+            
+            if file_exists_in_supabase:
+                # File exists in Supabase - return Supabase URL (this is what we want!)
+                supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
+                logger.debug(f"✅ File exists in Supabase, returning Supabase URL: {supabase_url[:100]}...")
+                return supabase_url
         
         # File doesn't exist in Supabase - check for CDN URL as fallback
         try:
@@ -163,16 +176,14 @@ class SupabaseStorageService:
                         return stored_url
                     # Check if it's a CDN URL - trigger migration
                     elif 'cdn-magnific.freepik.com' in stored_url or 'freepik.com' in stored_url:
-                        # Trigger background migration to Supabase
+                        # Trigger background migration to Supabase (with error handling & retry)
                         logger.info(f"🔄 CDN image not in Supabase, triggering migration: {filename}")
-                        try:
-                            import asyncio
-                            # Start background migration
-                            asyncio.create_task(self._migrate_cdn_image_async(
+                        import asyncio
+                        asyncio.create_task(
+                            self._migrate_cdn_image_with_retry(
                                 filename, stored_url, cdn_metadata_path
-                            ))
-                        except Exception as e:
-                            logger.warning(f"⚠️ Failed to trigger migration: {e}")
+                            )
+                        )
                         # Return CDN URL temporarily (will be updated after migration)
                         logger.debug(f"🌐 Returning Freepik CDN URL (temporary) for {file_path}: {stored_url[:100]}...")
                         return stored_url
@@ -191,24 +202,48 @@ class SupabaseStorageService:
             logger.debug(f"🌐 File exists locally but not in Supabase, returning local URL: /api/file/{filename}")
             return f"/api/file/{filename}"
         else:
-            # File doesn't exist anywhere - still return Supabase URL format for consistency
-            # But this should rarely happen as files are saved locally first
-            supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
-            logger.warning(f"⚠️ File not found locally or in Supabase, returning Supabase URL format: {supabase_url[:100]}...")
-            return supabase_url
+            # File doesn't exist anywhere
+            if self.storage_url:
+                # Supabase is configured - return Supabase URL format for consistency
+                supabase_url = f"{self.storage_url}/object/public/{self.bucket_name}/{file_path}"
+                logger.warning(f"⚠️ File not found locally or in Supabase, returning Supabase URL format: {supabase_url[:100]}...")
+                return supabase_url
+            else:
+                # Supabase not configured - return local URL format anyway
+                logger.warning(f"⚠️ File not found locally and Supabase not configured, returning local URL format: /api/file/{filename}")
+                return f"/api/file/{filename}"
     
+    async def _migrate_cdn_image_with_retry(
+        self,
+        filename: str,
+        cdn_url: str,
+        cdn_metadata_path: str,
+        max_retries: int = 3,
+    ) -> None:
+        """Migrate CDN image to Supabase with retry. Handles errors and logs failures."""
+        last_error = None
+        for attempt in range(max_retries):
+            try:
+                await self._migrate_cdn_image_async(filename, cdn_url, cdn_metadata_path)
+                return
+            except Exception as e:
+                last_error = e
+                if attempt < max_retries - 1:
+                    import asyncio
+                    await asyncio.sleep(2 ** attempt)  # Exponential backoff
+        logger.error(f"❌ CDN migration failed for {filename} after {max_retries} attempts: {last_error}")
+
     async def _migrate_cdn_image_async(
         self,
         filename: str,
         cdn_url: str,
-        cdn_metadata_path: str
-    ):
+        cdn_metadata_path: str,
+    ) -> None:
         """
-        Background task to migrate a single CDN image to Supabase
+        Migrate a single CDN image to Supabase.
         """
         try:
             import aiohttp
-            import ssl
             import os
             from services.config_service import FILES_DIR
             
@@ -224,12 +259,8 @@ class SupabaseStorageService:
                 logger.info(f"✅ Already in Supabase, updated metadata: {filename}")
                 return
             
-            # Download from CDN
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
-            connector = aiohttp.TCPConnector(ssl=ssl_context)
-            
+            # Download from CDN (SSL verification enabled for security)
+            connector = aiohttp.TCPConnector()
             async with aiohttp.ClientSession(connector=connector) as session:
                 async with session.get(cdn_url, timeout=aiohttp.ClientTimeout(total=60.0)) as response:
                     if response.status != 200:
@@ -283,6 +314,12 @@ class SupabaseStorageService:
         Returns:
             Signed URL
         """
+        if not self.storage_url:
+            # Supabase not configured - return local URL
+            filename = os.path.basename(file_path)
+            logger.warning(f"⚠️ Supabase not configured, returning local URL: /api/file/{filename}")
+            return f"/api/file/{filename}"
+            
         try:
             url = f"{self.storage_url}/object/sign/{self.bucket_name}/{file_path}"
             
@@ -322,6 +359,10 @@ class SupabaseStorageService:
         Returns:
             True if deleted successfully
         """
+        if not self.storage_url:
+            logger.warning(f"⚠️ Supabase not configured, cannot delete file: {file_path}")
+            return False
+            
         try:
             url = f"{self.storage_url}/object/{self.bucket_name}/{file_path}"
             
@@ -337,7 +378,7 @@ class SupabaseStorageService:
                     logger.info(f"✅ Deleted from Supabase Storage: {file_path}")
                     return True
                 else:
-                    logger.error(f"Delete failed: {response.status_code} - {response.text}")
+                    logger.error(f"Delete failed: {response.status_code}")
                     return False
                     
         except Exception as e:
@@ -356,6 +397,10 @@ class SupabaseStorageService:
         Returns:
             List of file objects
         """
+        if not self.storage_url:
+            logger.warning(f"⚠️ Supabase not configured, cannot list files")
+            return []
+            
         try:
             url = f"{self.storage_url}/object/list/{self.bucket_name}"
             
@@ -385,7 +430,7 @@ class SupabaseStorageService:
                 if response.status_code == 200:
                     return response.json()
                 else:
-                    logger.error(f"List files failed: {response.status_code} - {response.text}")
+                    logger.error(f"List files failed: {response.status_code}")
                     return []
                     
         except Exception as e:
@@ -402,6 +447,10 @@ class SupabaseStorageService:
         Returns:
             True if file exists
         """
+        # Check if Supabase is configured
+        if not self.storage_url:
+            return False
+            
         try:
             # Try to get file info
             url = f"{self.storage_url}/object/info/{self.bucket_name}/{file_path}"
@@ -429,6 +478,10 @@ class SupabaseStorageService:
         Returns:
             True if moved successfully
         """
+        if not self.storage_url:
+            logger.warning(f"⚠️ Supabase not configured, cannot move file: {from_path}")
+            return False
+            
         try:
             url = f"{self.storage_url}/object/move"
             
@@ -455,7 +508,7 @@ class SupabaseStorageService:
                     logger.info(f"✅ Moved file: {from_path} → {to_path}")
                     return True
                 else:
-                    logger.error(f"Move failed: {response.status_code} - {response.text}")
+                    logger.error(f"Move failed: {response.status_code}")
                     return False
                     
         except Exception as e:
