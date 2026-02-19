@@ -51,12 +51,13 @@ FROM python:3.12-slim
 # Set working directory
 WORKDIR /app
 
-# Install system dependencies + a reliable TTF font (DejaVu)
+# Install system dependencies + a reliable TTF font (DejaVu) + FFmpeg for video processing
 RUN apt-get update && apt-get install -y \
     gcc \
     g++ \
     curl \
     fonts-dejavu-core \
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy Poetry files

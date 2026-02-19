@@ -64,6 +64,8 @@ from tools.generate_video_by_veo_3_replicate import generate_video_by_veo_3_repl
 from tools.generate_video_by_veo_2_replicate import generate_video_by_veo_2_replicate
 from tools.generate_video_by_veo_3_1_fast_replicate import generate_video_by_veo_3_1_fast_replicate
 from tools.generate_video_by_veo_3_1_replicate import generate_video_by_veo_3_1_replicate
+# Minimax Replicate Video Models
+from tools.generate_video_by_minimax_replicate import generate_video_by_minimax_replicate
 # Bytedance Replicate Image Models
 from tools.generate_image_by_seedream_4_replicate import generate_image_by_seedream_4_replicate
 from tools.generate_image_by_dreamina_3_1_replicate import generate_image_by_dreamina_3_1_replicate
@@ -357,6 +359,12 @@ TOOL_MAPPING: Dict[str, ToolInfo] = {
         "type": "video",
         "provider": "replicate",
         "tool_function": generate_video_by_veo_3_1_replicate,
+    },
+    "generate_video_by_minimax_replicate": {
+        "display_name": "Minimax Video-01",
+        "type": "video",
+        "provider": "replicate",
+        "tool_function": generate_video_by_minimax_replicate,
     },
     # Bytedance Replicate Image Models
     "generate_image_by_seedream_4_replicate": {

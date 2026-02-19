@@ -36,9 +36,29 @@ async def upload_image(file: UploadFile = File(...), max_size_mb: float = 3.0):
         content = await file.read()
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Error reading file: {e}")
+
+    # Validate actual file content (not just extension) - prevent dangerous uploads
+    try:
+        with Image.open(BytesIO(content)) as img:
+            img.verify()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid or corrupted image file")
+
     original_size_mb = len(content) / (1024 * 1024)  # Convert to MB
 
-    # Open the image from bytes to get its dimensions
+    # Open the image from bytes to get its dimensions (reopen after verify)
+    # Sanitize the filename to prevent path traversal
+    import os
+
+    # Only keep the file's basename
+    sanitized_filename = os.path.basename(file.filename or '')
+
+    # Further restrict allowed characters in the filename
+    safe_filename = "".join(
+        c for c in sanitized_filename if c.isalnum() or c in (' ', '.', '_', '-')
+    ).rstrip()
+
+    # Now, everywhere that uses file.filename, use safe_filename instead
     with Image.open(BytesIO(content)) as img:
         width, height = img.size
 
@@ -219,38 +239,58 @@ def compress_image(img: Image.Image, max_size_mb: float) -> bytes:
 @router.get("/file/{file_id}")
 async def get_file(file_id: str):
     """
-    Serve a file with environment-based logic.
-    Uses enhanced file service only in LOCAL environment.
+    Serve a file - always tries local disk first, then Supabase Storage.
+    Videos are always stored locally (never uploaded to Supabase), so local
+    check must happen first regardless of environment.
     """
     import os
+    from pathlib import Path
+    from mimetypes import guess_type
+
+    # Prevent path traversal: sanitize filename
+    safe_file_id = os.path.basename(file_id).strip()
+    if not safe_file_id:
+        raise HTTPException(status_code=400, detail="Invalid file path")
+    if "\0" in safe_file_id:
+        raise HTTPException(status_code=400, detail="Invalid file path")
+    if safe_file_id.startswith((".", "/", "\\")):
+        raise HTTPException(status_code=400, detail="Invalid file path")
+
+    # Resolve and validate path stays within FILES_DIR
+    files_dir = Path(FILES_DIR)
+    file_path = files_dir / safe_file_id
+    try:
+        resolved_path = file_path.resolve(strict=False)
+        if not resolved_path.is_relative_to(files_dir.resolve()):
+            raise HTTPException(status_code=403, detail="Access denied")
+    except (ValueError, OSError):
+        raise HTTPException(status_code=400, detail="Invalid file path")
+
+    # Always check local disk first - videos are stored locally in all environments
+    if resolved_path.exists():
+        logger.debug(f"📁 Serving from local disk: {resolved_path}")
+        mime, _ = guess_type(str(resolved_path))
+        if mime and mime.startswith("video/"):
+            return FileResponse(resolved_path, media_type=mime)
+        return FileResponse(resolved_path)
     
-    # Check environment
+    # File not on local disk - try Supabase Storage (images may be there)
     environment = os.getenv('ENVIRONMENT', 'dev')
     is_local = environment in ['local', 'development']
     
-    if is_local:
-        # LOCAL: Use original behavior (local files only)
-        file_path = os.path.join(FILES_DIR, f'{file_id}')
-        logger.debug(f'🦄get_file file_id: {file_id} (LOCAL - Local Only)')
-        
-        if os.path.exists(file_path):
-            logger.debug(f"📁 Serving from local disk: {file_path}")
-            return FileResponse(file_path)
-        else:
-            logger.warning(f"⚠️ File not found: {file_id}")
-            raise HTTPException(status_code=404, detail="File not found")
-    else:
-        # DEV/PROD: Use enhanced file service with Supabase Storage support
-        from services.enhanced_file_service import enhanced_file_service
-        logger.debug(f'🦄get_file file_id: {file_id} (DEV/PROD - Enhanced)')
-        
+    if not is_local:
         try:
-            return await enhanced_file_service.serve_file(file_id)
+            from services.enhanced_file_service import enhanced_file_service
+            logger.debug(f'🦄get_file: {safe_file_id} not local, trying Supabase')
+            return await enhanced_file_service.serve_file(safe_file_id)
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"❌ Error serving file {file_id}: {e}")
             raise HTTPException(status_code=500, detail="Internal server error")
+    
+    logger.warning(f"⚠️ File not found: {file_id}")
+    raise HTTPException(status_code=404, detail="File not found")
 
 
 @router.post("/comfyui/object_info")

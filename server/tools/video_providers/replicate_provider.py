@@ -6,7 +6,6 @@ Handles video generation using Replicate API directly
 import os
 import asyncio
 import aiohttp
-import ssl
 from typing import Optional, Any, Dict
 from .video_base_provider import VideoProviderBase
 from services.config_service import FILES_DIR, config_service
@@ -150,7 +149,21 @@ class ReplicateVideoProvider(VideoProviderBase, provider_name="replicate"):
             input_params["resolution"] = mapped_resolution
             
             # Handle model-specific parameters
-            if "veo-3.1" in model.lower() and "fast" not in model.lower():
+            # Handle Minimax models
+            if "minimax" in model.lower():
+                # Minimax/video-01 supports prompt and prompt_optimizer
+                input_params["prompt"] = prompt
+                
+                # Add prompt_optimizer if provided in kwargs
+                if "prompt_optimizer" in kwargs:
+                    input_params["prompt_optimizer"] = kwargs.get("prompt_optimizer")
+                    logger.debug(f"   Using prompt_optimizer: {kwargs.get('prompt_optimizer')}")
+                
+                # Minimax doesn't use resolution parameter in the same way
+                # Remove it to avoid conflicts
+                input_params.pop("resolution", None)
+                    
+            elif "veo-3.1" in model.lower() and "fast" not in model.lower():
                 # Veo 3.1 supports reference_images (array)
                 if input_images and len(input_images) > 0:
                     processed_images = []
@@ -300,15 +313,8 @@ class ReplicateVideoProvider(VideoProviderBase, provider_name="replicate"):
                  or original CDN URL as last resort fallback
         """
         try:
-            # Create SSL context that doesn't verify certificates (for CDN SSL issues)
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
-            
-            # Create connector with custom SSL context
-            connector = aiohttp.TCPConnector(ssl=ssl_context)
-            
-            async with aiohttp.ClientSession(connector=connector) as session:
+            # Use default aiohttp.ClientSession - SSL verification enabled to prevent MITM attacks
+            async with aiohttp.ClientSession() as session:
                 async with session.get(video_url, timeout=aiohttp.ClientTimeout(total=300.0)) as response:
                     if response.status == 200:
                         # Download the full video
