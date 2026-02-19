@@ -102,7 +102,7 @@ jobs:
         run: |
           terraform plan -no-color -var="service_name=$SERVICE_NAME" -var="images=$IMAGES" -var="should_expose=$SHOULD_EXPOSE"
 
-      - uses: actions/github-script@v6
+      - uses: actions/github-script@v8
         if: github.event_name == 'pull_request'
         env:
           PLAN: "terraform\n${{ steps.plan.outputs.stdout }}"
@@ -196,7 +196,7 @@ jobs:
         run: |
           terraform plan -no-color -var="service_name=$SERVICE_NAME" -var="images=$IMAGES" -var="should_expose=$SHOULD_EXPOSE"
 
-      - uses: actions/github-script@v6
+      - uses: actions/github-script@v8
         if: github.event_name == 'pull_request'
         env:
           PLAN: "terraform\n${{ steps.plan.outputs.stdout }}"
