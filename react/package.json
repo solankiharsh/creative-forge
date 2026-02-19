@@ -125,6 +125,8 @@
     "diff": ">=8.0.3",
     "seroval": ">=1.4.1",
     "hono": ">=4.11.7",
+    "minimatch": ">=10.2.1",
+    "markdown-it": ">=14.1.1",
     "@excalidraw/excalidraw": {
       "nanoid": "^5.0.9"
     },
