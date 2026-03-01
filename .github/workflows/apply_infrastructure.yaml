@@ -37,7 +37,7 @@ jobs:
         uses: "deriv-ai/shared-pipelines/.github/actions/configure_aws_credentials@prod_V20250609_0"
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v2
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.3.0
 
