@@ -36,7 +36,7 @@ jobs:
         uses: "deriv-ai/shared-pipelines/.github/actions/configure_aws_credentials@6871e9fc665bbef9765dc2afdf84eb1b9a80a2bc"
 
       - name: Retrieve secrets
-        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+        uses: aws-actions/aws-secretsmanager-get-secrets@v3
         continue-on-error: true
         with:
           parse-json-secrets: true
