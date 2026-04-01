@@ -27,14 +27,14 @@ jobs:
     steps:
       - name: Get changed Terraform development files
         id: changed-terraform-dev-files
-        uses: tj-actions/changed-files@ed68ef82c095e0d48ec87eccea555d944a631a4c
+        uses: tj-actions/changed-files@22103cc46bda19c2b464ffe86db46df6922fd323
         with:
           files: |
             deployment/terraform/dev/**
 
       - name: Get changed Terraform production files
         id: changed-terraform-prod-files
-        uses: tj-actions/changed-files@ed68ef82c095e0d48ec87eccea555d944a631a4c
+        uses: tj-actions/changed-files@22103cc46bda19c2b464ffe86db46df6922fd323
         with:
           files: |
             deployment/terraform/prod/**
